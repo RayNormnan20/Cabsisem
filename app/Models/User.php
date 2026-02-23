@@ -78,6 +78,7 @@ class User extends Authenticatable implements MustVerifyEmail, FilamentUser
     protected $casts = [
         'email_verified_at' => 'datetime',
         'two_factor_confirmed_at' => 'datetime',
+        'is_active' => 'boolean',
         'is_vendedor' => 'boolean',
         'fecha_ingreso' => 'datetime',
         'fecha_egreso' => 'datetime',
@@ -200,7 +201,7 @@ class User extends Authenticatable implements MustVerifyEmail, FilamentUser
      */
     public function canAccessFilament(): bool
     {
-        return true;
+        return (bool) $this->is_active;
     }
 
     public function ruta()
