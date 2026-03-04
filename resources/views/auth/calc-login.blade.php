@@ -87,6 +87,9 @@
         font-size: 20px;
         cursor: pointer;
         transition: background .15s ease;
+        touch-action: manipulation;
+        user-select: none;
+        -webkit-user-select: none;
     }
 
     .btn:hover {
@@ -212,23 +215,7 @@
         document.addEventListener('gesturestart', (e) => e.preventDefault());
         document.addEventListener('gesturechange', (e) => e.preventDefault());
         document.addEventListener('gestureend', (e) => e.preventDefault());
-        let lastTouchEnd = 0;
-        document.addEventListener('touchend', (e) => {
-            const now = Date.now();
-            if (now - lastTouchEnd <= 300) {
-                e.preventDefault();
-            }
-            lastTouchEnd = now;
-        }, {
-            passive: false
-        });
-        document.addEventListener('touchstart', (e) => {
-            if (e.touches.length > 1) {
-                e.preventDefault();
-            }
-        }, {
-            passive: false
-        });
+        
         document.addEventListener('touchmove', (e) => {
             if (e.scale && e.scale !== 1) {
                 e.preventDefault();
