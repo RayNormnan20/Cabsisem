@@ -307,14 +307,27 @@
         // Si el servidor reportó error de login, limpiar y volver al paso 1 sin mensajes
         // Blade inserta un flag solo cuando hay errores en "login"
         const hadServerError = {{ $errors->has('login') ? 'true' : 'false' }};
+        const oldLogin = "{{ old('login') }}";
+
         if (hadServerError && !forcePasswordOnly) {
-            // ORIGINAL: volver al paso 1 si hubo error de login
-            step = 1;
-            value = '';
-            exp = '';
-            arrivedFromCellStep = false;
-            setError('');
-            render();
+             if(oldLogin) {
+                 // Si ya teníamos un usuario, volver al paso 2 (contraseña) directamente
+                 step = 2;
+                 loginInput.value = oldLogin; // Restaurar el valor en el hidden
+                 value = ''; // Limpiar variable interna de paso 1
+                 exp = '';   // Limpiar variable interna de paso 2 (contraseña nueva)
+                 arrivedFromCellStep = true;
+                 setError(''); // No mostrar error, solo pedir pass de nuevo
+                 updateStepLabel(); // Actualizar etiqueta "Clave"
+             } else {
+                 // Si no había usuario, volver al paso 1
+                 step = 1;
+                 value = '';
+                 exp = '';
+                 arrivedFromCellStep = false;
+                 setError('');
+             }
+             render();
         }
 
         // Dígitos
