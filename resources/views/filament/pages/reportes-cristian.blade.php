@@ -189,41 +189,78 @@
         background-color: #fef3c7;
         font-weight: 600;
     }
+
+    html.dark .report-table {
+        background: #111827;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.4);
+        border: 1px solid #374151;
+    }
+
+    html.dark .responsive-table th {
+        background-color: #1f2937;
+        color: #e5e7eb;
+        border-bottom: 2px solid #374151;
+    }
+
+    html.dark .responsive-table td {
+        color: #d1d5db;
+        border-bottom: 1px solid #374151;
+    }
+
+    html.dark .responsive-table tr:hover {
+        background-color: #0b1220;
+    }
+
+    html.dark .amount-cell {
+        color: #34d399;
+    }
+
+    html.dark .route-cell {
+        color: #e5e7eb;
+    }
+
+    html.dark .summary-row {
+        background-color: #1f2937;
+    }
+
+    html.dark .highlight-cell {
+        background-color: #78350f;
+    }
     </style>
 
     <div class="space-y-6">
         <!-- Filtros de Fecha -->
-        <div x-data="{ open: false }" class="bg-white rounded-lg shadow p-6">
+        <div x-data="{ open: false }" class="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
             <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
                 <div>
-                    <h3 class="text-lg font-semibold text-gray-900 mb-2">
+                    <h3 class="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-2">
                         <i class="fas fa-filter text-blue-600 mr-2"></i>
                         Filtros de Reportes
                     </h3>
-                    <p class="text-sm text-gray-600">Selecciona el período y tipo de reporte a visualizar</p>
+                    <p class="text-sm text-gray-600 dark:text-gray-300">Selecciona el período y tipo de reporte a visualizar</p>
                 </div>
 
                 <!-- Filtro de Fecha -->
                 <div class="relative">
                     <button @click="open = !open"
-                        class="flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-md bg-white text-sm text-gray-900 hover:bg-gray-50 transition">
-                        <i class="fas fa-calendar-alt text-gray-600"></i>
+                        class="flex items-center gap-2 px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-600 transition">
+                        <i class="fas fa-calendar-alt text-gray-600 dark:text-gray-300"></i>
                         @php
                         \Carbon\Carbon::setLocale('es');
                         @endphp
                         {{ $this->fechaDesde ? \Carbon\Carbon::parse($this->fechaDesde)->translatedFormat('d M Y') : 'Desde' }}
                         -
                         {{ $this->fechaHasta ? \Carbon\Carbon::parse($this->fechaHasta)->translatedFormat('d M Y') : 'Hasta' }}
-                        <i class="fas fa-chevron-down text-gray-600"></i>
+                        <i class="fas fa-chevron-down text-gray-600 dark:text-gray-300"></i>
                     </button>
 
                     <div x-show="open" @click.away="open = false" x-transition
-                        class="absolute right-0 mt-2 w-80 rounded-md shadow-lg bg-white ring-1 ring-black ring-opacity-5 p-4 space-y-4 date-filter-dropdown">
+                        class="absolute right-0 mt-2 w-80 rounded-md shadow-lg bg-white dark:bg-gray-700 ring-1 ring-black dark:ring-gray-600 ring-opacity-5 p-4 space-y-4 date-filter-dropdown">
 
                         <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1">Período:</label>
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">Período:</label>
                             <select wire:model="periodoSeleccionado"
-                                class="border-gray-300 rounded-md shadow-sm text-sm focus:ring-blue-500 focus:border-blue-500 w-full">
+                                class="border-gray-300 dark:border-gray-600 rounded-md shadow-sm text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-blue-500 focus:border-blue-500 w-full">
                                 <option value="hoy">Hoy</option>
                                 <option value="ayer">Ayer</option>
                                 <option value="esta_semana">Esta semana</option>
@@ -235,17 +272,17 @@
                         </div>
 
                         <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1">Rango personalizado:</label>
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">Rango personalizado:</label>
                             <div class="grid grid-cols-2 gap-2">
                                 <input type="date" wire:model="fechaDesde"
-                                    class="border-gray-300 rounded-md shadow-sm text-sm focus:ring-blue-500 focus:border-blue-500" />
+                                    class="border-gray-300 dark:border-gray-600 rounded-md shadow-sm text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-blue-500 focus:border-blue-500" />
                                 <input type="date" wire:model="fechaHasta"
-                                    class="border-gray-300 rounded-md shadow-sm text-sm focus:ring-blue-500 focus:border-blue-500" />
+                                    class="border-gray-300 dark:border-gray-600 rounded-md shadow-sm text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-blue-500 focus:border-blue-500" />
                             </div>
                         </div>
 
                         <div class="flex justify-between items-center pt-2">
-                            <button wire:click="limpiarFiltros" class="text-xs text-gray-500 hover:text-gray-700">
+                            <button wire:click="limpiarFiltros" class="text-xs text-gray-500 hover:text-gray-700 dark:text-gray-300 dark:hover:text-gray-100">
                                 Limpiar filtros
                             </button>
                         </div>
@@ -341,7 +378,9 @@
                 </div>
                 <div class="report-table-content">
                     <div class="table-container">
-                        @include('reportes-cristian.reporte-abonos-content')
+                        <div wire:key="reporte-abonos-{{ $this->fechaDesde }}-{{ $this->fechaHasta }}-{{ $this->rutaSeleccionada }}">
+                            @include('reportes-cristian.reporte-abonos-content')
+                        </div>
                     </div>
                 </div>
             </div>
@@ -353,23 +392,23 @@
     <div class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
         <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
             <!-- Overlay -->
-            <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" wire:click="cerrarModalRutas"></div>
+            <div class="fixed inset-0 bg-black/50 transition-opacity" wire:click="cerrarModalRutas"></div>
 
             <!-- Modal -->
             <div
-                class="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
-                <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
+                class="inline-block align-bottom bg-white dark:bg-gray-800 rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
+                <div class="bg-white dark:bg-gray-800 px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
                     <div class="sm:flex sm:items-start">
                         <div
-                            class="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-blue-100 sm:mx-0 sm:h-10 sm:w-10">
+                            class="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-blue-100 dark:bg-blue-900/30 sm:mx-0 sm:h-10 sm:w-10">
                             <i class="fas fa-cog text-blue-600"></i>
                         </div>
                         <div class="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left w-full">
-                            <h3 class="text-lg leading-6 font-medium text-gray-900" id="modal-title">
+                            <h3 class="text-lg leading-6 font-medium text-gray-900 dark:text-gray-100" id="modal-title">
                                 Configurar Rutas para ReportesCristian
                             </h3>
                             <div class="mt-4">
-                                <p class="text-sm text-gray-500 mb-4">
+                                <p class="text-sm text-gray-500 dark:text-gray-300 mb-4">
                                     Selecciona las rutas que pueden acceder al módulo ReportesCristian:
                                 </p>
 
@@ -382,8 +421,8 @@
                                     <label class="flex items-center">
                                         <input type="checkbox" wire:model="rutasSeleccionadas"
                                             value="{{ $ruta->nombre }}"
-                                            class="rounded border-gray-300 text-blue-600 shadow-sm focus:border-blue-300 focus:ring focus:ring-blue-200 focus:ring-opacity-50">
-                                        <span class="ml-2 text-sm text-gray-700">{{ $ruta->nombre }}</span>
+                                            class="rounded border-gray-300 dark:border-gray-600 text-blue-600 shadow-sm focus:border-blue-300 focus:ring focus:ring-blue-200 focus:ring-opacity-50">
+                                        <span class="ml-2 text-sm text-gray-700 dark:text-gray-200">{{ $ruta->nombre }}</span>
                                     </label>
                                     @endforeach
                                 </div>
@@ -391,13 +430,13 @@
                         </div>
                     </div>
                 </div>
-                <div class="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
+                <div class="bg-gray-50 dark:bg-gray-900 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
                     <button wire:click="guardarConfiguracionRutas" type="button"
                         class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-blue-600 text-base font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:ml-3 sm:w-auto sm:text-sm">
                         Guardar
                     </button>
                     <button wire:click="cerrarModalRutas" type="button"
-                        class="mt-3 w-full inline-flex justify-center rounded-md border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm">
+                        class="mt-3 w-full inline-flex justify-center rounded-md border-gray-300 dark:border-gray-600 shadow-sm px-4 py-2 bg-white dark:bg-gray-800 text-base font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm">
                         Cancelar
                     </button>
                 </div>

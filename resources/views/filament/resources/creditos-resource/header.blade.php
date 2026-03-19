@@ -1059,12 +1059,12 @@ $cliente->loadMissing('creditos');
                         x-transition:leave="ease-in duration-200"
                         x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
                         x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
-                        class="inline-block align-bottom bg-white rounded-lg text-left shadow-xl transform transition-all w-[95vw] sm:w-full sm:max-w-3xl max-h-[85vh] overflow-y-auto">
+                        class="inline-block align-bottom bg-white dark:bg-gray-800 rounded-lg text-left shadow-xl transform transition-all w-[95vw] sm:w-full sm:max-w-3xl max-h-[85vh] overflow-y-auto">
                         {{-- Aumentado el ancho a sm:max-w-3xl --}}
-                        <div class="bg-white px-3 pt-4 pb-3 sm:p-6 sm:pb-4">
+                        <div class="bg-white dark:bg-gray-800 px-3 pt-4 pb-3 sm:p-6 sm:pb-4">
                             <div class="sm:flex sm:items-start">
                                 <div
-                                    class="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-red-100 sm:mx-0 sm:h-10 sm:w-10">
+                                    class="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-red-100 dark:bg-red-900/30 sm:mx-0 sm:h-10 sm:w-10">
                                     <svg class="h-6 w-6 text-red-600" xmlns="http://www.w3.org/2000/svg" fill="none"
                                         viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
                                         <path stroke-linecap="round" stroke-linejoin="round"
@@ -1072,26 +1072,26 @@ $cliente->loadMissing('creditos');
                                     </svg>
                                 </div>
                                 <div class="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left w-full">
-                                    <div class="sticky top-0 bg-white z-10 pt-2 pb-2 border-b border-gray-200">
-                                        <h2 class="text-lg font-semibold text-gray-900"
+                                    <div class="sticky top-0 bg-white dark:bg-gray-800 z-10 pt-2 pb-2 border-b border-gray-200 dark:border-gray-700">
+                                        <h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100"
                                             x-text="isRenewal ? 'Renovación de Crédito' : 'Bajo Cuenta'">
                                         </h2>
-                                        <div class="mt-2 p-3 sm:p-4 border border-gray-300 rounded-lg bg-blue-50">
+                                        <div class="mt-2 p-3 sm:p-4 border border-gray-300 dark:border-gray-700 rounded-lg bg-blue-50 dark:bg-blue-900/30">
                                             <div
-                                                class="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 text-center font-semibold text-gray-800">
+                                                class="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 text-center font-semibold text-gray-800 dark:text-gray-100">
                                                 <div>
-                                                    <span class="block text-sm text-gray-600">Fecha de Inicio</span>
+                                                    <span class="block text-sm text-gray-600 dark:text-gray-300">Fecha de Inicio</span>
                                                     <span x-text="fechaInicio" class="text-lg"></span>
                                                 </div>
                                                 <div>
-                                                    <span class="block text-sm text-gray-600">Fecha Actual</span>
+                                                    <span class="block text-sm text-gray-600 dark:text-gray-300">Fecha Actual</span>
                                                     <span x-text="new Date().toISOString().split('T')[0]"
                                                         class="text-lg"></span>
                                                 </div>
                                                 <div class="col-span-2 sm:col-span-1">
-                                                    <span class="block text-sm text-gray-600">Días Transcurridos</span>
+                                                    <span class="block text-sm text-gray-600 dark:text-gray-300">Días Transcurridos</span>
                                                     <span x-text="calcularDiasTranscurridos(fechaInicio)"
-                                                        class="text-lg text-indigo-700"></span>
+                                                        class="text-lg text-indigo-700 dark:text-indigo-300"></span>
                                                 </div>
                                             </div>
                                         </div>
@@ -1101,84 +1101,84 @@ $cliente->loadMissing('creditos');
                                         class="mt-3 sm:mt-4 grid grid-cols-2 md:grid-cols-2 gap-3 sm:gap-4">
                                         {{-- Columna Izquierda: Datos del Crédito (Solo lectura) --}}
                                         <div>
-                                            <h4 class="text-md font-semibold text-gray-800 mb-2">Datos Actuales</h4>
+                                            <h4 class="text-md font-semibold text-gray-800 dark:text-gray-100 mb-2">Datos Actuales</h4>
 
                                             <div class="mb-3">
                                                 <label for="cliente-display"
-                                                    class="block text-sm font-medium text-gray-700">Cliente</label>
+                                                    class="block text-sm font-medium text-gray-700 dark:text-gray-200">Cliente</label>
                                                 <input type="text" id="cliente-display" x-model="clientName" disabled
-                                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm bg-gray-100 text-gray-600 focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
+                                                    class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm bg-gray-100 dark:bg-gray-900 text-gray-600 dark:text-gray-200 focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
                                             </div>
                                             <div class="mb-3">
                                                 <label for="capital-display"
-                                                    class="block text-sm font-medium text-gray-700">Capital</label>
+                                                    class="block text-sm font-medium text-gray-700 dark:text-gray-200">Capital</label>
                                                 <input type="text" id="capital-display" x-model="capital" disabled
-                                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm bg-gray-100 text-gray-600 focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
+                                                    class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm bg-gray-100 dark:bg-gray-900 text-gray-600 dark:text-gray-200 focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
                                             </div>
                                             <div class="mb-3">
                                                 <label for="interes-display"
-                                                    class="block text-sm font-medium text-gray-700">Interés</label>
+                                                    class="block text-sm font-medium text-gray-700 dark:text-gray-200">Interés</label>
                                                 <input type="text" id="interes-display" x-model="interes" disabled
-                                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm bg-gray-100 text-gray-600 focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
+                                                    class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm bg-gray-100 dark:bg-gray-900 text-gray-600 dark:text-gray-200 focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
                                             </div>
                                             <div class="mb-3">
                                                 <label for="saldo-display"
-                                                    class="block text-sm font-medium text-gray-700">Saldo</label>
+                                                    class="block text-sm font-medium text-gray-700 dark:text-gray-200">Saldo</label>
                                                 <input type="text" id="saldo-display" x-model="saldo" disabled
-                                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm bg-gray-100 text-gray-600 focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
+                                                    class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm bg-gray-100 dark:bg-gray-900 text-gray-600 dark:text-gray-200 focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
                                             </div>
                                             <div class="mb-3">
                                                 <label for="abonos-display"
-                                                    class="block text-sm font-medium text-gray-700">Abonos</label>
+                                                    class="block text-sm font-medium text-gray-700 dark:text-gray-200">Abonos</label>
                                                 <template x-if="abonos === 'No hay abonos por el momento'">
                                                     <input type="text" value="No hay abonos por el momento" disabled
-                                                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm bg-gray-100 text-red-600 italic" />
+                                                        class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm bg-gray-100 dark:bg-gray-900 text-red-600 dark:text-red-300 italic" />
                                                 </template>
                                                 <template x-if="abonos !== 'No hay abonos por el momento'">
                                                     <input type="text" x-model="abonos" disabled
-                                                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm bg-gray-100 text-gray-600" />
+                                                        class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm bg-gray-100 dark:bg-gray-900 text-gray-600 dark:text-gray-200" />
                                                 </template>
                                             </div>
 
                                             <div class="mb-3">
                                                 <label for="saldo-actual-display"
-                                                    class="block text-sm font-medium text-gray-700">Saldo Actual</label>
+                                                    class="block text-sm font-medium text-gray-700 dark:text-gray-200">Saldo Actual</label>
                                                 <input type="text" id="saldo-actual-display" x-model="saldoActual"
                                                     disabled
-                                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm bg-gray-100 text-gray-600 focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
+                                                    class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm bg-gray-100 dark:bg-gray-900 text-gray-600 dark:text-gray-200 focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
                                             </div>
                                         </div>
 
                                         {{-- Columna Derecha: Campos a Editar --}}
                                         <div>
-                                            <h4 class="text-md font-semibold text-gray-800 mb-2">Nuevo Cálculo</h4>
+                                            <h4 class="text-md font-semibold text-gray-800 dark:text-gray-100 mb-2">Nuevo Cálculo</h4>
 
                                             <div class="mb-3">
                                                 <label for="valor-credito"
-                                                    class="block text-sm font-medium text-gray-700">Valor
+                                                    class="block text-sm font-medium text-gray-700 dark:text-gray-200">Valor
                                                     Crédito</label>
                                                 <input type="number" id="valor-credito" x-model="newValorCredito"
                                                     disabled
-                                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm bg-gray-100 text-gray-600 focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
+                                                    class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm bg-gray-100 dark:bg-gray-900 text-gray-600 dark:text-gray-200 focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
                                             </div>
 
                                             <!-- Nuevo campo de Descuento -->
                                             <div class="mb-3">
                                                 <label for="descuento"
-                                                    class="block text-sm font-medium text-gray-700">Descuento</label>
+                                                    class="block text-sm font-medium text-gray-700 dark:text-gray-200">Descuento</label>
                                                 <input type="number" step="0.01" id="descuento" x-model="descuento"
                                                     placeholder="Ingrese el descuento"
-                                                    class="mt-1 block w-full rounded-md border-blue-400 shadow-sm bg-blue-50 focus:border-blue-500 focus:ring focus:ring-blue-300 focus:ring-opacity-50">
+                                                    class="mt-1 block w-full rounded-md border-blue-400 dark:border-blue-700 shadow-sm bg-blue-50 dark:bg-blue-900/30 text-gray-900 dark:text-gray-100 focus:border-blue-500 focus:ring focus:ring-blue-300 focus:ring-opacity-50">
                                                 <!-- <p class="mt-1 text-xs text-gray-500">El descuento se restará del saldo actual para calcular la nueva cuenta</p> -->
                                             </div>
 
                                             <div class="mb-3">
                                                 <label for="nuevo-interes"
-                                                    class="block text-sm font-medium text-gray-700">Nuevo
+                                                    class="block text-sm font-medium text-gray-700 dark:text-gray-200">Nuevo
                                                     Interés</label>
                                                 <input type="number" step="0.01" id="nuevo-interes" x-model="newInteres"
                                                     @input="calcularFormaPagoYVencimiento()"
-                                                    class="mt-1 block w-full rounded-md border-blue-400 shadow-sm bg-blue-50 focus:border-blue-500 focus:ring focus:ring-blue-300 focus:ring-opacity-50">
+                                                    class="mt-1 block w-full rounded-md border-blue-400 dark:border-blue-700 shadow-sm bg-blue-50 dark:bg-blue-900/30 text-gray-900 dark:text-gray-100 focus:border-blue-500 focus:ring focus:ring-blue-300 focus:ring-opacity-50">
                                             </div>
                                             <div class="mb-3">
                                                 <label for="forma-pago"
@@ -1186,39 +1186,39 @@ $cliente->loadMissing('creditos');
                                                     (Días)</label>
                                                 <input type="number" step="0.01" id="nuevo-forma-pago"
                                                     x-model="newFormaPago" @input="calcularFormaPagoYVencimiento()"
-                                                    class="mt-1 block w-full rounded-md border-blue-400 shadow-sm bg-blue-50 focus:border-blue-500 focus:ring focus:ring-blue-300 focus:ring-opacity-50">
+                                                    class="mt-1 block w-full rounded-md border-blue-400 dark:border-blue-700 shadow-sm bg-blue-50 dark:bg-blue-900/30 text-gray-900 dark:text-gray-100 focus:border-blue-500 focus:ring focus:ring-blue-300 focus:ring-opacity-50">
                                             </div>
                                             <div class="mb-3">
                                                 <label for="nueva-cuenta"
-                                                    class="block text-sm font-medium text-gray-700">Nueva Cuenta</label>
+                                                    class="block text-sm font-medium text-gray-700 dark:text-gray-200">Nueva Cuenta</label>
                                                 <input type="text" id="nueva-cuenta" x-model="newCuenta" disabled
-                                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm bg-gray-100 text-gray-600 focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
+                                                    class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm bg-gray-100 dark:bg-gray-900 text-gray-600 dark:text-gray-200 focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
                                             </div>
 
                                             <div class="mb-3">
                                                 <label for="fecha-actual"
-                                                    class="block text-sm font-medium text-gray-700">Fecha Actual</label>
+                                                    class="block text-sm font-medium text-gray-700 dark:text-gray-200">Fecha Actual</label>
                                                 <input type="date" id="fecha-actual" x-model="fechaActualEditable"
-                                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
+                                                    class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
                                             </div>
                                             <div class="mb-3">
                                                 <label for="nueva-fecha-vencimiento"
-                                                    class="block text-sm font-medium text-gray-700">Nueva Fecha de
+                                                    class="block text-sm font-medium text-gray-700 dark:text-gray-200">Nueva Fecha de
                                                     Vencimiento</label>
                                                 <input type="date" id="nueva-fecha-vencimiento"
                                                     x-model="newVencimientoDate" disabled readonly
-                                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm bg-gray-100 text-gray-600 focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
+                                                    class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm bg-gray-100 dark:bg-gray-900 text-gray-600 dark:text-gray-200 focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
                                             </div>
                                         </div>
                                     </div>
 
                                     <!-- Modal de métodos de pago para Bajo Cuenta -->
                                     <div x-show="!isRenewal && isShowingBajoCuentaSteps" class="mt-4">
-                                        <h4 class="text-lg font-medium text-gray-900 mb-4">Métodos de Pago - Bajo Cuenta
+                                        <h4 class="text-lg font-medium text-gray-900 dark:text-gray-100 mb-4">Métodos de Pago - Bajo Cuenta
                                         </h4>
 
                                         <!-- Mostrar el valor de Nueva Cuenta -->
-                                        <div class="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-md">
+                                        <div class="mb-4 p-3 bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-800/50 rounded-md">
                                             <div class="flex justify-between items-center">
                                                 <span class="text-sm font-medium text-blue-700">Nueva Cuenta:</span>
                                                 <span class="text-lg font-bold text-blue-900"
@@ -1229,70 +1229,70 @@ $cliente->loadMissing('creditos');
                                         </div>
 
                                         <div class="mt-4">
-                                            <label class="block text-sm font-medium text-gray-700 mb-3">Medios de
+                                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-3">Medios de
                                                 Pago</label>
 
                                             <div class="grid grid-cols-2 gap-4">
                                                 <div>
                                                     <label
-                                                        class="block text-sm font-medium text-gray-700">Efectivo</label>
+                                                        class="block text-sm font-medium text-gray-700 dark:text-gray-200">Efectivo</label>
                                                     <input type="number" x-model="efectivo" min="0" step="0.01"
-                                                        class="mt-1 block w-full border-blue-400 bg-blue-50 rounded-md focus:border-blue-500 focus:ring focus:ring-blue-300 focus:ring-opacity-50"
+                                                        class="mt-1 block w-full border-blue-400 dark:border-blue-700 bg-blue-50 dark:bg-blue-900/30 text-gray-900 dark:text-gray-100 rounded-md focus:border-blue-500 focus:ring focus:ring-blue-300 focus:ring-opacity-50"
                                                         placeholder="0.00" />
                                                 </div>
 
                                                 <div>
-                                                    <label class="block text-sm font-medium text-gray-700">Yape</label>
+                                                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Yape</label>
                                                     <input type="number" x-model="yape" min="0" step="0.01"
-                                                        class="mt-1 block w-full border-blue-400 bg-blue-50 rounded-md focus:border-blue-500 focus:ring focus:ring-blue-300 focus:ring-opacity-50"
+                                                        class="mt-1 block w-full border-blue-400 dark:border-blue-700 bg-blue-50 dark:bg-blue-900/30 text-gray-900 dark:text-gray-100 rounded-md focus:border-blue-500 focus:ring focus:ring-blue-300 focus:ring-opacity-50"
                                                         placeholder="0.00" />
                                                 </div>
 
                                                 <div>
-                                                    <label class="block text-sm font-medium text-gray-700">Caja</label>
+                                                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Caja</label>
                                                     <input type="number" x-model="caja" min="0" step="0.01"
-                                                        class="mt-1 block w-full border-blue-400 bg-blue-50 rounded-md focus:border-blue-500 focus:ring focus:ring-blue-300 focus:ring-opacity-50"
+                                                        class="mt-1 block w-full border-blue-400 dark:border-blue-700 bg-blue-50 dark:bg-blue-900/30 text-gray-900 dark:text-gray-100 rounded-md focus:border-blue-500 focus:ring focus:ring-blue-300 focus:ring-opacity-50"
                                                         placeholder="0.00" />
                                                 </div>
 
                                                 <div>
                                                     <label
-                                                        class="block text-sm font-medium text-gray-700">Descuento</label>
+                                                        class="block text-sm font-medium text-gray-700 dark:text-gray-200">Descuento</label>
                                                     <input type="number" x-model="descuentoPago" min="0" step="0.01"
-                                                        class="mt-1 block w-full border-blue-400 bg-blue-50 rounded-md focus:border-blue-500 focus:ring focus:ring-blue-300 focus:ring-opacity-50"
+                                                        class="mt-1 block w-full border-blue-400 dark:border-blue-700 bg-blue-50 dark:bg-blue-900/30 text-gray-900 dark:text-gray-100 rounded-md focus:border-blue-500 focus:ring focus:ring-blue-300 focus:ring-opacity-50"
                                                         placeholder="0.00" />
                                                 </div>
 
                                                 <div>
-                                                    <label class="block text-sm font-medium text-gray-700">Abono para
+                                                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Abono para
                                                         completar préstamo</label>
                                                     <input type="number" x-model="abonoCompletarPrestamo" min="0"
                                                         step="0.01"
-                                                        class="mt-1 block w-full border-blue-400 bg-blue-50 rounded-md focus:border-blue-500 focus:ring focus:ring-blue-300 focus:ring-opacity-50"
+                                                        class="mt-1 block w-full border-blue-400 dark:border-blue-700 bg-blue-50 dark:bg-blue-900/30 text-gray-900 dark:text-gray-100 rounded-md focus:border-blue-500 focus:ring focus:ring-blue-300 focus:ring-opacity-50"
                                                         placeholder="0.00" />
                                                 </div>
 
                                                 <div>
                                                     <label class="block text-sm font-medium text-blue-700">Otro</label>
                                                     <input type="number" x-model="otro" min="0" step="0.01"
-                                                        class="mt-1 block w-full border-blue-400 bg-blue-50 rounded-md focus:border-blue-500 focus:ring focus:ring-blue-300 focus:ring-opacity-50"
+                                                        class="mt-1 block w-full border-blue-400 dark:border-blue-700 bg-blue-50 dark:bg-blue-900/30 text-gray-900 dark:text-gray-100 rounded-md focus:border-blue-500 focus:ring focus:ring-blue-300 focus:ring-opacity-50"
                                                         placeholder="0.00" />
                                                 </div>
                                             </div>
 
                                             <div class="mt-4">
-                                                <label class="block text-sm font-medium text-gray-700">Total Medios de
+                                                <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Total Medios de
                                                     Pago</label>
                                                 <input type="number" :value="totalMediosPagoDirectos.toFixed(2)"
                                                     readonly
-                                                    class="mt-1 block w-full border-gray-300 bg-gray-100 rounded-md" />
+                                                    class="mt-1 block w-full border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-900 text-gray-900 dark:text-gray-100 rounded-md" />
                                             </div>
 
                                             <div x-show="yape > 0" x-transition class="mt-4">
                                                 <label class="block text-sm font-medium text-gray-700">Nombre Cliente
                                                     Yape <span class="text-red-500">*</span></label>
                                                 <select x-model="nombreYapeCliente"
-                                                    :class="!nombreYapeCliente && yape > 0 ? 'mt-1 block w-full border-red-400 bg-red-50 rounded-md focus:border-red-500 focus:ring focus:ring-red-300 focus:ring-opacity-50' : 'mt-1 block w-full border-blue-400 bg-blue-50 rounded-md focus:border-blue-500 focus:ring focus:ring-blue-300 focus:ring-opacity-50'">
+                                                    :class="!nombreYapeCliente && yape > 0 ? 'mt-1 block w-full border-red-400 bg-red-50 dark:border-red-700 dark:bg-red-900/30 dark:text-gray-100 rounded-md focus:border-red-500 focus:ring focus:ring-red-300 focus:ring-opacity-50' : 'mt-1 block w-full border-blue-400 bg-blue-50 dark:border-blue-700 dark:bg-blue-900/30 dark:text-gray-100 rounded-md focus:border-blue-500 focus:ring focus:ring-blue-300 focus:ring-opacity-50'">
                                                     <option value="">Seleccione un nombre Yape</option>
                                                     <template x-for="opcion in opcionesYapeCliente" :key="opcion.id">
                                                         <option :value="opcion.nombre_yape"
@@ -1305,14 +1305,14 @@ $cliente->loadMissing('creditos');
                                     </div>
 
                                     <div x-show="isRenewal && isShowingRenovacionSteps" class="mt-4">
-                                        <h4 class="text-lg font-medium text-gray-900 mb-4">Datos de Renovación</h4>
+                                        <h4 class="text-lg font-medium text-gray-900 dark:text-gray-100 mb-4">Datos de Renovación</h4>
                                         <!-- Organizar en 2 columnas -->
                                         <div class="grid grid-cols-2 gap-4 mb-4">
                                             <div>
-                                                <label class="block text-sm font-medium text-gray-700">Saldo
+                                                <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Saldo
                                                     Actual</label>
                                                 <input type="number" x-model="saldoActual"
-                                                    class="mt-1 block w-full border-gray-300 bg-gray-100 rounded-md"
+                                                    class="mt-1 block w-full border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-900 text-gray-900 dark:text-gray-100 rounded-md"
                                                     readonly disabled />
                                             </div>
 
@@ -1320,20 +1320,20 @@ $cliente->loadMissing('creditos');
                                                 <label
                                                     class="block text-sm font-medium text-blue-700">Renovación</label>
                                                 <input type="number" x-model="renovacion"
-                                                    class="mt-1 block w-full border-blue-400 bg-blue-50 rounded-md focus:border-blue-500 focus:ring focus:ring-blue-300 focus:ring-opacity-50" />
+                                                    class="mt-1 block w-full border-blue-400 dark:border-blue-700 bg-blue-50 dark:bg-blue-900/30 text-gray-900 dark:text-gray-100 rounded-md focus:border-blue-500 focus:ring focus:ring-blue-300 focus:ring-opacity-50" />
                                             </div>
 
                                             <div>
-                                                <label class="block text-sm font-medium text-gray-700">A
+                                                <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">A
                                                     entregar</label>
                                                 <input type="number" :value="aEntregar.toFixed(2)" readonly
-                                                    class="mt-1 block w-full border-gray-300 bg-gray-100 rounded-md" />
+                                                    class="mt-1 block w-full border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-900 text-gray-900 dark:text-gray-100 rounded-md" />
                                             </div>
                                             <div x-show="yape > 0" x-transition>
-                                                <label class="block text-sm font-medium text-gray-700">Nombre Cliente
+                                                <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Nombre Cliente
                                                     Yape <span class="text-red-500">*</span></label>
                                                 <select x-model="nombreYapeCliente"
-                                                    :class="!nombreYapeCliente && yape > 0 ? 'mt-1 block w-full border-red-400 bg-red-50 rounded-md focus:border-red-500 focus:ring focus:ring-red-300 focus:ring-opacity-50' : 'mt-1 block w-full border-blue-400 bg-blue-50 rounded-md focus:border-blue-500 focus:ring focus:ring-blue-300 focus:ring-opacity-50'">
+                                                    :class="!nombreYapeCliente && yape > 0 ? 'mt-1 block w-full border-red-400 bg-red-50 dark:border-red-700 dark:bg-red-900/30 dark:text-gray-100 rounded-md focus:border-red-500 focus:ring focus:ring-red-300 focus:ring-opacity-50' : 'mt-1 block w-full border-blue-400 bg-blue-50 dark:border-blue-700 dark:bg-blue-900/30 dark:text-gray-100 rounded-md focus:border-blue-500 focus:ring focus:ring-blue-300 focus:ring-opacity-50'">
                                                     <option value="">Seleccione un nombre Yape</option>
                                                     <template x-for="opcion in opcionesYapeCliente" :key="opcion.id">
                                                         <option :value="opcion.nombre_yape"
@@ -1352,73 +1352,73 @@ $cliente->loadMissing('creditos');
                                         </div>
 
                                         <div class="mt-4">
-                                            <label class="block text-sm font-medium text-gray-700 mb-3">Medios de
+                                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-3">Medios de
                                                 Pago</label>
 
                                             <div class="grid grid-cols-2 gap-4">
                                                 <div>
                                                     <label
-                                                        class="block text-sm font-medium text-gray-700">Efectivo</label>
+                                                        class="block text-sm font-medium text-gray-700 dark:text-gray-200">Efectivo</label>
 
                                                     <input type="number" x-model="efectivo" min="0" step="0.01"
-                                                        class="mt-1 block w-full border-blue-400 bg-blue-50 rounded-md focus:border-blue-500 focus:ring focus:ring-blue-300 focus:ring-opacity-50"
+                                                        class="mt-1 block w-full border-blue-400 dark:border-blue-700 bg-blue-50 dark:bg-blue-900/30 text-gray-900 dark:text-gray-100 rounded-md focus:border-blue-500 focus:ring focus:ring-blue-300 focus:ring-opacity-50"
                                                         placeholder="0.00" />
                                                 </div>
 
                                                 <div>
-                                                    <label class="block text-sm font-medium text-gray-700">Yape</label>
+                                                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Yape</label>
                                                     <input type="number" x-model="yape" min="0" step="0.01"
-                                                        class="mt-1 block w-full border-blue-400 bg-blue-50 rounded-md focus:border-blue-500 focus:ring focus:ring-blue-300 focus:ring-opacity-50"
+                                                        class="mt-1 block w-full border-blue-400 dark:border-blue-700 bg-blue-50 dark:bg-blue-900/30 text-gray-900 dark:text-gray-100 rounded-md focus:border-blue-500 focus:ring focus:ring-blue-300 focus:ring-opacity-50"
                                                         placeholder="0.00" />
                                                 </div>
 
 
 
                                                 <div>
-                                                    <label class="block text-sm font-medium text-gray-700">Caja</label>
+                                                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Caja</label>
                                                     <input type="number" x-model="caja" min="0" step="0.01"
-                                                        class="mt-1 block w-full border-blue-400 bg-blue-50 rounded-md focus:border-blue-500 focus:ring focus:ring-blue-300 focus:ring-opacity-50"
+                                                        class="mt-1 block w-full border-blue-400 dark:border-blue-700 bg-blue-50 dark:bg-blue-900/30 text-gray-900 dark:text-gray-100 rounded-md focus:border-blue-500 focus:ring focus:ring-blue-300 focus:ring-opacity-50"
                                                         placeholder="0.00" />
                                                 </div>
 
                                                 <div>
                                                     <label
-                                                        class="block text-sm font-medium text-gray-700">Descuento</label>
+                                                        class="block text-sm font-medium text-gray-700 dark:text-gray-200">Descuento</label>
                                                     <input type="number" x-model="descuentoPago" min="0" step="0.01"
-                                                        class="mt-1 block w-full border-blue-400 bg-blue-50 rounded-md focus:border-blue-500 focus:ring focus:ring-blue-300 focus:ring-opacity-50"
+                                                        class="mt-1 block w-full border-blue-400 dark:border-blue-700 bg-blue-50 dark:bg-blue-900/30 text-gray-900 dark:text-gray-100 rounded-md focus:border-blue-500 focus:ring focus:ring-blue-300 focus:ring-opacity-50"
                                                         placeholder="0.00" />
                                                 </div>
 
                                                 <div>
-                                                    <label class="block text-sm font-medium text-gray-700">Abono para
+                                                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Abono para
                                                         completar préstamo</label>
                                                     <input type="number" x-model="abonoCompletarPrestamo" min="0"
                                                         step="0.01"
-                                                        class="mt-1 block w-full border-blue-400 bg-blue-50 rounded-md focus:border-blue-500 focus:ring focus:ring-blue-300 focus:ring-opacity-50"
+                                                        class="mt-1 block w-full border-blue-400 dark:border-blue-700 bg-blue-50 dark:bg-blue-900/30 text-gray-900 dark:text-gray-100 rounded-md focus:border-blue-500 focus:ring focus:ring-blue-300 focus:ring-opacity-50"
                                                         placeholder="0.00" />
                                                 </div>
 
                                                 <div>
                                                     <label class="block text-sm font-medium text-blue-700">Otro</label>
                                                     <input type="number" x-model="otro" min="0" step="0.01"
-                                                        class="mt-1 block w-full border-blue-400 bg-blue-50 rounded-md focus:border-blue-500 focus:ring focus:ring-blue-300 focus:ring-opacity-50"
+                                                        class="mt-1 block w-full border-blue-400 dark:border-blue-700 bg-blue-50 dark:bg-blue-900/30 text-gray-900 dark:text-gray-100 rounded-md focus:border-blue-500 focus:ring focus:ring-blue-300 focus:ring-opacity-50"
                                                         placeholder="0.00" />
                                                 </div>
                                             </div>
 
                                             <div class="mt-4">
-                                                <label class="block text-sm font-medium text-gray-700">Total Medios de
+                                                <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Total Medios de
                                                     Pago</label>
                                                 <input type="number" :value="totalMediosPagoDirectos.toFixed(2)"
                                                     readonly
-                                                    class="mt-1 block w-full border-gray-300 bg-gray-100 rounded-md" />
+                                                    class="mt-1 block w-full border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-900 text-gray-900 dark:text-gray-100 rounded-md" />
                                             </div>
                                         </div>
                                     </div>
                                 </div>
                             </div>
                         </div>
-                        <div class="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
+                        <div class="bg-gray-50 dark:bg-gray-900 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
                             <button type="button" @click="confirmDeactivation()"
                                 x-show="(isRenewal && isShowingRenovacionSteps) || (!isRenewal && isShowingBajoCuentaSteps)"
                                 class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-red-600 text-base font-medium text-white hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 sm:ml-3 sm:w-auto sm:text-sm"
@@ -1440,19 +1440,19 @@ $cliente->loadMissing('creditos');
 
                             <button type="button" @click="hideRenovacionSteps()"
                                 x-show="isRenewal && isShowingRenovacionSteps"
-                                class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm">
+                                class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 dark:border-gray-600 shadow-sm px-4 py-2 bg-white dark:bg-gray-800 text-base font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm">
                                 Volver
                             </button>
 
                             <button type="button" @click="isShowingBajoCuentaSteps = false"
                                 x-show="!isRenewal && isShowingBajoCuentaSteps"
-                                class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm">
+                                class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 dark:border-gray-600 shadow-sm px-4 py-2 bg-white dark:bg-gray-800 text-base font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm">
                                 Volver
                             </button>
 
                             <button type="button" @click="showDeactivationModal = false"
                                 x-show="!isShowingRenovacionSteps && !isShowingBajoCuentaSteps"
-                                class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm">
+                                class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 dark:border-gray-600 shadow-sm px-4 py-2 bg-white dark:bg-gray-800 text-base font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm">
                                 Cancelar
                             </button>
                         </div>
@@ -1485,11 +1485,11 @@ $cliente->loadMissing('creditos');
                         x-transition:leave="ease-in duration-200"
                         x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
                         x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
-                        class="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
-                        <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
+                        class="inline-block align-bottom bg-white dark:bg-gray-800 rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
+                        <div class="bg-white dark:bg-gray-800 px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
                             <div class="sm:flex sm:items-start">
                                 <div
-                                    class="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-red-100 sm:mx-0 sm:h-10 sm:w-10">
+                                    class="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-red-100 dark:bg-red-900/30 sm:mx-0 sm:h-10 sm:w-10">
                                     <svg class="h-6 w-6 text-red-600" xmlns="http://www.w3.org/2000/svg" fill="none"
                                         viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
                                         <path stroke-linecap="round" stroke-linejoin="round"
@@ -1497,21 +1497,21 @@ $cliente->loadMissing('creditos');
                                     </svg>
                                 </div>
                                 <div class="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left w-full">
-                                    <h2 class="text-lg font-semibold text-gray-900">Cancelar Crédito</h2>
-                                    <p class="mt-2 text-sm text-gray-700">Saldo actual: <span class="font-bold">S/ <span
+                                    <h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100">Cancelar Crédito</h2>
+                                    <p class="mt-2 text-sm text-gray-700 dark:text-gray-200">Saldo actual: <span class="font-bold">S/ <span
                                                 x-text="Number(cancelSaldoActual).toFixed(2)"></span></span></p>
-                                    <p class="mt-1 text-sm text-gray-600">¿Está seguro de que desea cancelar este
+                                    <p class="mt-1 text-sm text-gray-600 dark:text-gray-300">¿Está seguro de que desea cancelar este
                                         crédito?</p>
                                 </div>
                             </div>
                         </div>
-                        <div class="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
+                        <div class="bg-gray-50 dark:bg-gray-900 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
                             <button type="button" @click="performCancellation()"
                                 class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-primary-600 text-white text-base font-medium hover:bg-primary-700 focus:outline-none sm:ml-3 sm:w-auto sm:text-sm">
                                 Confirmar
                             </button>
                             <button type="button" @click="showCancelModal = false"
-                                class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none sm:mt-0 sm:w-auto sm:text-sm">
+                                class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 dark:border-gray-600 shadow-sm px-4 py-2 bg-white dark:bg-gray-800 text-base font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none sm:mt-0 sm:w-auto sm:text-sm">
                                 Cancelar
                             </button>
                         </div>
@@ -1541,21 +1541,21 @@ $cliente->loadMissing('creditos');
                         x-transition:leave="ease-in duration-200"
                         x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
                         x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
-                        class="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-md sm:w-full">
-                        <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
-                            <h2 class="text-lg font-semibold text-gray-900">Abono realizado!</h2>
-                            <p class="mt-2 text-sm text-gray-700">Saldo: <span class="font-bold">S/ <span
+                        class="inline-block align-bottom bg-white dark:bg-gray-800 rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-md sm:w-full">
+                        <div class="bg-white dark:bg-gray-800 px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
+                            <h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100">Abono realizado!</h2>
+                            <p class="mt-2 text-sm text-gray-700 dark:text-gray-200">Saldo: <span class="font-bold">S/ <span
                                         x-text="Number(cancelSaldoActual).toFixed(2)"></span></span></p>
-                            <p class="mt-2 text-sm text-gray-700">¿Desea renovar el crédito?</p>
+                            <p class="mt-2 text-sm text-gray-700 dark:text-gray-200">¿Desea renovar el crédito?</p>
                         </div>
-                        <div class="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
+                        <div class="bg-gray-50 dark:bg-gray-900 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
                             <button type="button" @click="renewCredit()"
                                 class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-primary-600 text-white text-base font-medium hover:bg-primary-700 focus:outline-none sm:ml-3 sm:w-auto sm:text-sm">
                                 Aceptar
                             </button>
                             <button type="button"
                                 @click="showCancelResultModal = false; if (window.Livewire) { Livewire.emit('clearClienteSeleccionado'); } const baseUrl = `{{ route('filament.resources.creditos.index') }}`; window.location.href = baseUrl;"
-                                class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none sm:mt-0 sm:w-auto sm:text-sm">
+                                class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 dark:border-gray-600 shadow-sm px-4 py-2 bg-white dark:bg-gray-800 text-base font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none sm:mt-0 sm:w-auto sm:text-sm">
                                 Cancelar
                             </button>
                         </div>

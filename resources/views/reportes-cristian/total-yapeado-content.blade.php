@@ -4,7 +4,7 @@
 </div>
 
 <!-- Tabla de Resultados -->
-<div class="overflow-x-auto bg-white rounded-lg shadow">
+<div class="overflow-x-auto bg-white dark:bg-gray-900 rounded-lg shadow">
     <table class="min-w-full divide-y divide-gray-200">
         <thead class="bg-gray-600">
             <tr>
@@ -19,7 +19,7 @@
                 </th>
             </tr>
         </thead>
-        <tbody class="bg-white divide-y divide-gray-200">
+        <tbody class="bg-white dark:bg-gray-900 divide-y divide-gray-200 dark:divide-gray-700">
             @php
             // Filtrar solo los abonos de tipo Yape de los datos reales
             $datosYape = collect($datosAbonos ?? [])->filter(function($abono) {
@@ -39,11 +39,11 @@
             @endphp
 
             @forelse($yapesPorRuta as $datos)
-            <tr class="hover:bg-gray-50 transition-colors duration-200">
-                <td class="px-3 py-2 whitespace-nowrap text-sm font-medium text-gray-900">
+            <tr class="hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors duration-200">
+                <td class="px-3 py-2 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-gray-100">
                     {{ $datos['ruta'] }}
                 </td>
-                <td class="px-2 py-2 whitespace-nowrap text-sm text-gray-500 text-center font-semibold">
+                <td class="px-2 py-2 whitespace-nowrap text-sm text-gray-500 dark:text-gray-300 text-center font-semibold">
                     {{ $datos['cantidad'] }}
                 </td>
                 <td class="px-2 py-2 whitespace-nowrap text-sm font-bold text-pink-600 text-center">
@@ -54,13 +54,13 @@
             <tr>
                 <td colspan="3" class="px-6 py-8 text-center">
                     <i class="fas fa-mobile-alt text-gray-400 text-4xl mb-3 block"></i>
-                    <p class="text-gray-500">No hay pagos por Yape en el rango de fechas seleccionado</p>
+                    <p class="text-gray-500 dark:text-gray-300">No hay pagos por Yape en el rango de fechas seleccionado</p>
                 </td>
             </tr>
             @endforelse
         </tbody>
         @if($yapesPorRuta->count() > 0)
-        <tfoot class="bg-gray-800">
+        <tfoot class="bg-gray-800 dark:bg-gray-950">
             <tr>
                 <th class="px-3 py-2 text-left text-xs font-medium text-white uppercase">TOTAL</th>
                 <th class="px-2 py-2 text-center text-xs font-medium text-white font-bold">
