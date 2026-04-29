@@ -420,7 +420,7 @@
                     </div>
                                 <div class="flex justify-between">
                                     <span class="text-gray-600 dark:text-gray-300">Vencimiento:</span>
-                                    <span class="text-gray-900 dark:text-gray-100 {{ $record->fecha_vencimiento ? (now()->gt($record->fecha_vencimiento) ? 'text-red-600' : 'text-green-600') : '' }}">
+                                    <span class="text-gray-900 dark:text-gray-100 {{ $record->fecha_vencimiento ? ((now()->gt($record->fecha_vencimiento) && $record->saldo_actual > 0) ? 'text-red-600' : 'text-green-600') : '' }}">
                                         {{ optional($record->fecha_vencimiento)->format('d/m/Y') ?? (is_string($record->fecha_vencimiento) ? \Carbon\Carbon::parse($record->fecha_vencimiento)->format('d/m/Y') : '') }}
                                     </span>
                                 </div>

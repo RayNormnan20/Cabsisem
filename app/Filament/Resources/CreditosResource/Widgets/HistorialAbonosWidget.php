@@ -223,12 +223,12 @@ class HistorialAbonosWidget extends BaseWidget
             // Para créditos adicionales, usar el saldo actual del crédito como base
             // porque incluye las cuotas diarias acumuladas
             $saldoBase = $this->record->saldo_actual;
-            
+
             // Si es el registro del crédito (desembolso), devolver el valor original
             if ($recordActual->tipo_registro === 'credito') {
                 return $this->record->valor_credito;
             }
-            
+
             // Para abonos, calcular cuánto se había abonado después de este registro
             // Excluir devoluciones del cálculo
             $abonosDespues = Abonos::where('id_credito', $this->record->id_credito)
@@ -241,12 +241,12 @@ class HistorialAbonosWidget extends BaseWidget
                           });
                 })
                 ->sum('monto_abono');
-            
+
             return $saldoBase + $abonosDespues;
         } else {
             // Para créditos normales, usar el cálculo tradicional
             $montoTotalConIntereses = $this->record->valor_credito * (1 + $this->record->porcentaje_interes / 100);
-            
+
             // Restar el descuento aplicado si existe
             $descuentoAplicado = $this->record->descuento_aplicado ?? 0;
             $montoTotalConIntereses -= $descuentoAplicado;
@@ -307,9 +307,24 @@ class HistorialAbonosWidget extends BaseWidget
             $saldoActual = $montoTotalConIntereses - $totalAbonos;
         }
 
+        // Obtener abonos con observaciones
+        $abonosConObservaciones = Abonos::with(['usuario', 'conceptosabonos'])
+            ->where('id_credito', $this->record->id_credito)
+            ->where(function ($query) {
+                $query->whereNotNull('observaciones')
+                      ->where('observaciones', '!=', '')
+                      ->orWhereHas('conceptosabonos', function ($subQuery) {
+                          $subQuery->whereNotNull('referencia')
+                                   ->where('referencia', '!=', '');
+                      });
+            })
+            ->orderBy('fecha_pago', 'desc')
+            ->get();
+
         return view('filament.resources.creditos-resource.widgets.historial-abonos', [
             'totalCantidad' => $totalAbonos,
             'ultimoSaldoPosterior' => $saldoActual,
+            'abonosConObservaciones' => $abonosConObservaciones,
         ]);
     }
 

@@ -137,7 +137,7 @@ class CreditosResource extends Resource
                     // Grid para dividir en dos columnas
                     Forms\Components\Grid::make(2)
                         ->schema([
-                            
+
                             // Columna izquierda (Datos de entrada)
                             Forms\Components\Group::make([
                                 Forms\Components\Section::make('')
@@ -897,10 +897,10 @@ class CreditosResource extends Resource
                         return $record->fecha_credito ? $record->fecha_credito->diffInDays(now()) : null;
                     })
                     ->color(function ($record) {
-                        return now()->gt($record->fecha_vencimiento) ? 'danger' : null;
+                        return (now()->gt($record->fecha_vencimiento) && $record->saldo_actual > 0) ? 'danger' : null;
                     })
                     ->weight(function ($record) {
-                        return now()->gt($record->fecha_vencimiento) ? 'bold' : null;
+                        return (now()->gt($record->fecha_vencimiento) && $record->saldo_actual > 0) ? 'bold' : null;
                     }),
 
                Tables\Columns\TextColumn::make('usuarioCreador.name')
@@ -1015,10 +1015,10 @@ class CreditosResource extends Resource
                     ->date('d/m/Y')
                     ->sortable()
                     ->color(function ($record) {
-                        return now()->gt($record->fecha_vencimiento) ? 'danger' : null;
+                        return (now()->gt($record->fecha_vencimiento) && $record->saldo_actual > 0) ? 'danger' : null;
                     })
                     ->weight(function ($record) {
-                        return now()->gt($record->fecha_vencimiento) ? 'bold' : null;
+                        return (now()->gt($record->fecha_vencimiento) && $record->saldo_actual > 0) ? 'bold' : null;
                     }),
 
 
