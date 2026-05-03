@@ -106,6 +106,15 @@
                                             <div class="text-left"><span class="font-bold">Cliente:</span>
                                                 {{ trim($nombreCompleto) }}</div>
                                             @endif
+                                            @if(isset($departamento['alquileres'][0]))
+                                            @php
+                                            $alquiler = $departamento['alquileres'][0];
+                                            @endphp
+                                            <div class="text-left"><span class="font-bold">Garantía:</span> S/
+                                                {{ number_format($alquiler['deposito_garantia'] ?? 0, 2) }}</div>
+                                            <div class="text-left text-red-600 font-bold"><span class="font-bold">Deuda Actual:</span> S/
+                                                {{ number_format($alquiler['deuda_total'] ?? 0, 2) }}</div>
+                                            @endif
                                         </div>
                                     </div>
                                 </div>

@@ -99,6 +99,8 @@ class DisponibilidadPorPisos extends Page
                             if ($alquiler->inquilino) {
                                 $alquilerData['inquilino'] = $alquiler->inquilino->toArray();
                             }
+                            // Agregar deuda_total y deposito_garantia explícitamente si es necesario
+                            $alquilerData['deuda_total'] = $alquiler->deuda_total;
                             return $alquilerData;
                         })->toArray();
                     }

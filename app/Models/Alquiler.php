@@ -86,6 +86,54 @@ class Alquiler extends Model
                     ->where('estado_alquiler', 'activo');
     }
 
+    // Método para calcular la deuda total acumulada
+    public function getDeudaTotalAttribute()
+    {
+        $fechaInicio = Carbon::parse($this->fecha_inicio);
+        $realFechaInicio = Carbon::parse($this->fecha_inicio);
+        $fechaActual = Carbon::now();
+        $fechaFin = $this->fecha_fin ? Carbon::parse($this->fecha_fin) : null;
+
+        $fechaLimite = $fechaFin && $fechaFin->lt($fechaActual) ? $fechaFin : $fechaActual;
+        $cursorMes = $fechaInicio->copy()->startOfMonth();
+
+        $totalDeuda = 0;
+        $diasBase = 30;
+
+        while ($cursorMes->lte($fechaLimite->copy()->startOfMonth())) {
+            $abonosDelMes = (float) $this->pagos()
+                ->where('mes_correspondiente', $cursorMes->month)
+                ->where('ano_correspondiente', $cursorMes->year)
+                ->sum('monto_pagado');
+
+            $totalDelMes = (float) $this->precio_mensual;
+
+            $esPrimerMes = $cursorMes->isSameMonth($realFechaInicio);
+            $esUltimoMes = $fechaFin && $cursorMes->isSameMonth($fechaFin);
+
+            if ($esPrimerMes) {
+                $diaInicio = $realFechaInicio->day;
+                $diasCobrar = max(0, $diasBase - ($diaInicio - 1));
+                $totalDelMes = round(($this->precio_mensual / $diasBase) * $diasCobrar, 2);
+            } elseif ($esUltimoMes) {
+                $diaFin = $fechaFin->day;
+                $diasCobrar = min($diaFin, $diasBase);
+                $totalDelMes = round(($this->precio_mensual / $diasBase) * $diasCobrar, 2);
+            } elseif ($cursorMes->isSameMonth(Carbon::now())) {
+                $diasTranscurridos = Carbon::now()->day;
+                $totalDelMes = round(($this->precio_mensual / $diasBase) * $diasTranscurridos, 2);
+            }
+
+            $totalDelMes = min($totalDelMes, (float) $this->precio_mensual);
+            $deudaMes = max(0, $totalDelMes - $abonosDelMes);
+            $totalDeuda += $deudaMes;
+
+            $cursorMes->addMonth();
+        }
+
+        return round($totalDeuda, 2);
+    }
+
     // Método para calcular días de atraso
     public function getDiasAtrasoAttribute()
     {
