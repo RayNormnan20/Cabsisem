@@ -17,7 +17,7 @@ class VistaMovimientoResource extends Resource
 {
     protected static ?string $model = Movimiento::class;
     protected static ?string $navigationIcon = 'heroicon-o-cash';
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 3;
 
     protected static ?string $slug = 'movimientos/ingresos-gastos';
     protected static ?string $navigationLabel = 'Ingresos y Gastos';

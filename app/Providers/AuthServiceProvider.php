@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Filament\Pages\TrasladarClientes;
+use App\Filament\Pages\CreditosVencidos;
 use App\Filament\Resources\ReportesResource\Pages\PlanillaRecaudador;
 use App\Models\Abonos;
 use App\Models\Alquiler;
@@ -38,6 +39,7 @@ use App\Policies\EdificioPolicy;
 use App\Policies\MovimientoPolicy;
 use App\Policies\OficinaPolicy;
 use App\Policies\PagoAlquilerPolicy;
+use App\Policies\CreditosVencidosPolicy;
 use App\Policies\PlanillaRecaudadorPolicy;
 use App\Policies\ReportesCristianoPolicy;
 use App\Policies\RutaPolicy;
@@ -67,6 +69,7 @@ class AuthServiceProvider extends ServiceProvider
             PagoAlquiler::class => PagoAlquilerPolicy::class,
             PlanillaRecaudador::class => PlanillaRecaudadorPolicy::class,
             'ReportesCristian' => ReportesCristianoPolicy::class,
+            CreditosVencidos::class => CreditosVencidosPolicy::class,
             Ruta::class => RutaPolicy::class,
             YapeCliente::class => YapeClientePolicy::class,
     ];
