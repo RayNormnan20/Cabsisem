@@ -558,8 +558,53 @@ public function updated($name)
     // --- Modal de confirmación de eliminación (responsive) ---
     public function openDeleteModal(int $abonoId): void
     {
+        $abono = Abonos::with('credito')->find((int) $abonoId);
+
+        if (!$abono) {
+            Notification::make()
+                ->title('Abono no encontrado')
+                ->danger()
+                ->send();
+            return;
+        }
+
+        if (!$this->puedeModificarAbono($abono)) {
+            Notification::make()
+                ->title('No se puede eliminar este abono')
+                ->body($this->getMensajeBloqueo($abono))
+                ->warning()
+                ->duration(8000)
+                ->send();
+            return;
+        }
+
         $this->confirmDeleteId = $abonoId;
         $this->confirmDeleteOpen = true;
+    }
+
+    public function openEditAbono(int $abonoId)
+    {
+        $abono = Abonos::with('credito')->find((int) $abonoId);
+
+        if (!$abono) {
+            Notification::make()
+                ->title('Abono no encontrado')
+                ->danger()
+                ->send();
+            return null;
+        }
+
+        if (!$this->puedeModificarAbono($abono)) {
+            Notification::make()
+                ->title('No se puede editar este abono')
+                ->body($this->getMensajeBloqueo($abono))
+                ->warning()
+                ->duration(8000)
+                ->send();
+            return null;
+        }
+
+        return redirect()->to(AbonosResource::getUrl('edit', ['record' => $abono]));
     }
 
     public function closeDeleteModal(): void
@@ -600,6 +645,16 @@ public function updated($name)
                     ->title('No autorizado')
                     ->body('No tienes permiso para eliminar abonos.')
                     ->danger()
+                    ->send();
+                return;
+            }
+
+            if (!$this->puedeModificarAbono($abono)) {
+                Notification::make()
+                    ->title('No se puede eliminar este abono')
+                    ->body($this->getMensajeBloqueo($abono))
+                    ->warning()
+                    ->duration(8000)
                     ->send();
                 return;
             }
@@ -664,5 +719,28 @@ public function updated($name)
                 ->danger()
                 ->send();
         }
+    }
+
+    private function puedeModificarAbono(Abonos $abono): bool
+    {
+        $credito = $abono->credito;
+
+        if (!$credito) {
+            return false;
+        }
+
+        return !$credito->tieneOtroCreditoActivo();
+    }
+
+    private function getMensajeBloqueo(Abonos $abono): string
+    {
+        $credito = $abono->credito;
+        $otroCreditoActivo = $credito?->obtenerOtroCreditoActivo();
+
+        if ($otroCreditoActivo) {
+            return 'No se puede modificar este abono porque el cliente ya tiene otro credito activo (#' . $otroCreditoActivo->id_credito . ').';
+        }
+
+        return 'No se puede modificar este abono porque el credito asociado ya no esta activo.';
     }
 }

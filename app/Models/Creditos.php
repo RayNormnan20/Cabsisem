@@ -220,6 +220,21 @@ class Creditos extends Model
         return $query->where('id_ruta', $rutaId);
     }
 
+    public function obtenerOtroCreditoActivo()
+    {
+        return self::where('id_cliente', $this->id_cliente)
+            ->where('id_credito', '!=', $this->id_credito)
+            ->where('saldo_actual', '>', 0)
+            ->orderByDesc('fecha_credito')
+            ->orderByDesc('id_credito')
+            ->first();
+    }
+
+    public function tieneOtroCreditoActivo(): bool
+    {
+        return $this->obtenerOtroCreditoActivo() !== null;
+    }
+
     public function actualizarSaldo()
     {
         if ($this->es_adicional) {

@@ -21,6 +21,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Actions\Action;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Notifications\Notification;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -694,7 +695,27 @@ public static function table(Table $table): Table
                     ->icon('heroicon-o-pencil-alt')
                     ->color('primary')
                     ->size('lg')
-                    ->url(fn ($record): string => static::getUrl('edit', ['record' => $record]))
+                    ->action(function ($record) {
+                        $credito = $record->credito;
+                        $otroCreditoActivo = $credito?->obtenerOtroCreditoActivo();
+
+                        if ($credito && $credito->tieneOtroCreditoActivo()) {
+                            $mensaje = 'No se puede editar este abono porque el cliente ya tiene otro credito activo.';
+                            if ($otroCreditoActivo) {
+                                $mensaje .= ' Credito activo actual: #' . $otroCreditoActivo->id_credito . '.';
+                            }
+
+                            Notification::make()
+                                ->title('No se puede editar este abono')
+                                ->body($mensaje)
+                                ->warning()
+                                ->duration(8000)
+                                ->send();
+                            return;
+                        }
+
+                        return redirect(static::getUrl('edit', ['record' => $record]));
+                    })
                     ->visible(fn ($record) => auth()->user()->can('update', $record))
                     ->extraAttributes([
                         'title' => 'Editar',
@@ -907,6 +928,24 @@ public static function table(Table $table): Table
                         ->modalButton('Sí, eliminar')
                         ->visible(fn ($record) => auth()->user()->can('delete', $record))
                         ->action(function ($record) {
+                        $credito = $record->credito()->first();
+                        $otroCreditoActivo = $credito?->obtenerOtroCreditoActivo();
+
+                        if ($credito && $credito->tieneOtroCreditoActivo()) {
+                            $mensaje = 'No se puede eliminar este abono porque el cliente ya tiene otro credito activo.';
+                            if ($otroCreditoActivo) {
+                                $mensaje .= ' Credito activo actual: #' . $otroCreditoActivo->id_credito . '.';
+                            }
+
+                            Notification::make()
+                                ->title('No se puede eliminar este abono')
+                                ->body($mensaje)
+                                ->warning()
+                                ->duration(8000)
+                                ->send();
+                            return;
+                        }
+
                             DB::transaction(function () use ($record) {
                                 // Obtener datos para el log antes de eliminar
                                 $clienteNombre = $record->cliente?->nombre . ' ' . $record->cliente?->apellido;

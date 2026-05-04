@@ -8,6 +8,7 @@ use App\Models\Creditos;
 use Filament\Pages\Actions;
 use App\Models\Abonos;
 use App\Models\LogActividad;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 
 class EditAbonos extends EditRecord
@@ -24,6 +25,19 @@ class EditAbonos extends EditRecord
         $referer = request()->header('referer');
         if (!$referer || !str_contains($referer, '/creditos/')) {
             session()->forget(['return_to_credito_view', 'credito_id_return']);
+        }
+
+        if ($this->record && !$this->puedeModificarAbono($this->record)) {
+            Notification::make()
+                ->title('No se puede editar este abono')
+                ->body($this->getMensajeBloqueo($this->record))
+                ->warning()
+                ->duration(8000)
+                ->send();
+
+            $this->redirect($this->getResource()::getUrl('index', [
+                'cliente_id' => $this->record->id_cliente,
+            ]));
         }
     }
 
@@ -62,6 +76,22 @@ class EditAbonos extends EditRecord
         return $this->getResource()::getUrl('index', [
             'cliente_id' => $this->record->id_cliente
         ]);
+    }
+
+    protected function beforeSave(): void
+    {
+        if (!$this->record || $this->puedeModificarAbono($this->record)) {
+            return;
+        }
+
+        Notification::make()
+            ->title('No se puede editar este abono')
+            ->body($this->getMensajeBloqueo($this->record))
+            ->warning()
+            ->duration(8000)
+            ->send();
+
+        $this->halt();
     }
 
     protected function afterSave(): void
@@ -107,6 +137,29 @@ class EditAbonos extends EditRecord
             );
             
         }
+    }
+
+    private function puedeModificarAbono(Abonos $abono): bool
+    {
+        $credito = $abono->credito ?? Creditos::find($abono->id_credito);
+
+        if (!$credito) {
+            return false;
+        }
+
+        return !$credito->tieneOtroCreditoActivo();
+    }
+
+    private function getMensajeBloqueo(Abonos $abono): string
+    {
+        $credito = $abono->credito ?? Creditos::find($abono->id_credito);
+        $otroCreditoActivo = $credito?->obtenerOtroCreditoActivo();
+
+        if ($otroCreditoActivo) {
+            return 'No se puede modificar este abono porque el cliente ya tiene otro credito activo (#' . $otroCreditoActivo->id_credito . ').';
+        }
+
+        return 'No se puede modificar este abono porque el credito asociado ya no esta activo.';
     }
 
     // Ocultar el botón de eliminar en la página de edición
