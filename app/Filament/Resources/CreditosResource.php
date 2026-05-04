@@ -4,6 +4,7 @@ namespace App\Filament\Resources;
 
 use App\Filament\Resources\CreditosResource\Pages;
 use App\Models\Clientes;
+use App\Events\CreditoDeleted;
 use App\Models\Creditos;
 use App\Models\OrdenCobro;
 use App\Models\TipoPago;
@@ -34,6 +35,7 @@ use Filament\Resources\Resource;
 use Filament\Resources\Table;
 use Filament\Tables;
 use Illuminate\Support\Str;
+use Illuminate\Support\HtmlString;
 
 class CreditosResource extends Resource
 {
@@ -136,13 +138,47 @@ class CreditosResource extends Resource
                     // Grid para dividir en dos columnas
                     Forms\Components\Grid::make(2)
                         ->schema([
-                            Hidden::make('es_adicional')
-                            ->default(fn () => request()->query('tipo') === 'adicional')
-                            ->reactive(),
+
                             // Columna izquierda (Datos de entrada)
                             Forms\Components\Group::make([
                                 Forms\Components\Section::make('')
                                     ->schema([
+                                        Forms\Components\Grid::make([
+                                                'default' => 1,
+                                                'md' => 2,
+                                            ])
+                                            ->schema([
+                                                Forms\Components\Toggle::make('es_adicional')
+                                                    ->label('Crédito Adicional')
+                                                    ->default(fn () => request()->query('tipo') === 'adicional')
+                                                    ->inline(false)
+                                                    ->reactive()
+                                                    ->afterStateUpdated(function ($state, callable $set) {
+                                                        if ($state) {
+                                                            $set('forma_pago', \App\Models\TipoPago::where('nombre', 'Diario')->value('id_forma_pago'));
+                                                        }
+                                                    }),
+                                                Placeholder::make('dias_transcurridos_credito')
+                                                    ->label('')
+                                                    ->content(function (callable $get) {
+                                                        if (!$get('fecha_credito')) {
+                                                            return '';
+                                                        }
+
+                                                        $diasTranscurridos = max(
+                                                            0,
+                                                            Carbon::parse($get('fecha_credito'))->diffInDays(now(), false)
+                                                        );
+
+                                                        return new HtmlString(
+                                                            '<div class="text-left md:text-right md:pt-7" style="color:#dc2626;">'
+                                                            . '<span style="font-weight:700;font-size:16px;">Dias transcurridos: </span>'
+                                                            . '<span style="font-weight:800;font-size:20px;line-height:1;">' . $diasTranscurridos . '</span>'
+                                                            . '</div>'
+                                                        );
+                                                    })
+                                                    ->reactive(),
+                                            ]),
                                         Select::make('id_cliente')
                                             ->label('Cliente')
                                             ->options(function () {
@@ -236,7 +272,7 @@ class CreditosResource extends Resource
                                             ->default(function () {
                                                 return TipoPago::where('nombre', 'Diario')->value('id_forma_pago');
                                             })
-                                            ->disabled($isAdicional)
+                                            ->disabled(fn (callable $get) => $get('es_adicional'))
                                             ->required()
                                             ->searchable()
                                             ->columnSpanFull()
@@ -888,10 +924,10 @@ class CreditosResource extends Resource
                         return $record->fecha_credito ? $record->fecha_credito->diffInDays(now()) : null;
                     })
                     ->color(function ($record) {
-                        return now()->gt($record->fecha_vencimiento) ? 'danger' : null;
+                        return (now()->gt($record->fecha_vencimiento) && $record->saldo_actual > 0) ? 'danger' : null;
                     })
                     ->weight(function ($record) {
-                        return now()->gt($record->fecha_vencimiento) ? 'bold' : null;
+                        return (now()->gt($record->fecha_vencimiento) && $record->saldo_actual > 0) ? 'bold' : null;
                     }),
 
                Tables\Columns\TextColumn::make('usuarioCreador.name')
@@ -1006,10 +1042,10 @@ class CreditosResource extends Resource
                     ->date('d/m/Y')
                     ->sortable()
                     ->color(function ($record) {
-                        return now()->gt($record->fecha_vencimiento) ? 'danger' : null;
+                        return (now()->gt($record->fecha_vencimiento) && $record->saldo_actual > 0) ? 'danger' : null;
                     })
                     ->weight(function ($record) {
-                        return now()->gt($record->fecha_vencimiento) ? 'bold' : null;
+                        return (now()->gt($record->fecha_vencimiento) && $record->saldo_actual > 0) ? 'bold' : null;
                     }),
 
 
@@ -1152,11 +1188,26 @@ class CreditosResource extends Resource
                             ]
                         );
                     })
-                    ->after(function () {
+                    ->after(function ($record) {
                         \Filament\Notifications\Notification::make()
                             ->title('Crédito eliminado exitosamente')
                             ->success()
                             ->send();
+
+                        // Disparar evento para actualización en tiempo real
+                        try {
+                            $idRuta = $record->id_ruta;
+                            // Si no tiene id_ruta directo, intentar obtenerlo del cliente (si la relación es accesible)
+                            if (!$idRuta && $record->cliente) {
+                                $idRuta = $record->cliente->id_ruta;
+                            }
+
+                            if ($idRuta) {
+                                event(new CreditoDeleted($idRuta, $record->toArray()));
+                            }
+                        } catch (\Throwable $e) {
+                            // Ignorar errores al disparar evento de eliminación para no bloquear la UI
+                        }
                     })
                     ->extraAttributes([
                         'title' => 'Eliminar',

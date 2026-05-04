@@ -5,6 +5,7 @@ namespace App\Filament\Resources\CreditosResource\Pages;
 use App\Filament\Resources\CreditosResource;
 use App\Models\ConceptoCredito;
 use App\Models\LogActividad;
+use App\Events\CreditoDeleted;
 use Filament\Pages\Actions;
 use Filament\Resources\Pages\EditRecord;
 use Filament\Notifications\Notification;
@@ -391,12 +392,36 @@ class EditCreditos extends EditRecord
                         ->title('Crédito eliminado exitosamente')
                         ->success()
                         ->send();
+
+                    // Disparar evento para actualización en tiempo real
+                    try {
+                        $record = $this->record;
+                        $idRuta = $record->id_ruta;
+                        if (!$idRuta && $record->cliente) {
+                            $idRuta = $record->cliente->id_ruta;
+                        }
+
+                        if ($idRuta) {
+                            event(new CreditoDeleted($idRuta, $record->toArray()));
+                        }
+                    } catch (\Throwable $e) {}
                 }),
         ];
     }
 
     protected function getRedirectUrl(): string
     {
+        if (session('return_to_planilla_recaudador')) {
+            session()->forget('return_to_planilla_recaudador');
+            return \App\Filament\Resources\PlanillaRecaudadorResource::getUrl('index');
+        }
+
+        if (session('return_to_credito_view') && session('credito_id_return')) {
+            $creditoId = session('credito_id_return');
+            session()->forget(['return_to_credito_view', 'credito_id_return']);
+            return CreditosResource::getUrl('view', ['record' => $creditoId]);
+        }
+
         return $this->getResource()::getUrl('index');
     }
 

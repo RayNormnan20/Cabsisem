@@ -2,13 +2,19 @@
 
 namespace App\Filament\Resources\PlanillaRecaudadorResource\Pages;
 
+use App\Events\CreditoDeleted;
+use App\Filament\Resources\CreditosResource;
 use App\Filament\Resources\PlanillaRecaudadorResource;
 use App\Http\Livewire\Traits\RouteValidation;
+use App\Models\Creditos;
+use App\Models\LogActividad;
 use App\Models\Ruta;
 use Filament\Pages\Actions;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
@@ -289,6 +295,100 @@ class ListPlanillaRecaudadors extends ListRecords
     {
         $this->filtrosValidos = true;
         // Puedes agregar validaciones adicionales aquí si es necesario
+    }
+
+    public function editarCreditoDesdePlanilla(int $creditoId)
+    {
+        $credito = Creditos::find($creditoId);
+
+        if (!$credito) {
+            Notification::make()
+                ->title('Crédito no encontrado')
+                ->danger()
+                ->send();
+            return;
+        }
+
+        if (!auth()->user()->can('update', $credito)) {
+            Notification::make()
+                ->title('No autorizado')
+                ->body('No tienes permiso para editar este crédito.')
+                ->warning()
+                ->send();
+            return;
+        }
+
+        session([
+            'return_to_planilla_recaudador' => true,
+        ]);
+
+        return redirect()->to(CreditosResource::getUrl('edit', ['record' => $credito->id_credito]));
+    }
+
+    public function eliminarCreditoDesdePlanilla(int $creditoId): void
+    {
+        $credito = Creditos::find($creditoId);
+
+        if (!$credito) {
+            Notification::make()
+                ->title('Crédito no encontrado')
+                ->danger()
+                ->send();
+            return;
+        }
+
+        if (!auth()->user()->can('delete', $credito)) {
+            Notification::make()
+                ->title('No autorizado')
+                ->body('No tienes permiso para eliminar este crédito o el crédito ya tiene abonos asociados.')
+                ->warning()
+                ->send();
+            return;
+        }
+
+        DB::transaction(function () use ($credito) {
+            if ($credito->yapeCliente) {
+                $credito->yapeCliente->forceDelete();
+            }
+
+            $clienteNombre = $credito->cliente?->nombre . ' ' . $credito->cliente?->apellido;
+            $rutaNombre = $credito->cliente?->ruta?->nombre ?? 'Ruta desconocida';
+
+            LogActividad::registrar(
+                'Créditos',
+                "Eliminó el crédito de {$clienteNombre} desde Planilla Recaudador de la ruta {$rutaNombre}",
+                [
+                    'credito_id' => $credito->id_credito,
+                    'cliente_id' => $credito->id_cliente,
+                    'datos_eliminados' => $credito->toArray(),
+                ]
+            );
+
+            $record = $credito->replicate();
+            $record->id_credito = $credito->id_credito;
+            $record->id_ruta = $credito->id_ruta;
+
+            $credito->delete();
+
+            try {
+                $idRuta = $record->id_ruta;
+                if (!$idRuta && $credito->cliente) {
+                    $idRuta = $credito->cliente->id_ruta;
+                }
+
+                if ($idRuta) {
+                    event(new CreditoDeleted($idRuta, $record->toArray()));
+                }
+            } catch (\Throwable $e) {
+                // Silenciar errores del evento en esta vista
+            }
+        });
+
+        Notification::make()
+            ->title('Crédito eliminado')
+            ->body('El crédito fue eliminado correctamente desde Planilla Recaudador.')
+            ->success()
+            ->send();
     }
 
 

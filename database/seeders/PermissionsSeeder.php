@@ -36,9 +36,9 @@ class PermissionsSeeder extends Seeder
     ];
 
     private array $extraPermissions = [
-        'Manage general settings', 'Import from Jira',
-        'List timesheet data', 'View timesheet dashboard',
-        'Ver Reportes Cristian'
+        'Manage general settings',
+        'Ver Reportes Cristian',
+        'Ver Creditos Vencidos'
     ];
 
     private string $defaultRole = 'Administrador';
