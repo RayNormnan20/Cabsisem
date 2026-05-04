@@ -137,7 +137,7 @@ class HistorialAbonosClienteWidget extends Widget
                         'creditos.id_credito as id_abono',
                         'creditos.fecha_credito as fecha_pago',
                         'creditos.fecha_credito as created_at',
-                        DB::raw("'Desembolso' as concepto_nombre"),
+                        DB::raw("'Capital + Interés' as concepto_nombre"),
                         DB::raw("(creditos.valor_credito * (1 + creditos.porcentaje_interes/100)) as monto_abono"),
                         DB::raw("(creditos.valor_credito * (1 + creditos.porcentaje_interes/100)) as saldo_posterior"),
                         DB::raw('creditos.id_usuario_creador as id_usuario'),
