@@ -152,7 +152,10 @@ class ListResumenAlquiler extends ListRecords
     public function confirmarEliminarPago(int $pagoId): void
     {
         $user = auth()->user();
-        if (!$user || !$user->can('Eliminar Abono Historial Alquileres')) {
+        if (
+            !$user
+            || !$user->can('Eliminar Abono Resumen Alquileres')
+        ) {
             return;
         }
         if (!$this->selectedDepartamento) {
@@ -184,7 +187,10 @@ class ListResumenAlquiler extends ListRecords
     public function eliminarPago(): void
     {
         $user = auth()->user();
-        if (!$user || !$user->can('Eliminar Abono Historial Alquileres')) {
+        if (
+            !$user
+            || !$user->can('Eliminar Abono Resumen Alquileres')
+        ) {
             return;
         }
         if (!$this->pagoAEliminarId) {

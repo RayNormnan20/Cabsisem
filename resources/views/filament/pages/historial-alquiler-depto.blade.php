@@ -149,7 +149,7 @@
                             </td>
                             <td class="px-4 py-2 text-sm text-gray-900 text-right">
                                 <div class="inline-flex items-center gap-2">
-                                    @if($this->puedeModificarPagos && auth()->user()?->can('Editar Abono Historial'))
+                                    @if($this->puedeModificarPagos && auth()->user()?->can('Editar Abono Historial Alquiler Dep'))
                                     <form method="POST"
                                         action="{{ route('pago-alquilers.edit-from-historial', ['record' => $pago['id_pago_alquiler']]) }}">
                                         @csrf
@@ -164,7 +164,7 @@
                                         </button>
                                     </form>
                                     @endif
-                                    @if($this->puedeModificarPagos && auth()->user()?->can('Eliminar Abono Historial'))
+                                    @if($this->puedeModificarPagos && auth()->user()?->can('Eliminar Abono Historial Alquiler Dep'))
                                     <button wire:click="confirmarEliminarPago({{ $pago['id_pago_alquiler'] }})"
                                         class="px-2 py-1 text-xs rounded bg-red-600 hover:bg-red-700 text-white">
                                         Eliminar

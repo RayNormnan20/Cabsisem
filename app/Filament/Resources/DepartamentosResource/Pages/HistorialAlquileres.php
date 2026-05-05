@@ -99,7 +99,10 @@ class HistorialAlquileres extends Page
     public function confirmarEliminarPago(int $pagoId): void
     {
         $user = auth()->user();
-        if (!$user || !$user->can('Eliminar Abono Historial')) {
+        if (
+            !$user
+            || !$user->can('Eliminar Abono Historial Alquiler Dep')
+        ) {
             return;
         }
         if (!$this->puedeModificarPagos) {
@@ -127,7 +130,10 @@ class HistorialAlquileres extends Page
     public function eliminarPago(): void
     {
         $user = auth()->user();
-        if (!$user || !$user->can('Eliminar Abono Historial')) {
+        if (
+            !$user
+            || !$user->can('Eliminar Abono Historial Alquiler Dep')
+        ) {
             return;
         }
         if (!$this->pagoAEliminarId) {

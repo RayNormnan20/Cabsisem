@@ -309,9 +309,14 @@ class ListAbonos extends ListRecords
 
     protected function shouldShowAccessRestrictionIndicator(): bool
     {
-        return auth()->check()
-            && auth()->user()->can('Manage general settings')
+        return $this->hasAccessRestrictionPermission()
             && $this->getCurrentSelectedRutaId() !== null;
+    }
+
+    protected function hasAccessRestrictionPermission(): bool
+    {
+        return auth()->check()
+            && auth()->user()->can('Gestionar Accesos Ruta');
     }
 
     public function canShowAccessRestrictionAction(): bool
@@ -342,6 +347,15 @@ class ListAbonos extends ListRecords
 
     public function toggleSelectedRouteAccessRestriction(): void
     {
+        if (! $this->hasAccessRestrictionPermission()) {
+            Notification::make()
+                ->title('No tienes permiso para gestionar accesos por ruta')
+                ->danger()
+                ->send();
+
+            return;
+        }
+
         $rutaId = $this->getCurrentSelectedRutaId();
 
         if (! $rutaId) {

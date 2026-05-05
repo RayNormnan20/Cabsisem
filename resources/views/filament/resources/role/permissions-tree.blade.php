@@ -54,12 +54,15 @@
         'segundo recorrido' => 'Segundo Recorrido',
         'abono historial' => 'Alquiler',
         'abono historial alquileres' => 'Alquiler',
+        'general settings' => 'general settings',
+        'gestionar accesos ruta' => 'general settings',
+        'accesos ruta' => 'general settings',
     ];
 
     foreach ($permissions as $perm) {
         $name = $perm->name;
         // Detectar el "módulo" quitando el verbo inicial
-        $subject = preg_replace('/^(Crear|Listar|Ver|Eliminar|Actualizar|Editar|Manage|Import|View|List)\s+/iu', '', $name);
+        $subject = preg_replace('/^(Crear|Listar|Ver|Eliminar|Actualizar|Editar|Gestionar|Manage|Import|View|List)\s+/iu', '', $name);
         $subject = trim($subject);
 
         // Normalizaciones específicas

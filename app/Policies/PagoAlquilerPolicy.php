@@ -61,7 +61,11 @@ class PagoAlquilerPolicy
     public function update(User $user, PagoAlquiler $pagoAlquiler)
     {
         return ($pagoAlquiler->alquiler?->estado_alquiler === 'activo')
-            && ($user->can('Actualizar Pagos Alquiler') || $user->can('Editar Abono Historial') || $user->can('Editar Abono Historial Alquileres'))
+            && (
+                $user->can('Actualizar Pagos Alquiler')
+                || $user->can('Editar Abono Historial Alquiler Dep')
+                || $user->can('Editar Abono Resumen Alquileres')
+            )
             ? Response::allow()
             : Response::deny('No tienes permiso para actualizar este pago de alquiler.');
     }
@@ -76,7 +80,11 @@ class PagoAlquilerPolicy
     public function delete(User $user, PagoAlquiler $pagoAlquiler)
     {
         return ($pagoAlquiler->alquiler?->estado_alquiler === 'activo')
-            && ($user->can('Eliminar Pagos Alquiler') || $user->can('Eliminar Abono Historial') || $user->can('Eliminar Abono Historial Alquileres'))
+            && (
+                $user->can('Eliminar Pagos Alquiler')
+                || $user->can('Eliminar Abono Historial Alquiler Dep')
+                || $user->can('Eliminar Abono Resumen Alquileres')
+            )
             ? Response::allow()
             : Response::deny('No tienes permiso para eliminar este pago de alquiler.');
     }

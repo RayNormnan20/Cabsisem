@@ -778,10 +778,10 @@
                                     </div>
                                 </div>
                                 @endif
-                                @if(auth()->user()?->can('Editar Abono Historial Alquileres') ||
-                                auth()->user()?->can('Eliminar Abono Historial Alquileres'))
+                                @if(auth()->user()?->can('Editar Abono Resumen Alquileres') ||
+                                auth()->user()?->can('Eliminar Abono Resumen Alquileres'))
                                 <div class="mt-3 flex items-center justify-start gap-2">
-                                    @if(auth()->user()?->can('Editar Abono Historial Alquileres'))
+                                    @if(auth()->user()?->can('Editar Abono Resumen Alquileres'))
                                     <form method="POST"
                                         action="{{ route('pago-alquilers.edit-from-resumen-alquiler', ['record' => $detalle['id_pago_alquiler']]) }}">
                                         @csrf
@@ -794,7 +794,7 @@
                                         </button>
                                     </form>
                                     @endif
-                                    @if(auth()->user()?->can('Eliminar Abono Historial Alquileres'))
+                                    @if(auth()->user()?->can('Eliminar Abono Resumen Alquileres'))
                                     <button wire:click="confirmarEliminarPago({{ $detalle['id_pago_alquiler'] }})"
                                         class="px-2 py-1 text-xs rounded bg-red-600 hover:bg-red-700 text-white">
                                         Eliminar
@@ -924,7 +924,7 @@
                                     <td
                                         class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white text-right">
                                         <div class="inline-flex items-center gap-2 justify-end">
-                                            @if(auth()->user()?->can('Editar Abono Historial Alquileres'))
+                                            @if(auth()->user()?->can('Editar Abono Resumen Alquileres'))
                                             <form method="POST"
                                                 action="{{ route('pago-alquilers.edit-from-resumen-alquiler', ['record' => $detalle['id_pago_alquiler']]) }}">
                                                 @csrf
@@ -938,7 +938,7 @@
                                                 </button>
                                             </form>
                                             @endif
-                                            @if(auth()->user()?->can('Eliminar Abono Historial Alquileres'))
+                                            @if(auth()->user()?->can('Eliminar Abono Resumen Alquileres'))
                                             <button
                                                 wire:click="confirmarEliminarPago({{ $detalle['id_pago_alquiler'] }})"
                                                 class="px-2 py-1 text-xs rounded bg-red-600 hover:bg-red-700 text-white">

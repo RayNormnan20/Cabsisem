@@ -9,6 +9,7 @@ use App\Settings\GeneralSettings;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
+use Spatie\Permission\PermissionRegistrar;
 
 class PermissionsSeeder extends Seeder
 {
@@ -37,21 +38,34 @@ class PermissionsSeeder extends Seeder
 
     private array $extraPermissions = [
         'Manage general settings',
-        'Manage general settings', 'Import from Jira',
-        'List timesheet data', 'View timesheet dashboard',
+        'Manage general settings',
         'Ver Reportes Cristian',
         'Ver Creditos Vencidos',
         'Ver Creditos Cancelados',
+        'Gestionar Accesos Ruta',
+        'Editar Abono Historial Alquiler Dep',
+        'Eliminar Abono Historial Alquiler Dep',
+        'Editar Abono Resumen Alquileres',
+        'Eliminar Abono Resumen Alquileres'
+    ];
+
+    private array $legacyPermissions = [
         'Editar Abono Historial',
         'Eliminar Abono Historial',
         'Editar Abono Historial Alquileres',
-        'Eliminar Abono Historial Alquileres'
+        'Eliminar Abono Historial Alquileres',
+        'Import from Jira',
+        'List timesheet data',
+        'View timesheet dashboard',
     ];
 
     private string $defaultRole = 'Administrador';
 
     public function run()
     {
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+        $this->deleteLegacyPermissions();
+
         // Crear todos los permisos básicos
         foreach ($this->modules as $module) {
             $plural = Str::plural($module);
@@ -116,5 +130,16 @@ class PermissionsSeeder extends Seeder
         if ($user = User::first()) {
             $user->syncRoles([$this->defaultRole]);
         }
+
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+    }
+
+    private function deleteLegacyPermissions(): void
+    {
+        Permission::query()
+            ->whereIn('name', $this->legacyPermissions)
+            ->get()
+            ->each
+            ->delete();
     }
 }
