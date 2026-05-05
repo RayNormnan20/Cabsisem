@@ -209,42 +209,91 @@ class AlquileresResource extends Resource
                                 ->columnSpanFull(),
                         ])->columns(1),
 
-                    Section::make('Imágenes del Alquiler (Opcionales)')
+                    Section::make('Multimedia del Alquiler')
                         ->schema([
                             FileUpload::make('imagen_1_path')
-                                ->label('Imagen 1')
+                                ->label('Foto 1')
                                 ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/jpg'])
                                 ->directory('alquileres/imagenes')
                                 ->maxSize(5120) // 5MB
                                 ->image()
+                                ->panelLayout('compact')
+                                ->imagePreviewHeight('160')
                                 ->imageResizeMode('cover')
                                 ->imageCropAspectRatio('16:9')
                                 ->imageResizeTargetWidth('1920')
-                                ->imageResizeTargetHeight('1080'),
+                                ->imageResizeTargetHeight('1080')
+                                ->helperText('Sube una foto clara del alquiler.')
+                                ->extraAttributes([
+                                    'class' => 'rounded-xl border border-gray-200 bg-gray-50 p-3',
+                                ]),
 
                             FileUpload::make('imagen_2_path')
-                                ->label('Imagen 2')
+                                ->label('Foto 2')
                                 ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/jpg'])
                                 ->directory('alquileres/imagenes')
                                 ->maxSize(5120) // 5MB
                                 ->image()
+                                ->panelLayout('compact')
+                                ->imagePreviewHeight('160')
                                 ->imageResizeMode('cover')
                                 ->imageCropAspectRatio('16:9')
                                 ->imageResizeTargetWidth('1920')
-                                ->imageResizeTargetHeight('1080'),
+                                ->imageResizeTargetHeight('1080')
+                                ->helperText('Puedes agregar otro angulo del ambiente.')
+                                ->extraAttributes([
+                                    'class' => 'rounded-xl border border-gray-200 bg-gray-50 p-3',
+                                ]),
 
                             FileUpload::make('imagen_3_path')
-                                ->label('Imagen 3')
+                                ->label('Foto 3')
                                 ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/jpg'])
                                 ->directory('alquileres/imagenes')
                                 ->maxSize(5120) // 5MB
                                 ->image()
+                                ->panelLayout('compact')
+                                ->imagePreviewHeight('160')
                                 ->imageResizeMode('cover')
                                 ->imageCropAspectRatio('16:9')
                                 ->imageResizeTargetWidth('1920')
-                                ->imageResizeTargetHeight('1080'),
+                                ->imageResizeTargetHeight('1080')
+                                ->helperText('Opcional para completar la galeria.')
+                                ->extraAttributes([
+                                    'class' => 'rounded-xl border border-gray-200 bg-gray-50 p-3',
+                                ]),
+
+                            FileUpload::make('video_path')
+                                ->label('Video')
+                                ->acceptedFileTypes(['video/mp4', 'video/webm', 'video/quicktime'])
+                                ->directory('alquileres/videos')
+                                ->maxSize(51200) // 50MB
+                                ->panelLayout('compact')
+                                ->extraAttributes([
+                                    'class' => 'max-w-lg rounded-xl border border-blue-100 bg-blue-50 p-3',
+                                ])
+                                ->helperText('Puede subir 1 video del alquiler. Duracion maxima permitida: 1 minuto. Formatos: MP4, WEBM o MOV.')
+                                ->extraInputAttributes([
+                                    'accept' => 'video/mp4,video/webm,video/quicktime',
+                                    'x-on:change' => <<<'JS'
+                                    const file = $event.target.files?.[0];
+                                    if (!file) {
+                                        return;
+                                    }
+                                    const video = document.createElement('video');
+                                    video.preload = 'metadata';
+                                    video.onloadedmetadata = () => {
+                                        URL.revokeObjectURL(video.src);
+                                        if (video.duration > 60) {
+                                            alert('El video debe durar como maximo 1 minuto.');
+                                            $event.target.value = '';
+                                        }
+                                    };
+                                    video.src = URL.createObjectURL(file);
+                                    JS,
+                                ])
+                                ->columnSpanFull(),
                         ])->columns(3)
-                        ->description('Puede subir hasta 3 imágenes relacionadas con el alquiler (opcional)'),
+                        ->description('Sube hasta 3 fotos y 1 video corto para mostrar mejor el alquiler.'),
                 ])
             ]);
     }

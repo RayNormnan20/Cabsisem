@@ -31,6 +31,7 @@ class Alquiler extends Model
         'imagen_1_path', // Imagen opcional 1
         'imagen_2_path', // Imagen opcional 2
         'imagen_3_path', // Imagen opcional 3
+        'video_path', // Video opcional del alquiler
         'id_usuario_creador'
     ];
 
@@ -73,6 +74,11 @@ class Alquiler extends Model
         return $this->contrato_path ? asset('storage/' . $this->contrato_path) : null;
     }
 
+    public function getVideoUrlAttribute()
+    {
+        return $this->video_path ? asset('storage/' . $this->video_path) : null;
+    }
+
     // Scope para alquileres activos
     public function scopeActivos($query)
     {
@@ -104,7 +110,6 @@ class Alquiler extends Model
             $abonosDelMes = (float) $this->pagos()
                 ->where('mes_correspondiente', $cursorMes->month)
                 ->where('ano_correspondiente', $cursorMes->year)
-                ->where('tipo_pago', 'alquiler')
                 ->sum('monto_pagado');
 
             $totalDelMes = (float) $this->precio_mensual;
@@ -164,31 +169,6 @@ class Alquiler extends Model
                 $departamento->id_estado_departamento = 1; // 1 = Disponible
                 $departamento->save();
             }
-        });
-
-        static::deleted(function ($alquiler) {
-            $numeroDepartamento = $alquiler->departamento?->numero_departamento ?? '';
-            $edificioNombre = $alquiler->departamento?->edificio?->nombre ?? '';
-            $inquilinoNombre = $alquiler->inquilino?->nombre_completo ?? '';
-
-            $partes = array_filter([
-                $edificioNombre !== '' ? $edificioNombre : null,
-                $numeroDepartamento !== '' ? ('Depto. ' . $numeroDepartamento) : null,
-                $inquilinoNombre !== '' ? ('(' . $inquilinoNombre . ')') : null,
-            ]);
-
-            \App\Models\LogActividad::registrar(
-                'Alquileres',
-                'Eliminó un alquiler ' . (count($partes) ? ('- ' . implode(' ', $partes)) : ''),
-                [
-                    'alquiler_id' => $alquiler->id_alquiler,
-                    'departamento_id' => $alquiler->id_departamento,
-                    'inquilino_id' => $alquiler->id_cliente_alquiler,
-                    'fecha_inicio' => optional($alquiler->fecha_inicio)->format('Y-m-d'),
-                    'fecha_fin' => optional($alquiler->fecha_fin)->format('Y-m-d'),
-                    'estado_alquiler' => $alquiler->estado_alquiler,
-                ]
-            );
         });
     }
 }

@@ -259,7 +259,7 @@
 
     <!-- Modal para mostrar foto del departamento -->
     <div id="departmentModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 flex items-center justify-center">
-        <div class="bg-white rounded-lg max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+        <div class="bg-white rounded-lg max-w-5xl w-full mx-4 max-h-[90vh] overflow-y-auto">
             <div class="p-6">
                 <div class="flex justify-between items-center mb-4">
                     <h3 class="text-lg font-semibold text-gray-900" id="modalTitle">Departamento</h3>
@@ -278,41 +278,188 @@
         </div>
     </div>
 
+    <div id="pdfViewerModal" class="fixed inset-0 bg-black bg-opacity-60 hidden z-[60] flex items-center justify-center">
+        <div class="bg-white rounded-lg w-full max-w-6xl mx-4 h-[90vh] flex flex-col overflow-hidden">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-gray-200">
+                <h3 class="text-lg font-semibold text-gray-900">Contrato PDF</h3>
+                <button type="button" onclick="closePdfViewer()" class="text-gray-400 hover:text-gray-600">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+            <div class="flex-1 bg-gray-100">
+                <iframe id="pdfViewerFrame" class="w-full h-full" src=""></iframe>
+            </div>
+        </div>
+    </div>
+
     <script>
+    function escapeHtml(value) {
+        if (value === null || value === undefined) {
+            return '';
+        }
+
+        return String(value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
+
+    function buildStorageUrl(path) {
+        return path ? `/storage/${path}` : null;
+    }
+
+    function renderEmptyState(message) {
+        return `
+            <div class="p-4 bg-gray-100 rounded-lg text-center text-gray-500">
+                <svg class="w-12 h-12 mx-auto mb-2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                </svg>
+                <p>${escapeHtml(message)}</p>
+            </div>
+        `;
+    }
+
+    function renderImageGallery(title, imagePaths, departamentoNumero) {
+        const validImages = (imagePaths || []).filter(Boolean);
+
+        if (!validImages.length) {
+            return `
+                <div class="space-y-2">
+                    <strong>${escapeHtml(title)}:</strong>
+                    ${renderEmptyState(`No hay ${title.toLowerCase()} disponibles`)}
+                </div>
+            `;
+        }
+
+        const imagesHtml = validImages.map((path, index) => {
+            const imageUrl = buildStorageUrl(path);
+
+            return `
+                <button type="button" class="rounded-lg border border-gray-200 bg-white hover:shadow-md transition text-left overflow-hidden"
+                    onclick="window.open('${imageUrl}', '_blank')">
+                    <div class="h-56 w-full bg-gray-100 flex items-center justify-center p-2">
+                        <img src="${imageUrl}" alt="Imagen ${index + 1} del departamento ${escapeHtml(departamentoNumero)}"
+                            class="max-w-full max-h-full object-contain">
+                    </div>
+                </button>
+            `;
+        }).join('');
+
+        return `
+            <div class="space-y-2">
+                <strong>${escapeHtml(title)}:</strong>
+                <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                    ${imagesHtml}
+                </div>
+            </div>
+        `;
+    }
+
+    function renderDocumentSection(contratoPath) {
+        if (!contratoPath) {
+            return `
+                <div class="space-y-2">
+                    <strong>Contrato PDF:</strong>
+                    ${renderEmptyState('No hay contrato PDF disponible')}
+                </div>
+            `;
+        }
+
+        const contratoUrl = buildStorageUrl(contratoPath);
+
+        return `
+            <div class="space-y-2">
+                <strong>Contrato PDF:</strong>
+                <div class="flex flex-wrap gap-3">
+                    <button type="button"
+                        onclick="openPdfViewer('${contratoUrl}')"
+                        class="inline-flex items-center px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white font-medium">
+                        Ver PDF
+                    </button>
+                    <a href="${contratoUrl}" download
+                        class="inline-flex items-center px-4 py-2 rounded-lg bg-gray-800 hover:bg-gray-900 text-white font-medium">
+                        Descargar PDF
+                    </a>
+                </div>
+            </div>
+        `;
+    }
+
+    function renderVideoSection(videoPath) {
+        if (!videoPath) {
+            return `
+                <div class="space-y-2">
+                    <strong>Video del Alquiler:</strong>
+                    ${renderEmptyState('No hay video disponible')}
+                </div>
+            `;
+        }
+
+        const videoUrl = buildStorageUrl(videoPath);
+
+        return `
+            <div class="space-y-2">
+                <strong>Video del Alquiler:</strong>
+                <div class="space-y-3">
+                    <video controls preload="metadata" class="w-full max-h-[420px] rounded-lg bg-black">
+                        <source src="${videoUrl}">
+                        Tu navegador no soporta la reproduccion de video.
+                    </video>
+                    <a href="${videoUrl}" target="_blank"
+                        class="inline-flex items-center px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium">
+                        Abrir video
+                    </a>
+                </div>
+            </div>
+        `;
+    }
+
     function openDepartmentModal(departamento) {
         const modal = document.getElementById('departmentModal');
         const modalTitle = document.getElementById('modalTitle');
         const modalContent = document.getElementById('modalContent');
+        const alquilerActivo = Array.isArray(departamento.alquileres) && departamento.alquileres.length
+            ? departamento.alquileres[0]
+            : null;
+        const fotosAlquiler = alquilerActivo ? [
+            alquilerActivo.imagen_1_path,
+            alquilerActivo.imagen_2_path,
+            alquilerActivo.imagen_3_path,
+        ] : [];
 
         modalTitle.textContent = `Departamento ${departamento.numero_departamento}`;
 
-        let content = `
-                <div class="space-y-4">
-            `;
+        modalContent.innerHTML = `
+            <div class="space-y-6">
+                ${renderImageGallery('Foto del Departamento', [departamento.foto_path], departamento.numero_departamento)}
+                ${renderImageGallery('Fotos del Alquiler', fotosAlquiler, departamento.numero_departamento)}
+                ${renderDocumentSection(alquilerActivo?.contrato_path)}
+                ${renderVideoSection(alquilerActivo?.video_path)}
+            </div>
+        `;
 
-        if (departamento.foto_path) {
-            content += `
-                    <div class="mt-4">
-                        <strong>Foto del Departamento:</strong>
-                        <div class="mt-2">
-                            <img src="/storage/${departamento.foto_path}" alt="Foto del departamento ${departamento.numero_departamento}" class="w-full h-80 rounded-lg shadow-lg object-contain bg-gray-100">
-                        </div>
-                    </div>
-                `;
-        } else {
-            content += `
-                    <div class="mt-4 p-4 bg-gray-100 rounded-lg text-center text-gray-500">
-                        <svg class="w-16 h-16 mx-auto mb-2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
-                        </svg>
-                        <p>No hay foto disponible para este departamento</p>
-                    </div>
-                `;
-        }
-
-        content += '</div>';
-        modalContent.innerHTML = content;
         modal.classList.remove('hidden');
+    }
+
+    function openPdfViewer(pdfUrl) {
+        const pdfModal = document.getElementById('pdfViewerModal');
+        const pdfFrame = document.getElementById('pdfViewerFrame');
+
+        pdfFrame.src = pdfUrl;
+        pdfModal.classList.remove('hidden');
+    }
+
+    function closePdfViewer() {
+        const pdfModal = document.getElementById('pdfViewerModal');
+        const pdfFrame = document.getElementById('pdfViewerFrame');
+
+        pdfFrame.src = '';
+        pdfModal.classList.add('hidden');
     }
 
     function closeDepartmentModal() {
@@ -327,9 +474,16 @@
         }
     });
 
+    document.getElementById('pdfViewerModal').addEventListener('click', function(e) {
+        if (e.target === this) {
+            closePdfViewer();
+        }
+    });
+
     // Cerrar modal con tecla Escape
     document.addEventListener('keydown', function(e) {
         if (e.key === 'Escape') {
+            closePdfViewer();
             closeDepartmentModal();
         }
     });
