@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\Log;
 use App\Http\Livewire\Traits\RouteValidation;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\DB;
+use App\Models\LogActividad;
 
 class ListAbonos extends ListRecords
 {
@@ -262,14 +263,24 @@ class ListAbonos extends ListRecords
 
         $rutaId = $this->getCurrentSelectedRutaId();
 
-        $clientesQuery = \App\Models\Clientes::where('activo', true);
+        $clientesQuery = \App\Models\Clientes::where('activo', true)
+            ->with(['creditos' => function ($q) {
+                $q->where('saldo_actual', '>', 0);
+            }]);
 
         if ($rutaId) {
             $clientesQuery->where('id_ruta', $rutaId);
         }
 
+        $clientesLista = $clientesQuery->get();
+        $clientes = $clientesLista->pluck('nombre_completo', 'id_cliente');
+        $clientesActivos = $clientesLista->mapWithKeys(function ($c) {
+            return [$c->id_cliente => $c->creditos->isNotEmpty()];
+        });
+
         return view('filament.resources.abonos-resource.header', [
-            'clientes' => $clientesQuery->get()->pluck('nombre_completo', 'id_cliente'),
+            'clientes' => $clientes,
+            'clientesActivos' => $clientesActivos,
             'rutas' => Ruta::all()->pluck('nombre', 'id_ruta'),
             'fechaDesde' => $this->fechaDesde,
             'fechaHasta' => $this->fechaHasta,
@@ -712,8 +723,53 @@ public function updated($name)
     // --- Modal de confirmación de eliminación (responsive) ---
     public function openDeleteModal(int $abonoId): void
     {
+        $abono = Abonos::with('credito')->find((int) $abonoId);
+
+        if (!$abono) {
+            Notification::make()
+                ->title('Abono no encontrado')
+                ->danger()
+                ->send();
+            return;
+        }
+
+        if (!$this->puedeModificarAbono($abono)) {
+            Notification::make()
+                ->title('No se puede eliminar este abono')
+                ->body($this->getMensajeBloqueo($abono))
+                ->warning()
+                ->duration(8000)
+                ->send();
+            return;
+        }
+
         $this->confirmDeleteId = $abonoId;
         $this->confirmDeleteOpen = true;
+    }
+
+    public function openEditAbono(int $abonoId)
+    {
+        $abono = Abonos::with('credito')->find((int) $abonoId);
+
+        if (!$abono) {
+            Notification::make()
+                ->title('Abono no encontrado')
+                ->danger()
+                ->send();
+            return null;
+        }
+
+        if (!$this->puedeModificarAbono($abono)) {
+            Notification::make()
+                ->title('No se puede editar este abono')
+                ->body($this->getMensajeBloqueo($abono))
+                ->warning()
+                ->duration(8000)
+                ->send();
+            return null;
+        }
+
+        return redirect()->to(AbonosResource::getUrl('edit', ['record' => $abono]));
     }
 
     public function closeDeleteModal(): void
@@ -758,10 +814,20 @@ public function updated($name)
                 return;
             }
 
+            if (!$this->puedeModificarAbono($abono)) {
+                Notification::make()
+                    ->title('No se puede eliminar este abono')
+                    ->body($this->getMensajeBloqueo($abono))
+                    ->warning()
+                    ->duration(8000)
+                    ->send();
+                return;
+            }
+
             DB::transaction(function () use ($abono) {
                 $credito = $abono->credito;
                 if ($credito) {
-                    $credito->saldo_actual = ($credito->saldo_actual ?? 0) + ($abono->monto ?? 0);
+                    $credito->saldo_actual = ($credito->saldo_actual ?? 0) + ($abono->monto_abono ?? 0);
                     $credito->save();
                 }
 
@@ -771,6 +837,25 @@ public function updated($name)
                         ->performedOn($abono)
                         ->event('deleted')
                         ->log('Abono eliminado desde vista responsive');
+                }
+                // Registrar log de actividad con detalles, como en HistorialAbonosWidget
+                try {
+                    $clienteNombre = ($abono->cliente?->nombre . ' ' . $abono->cliente?->apellido) ?: 'Cliente desconocido';
+                    $rutaNombre = $abono->ruta?->nombre ?? 'Ruta desconocida';
+
+                    LogActividad::registrar(
+                        'Abonos',
+                        "Eliminó un abono de la ruta {$rutaNombre} para el cliente {$clienteNombre} del día " . $abono->fecha_pago->format('d M Y') . " por S/" . number_format($abono->monto_abono, 2),
+                        [
+                            'abono_id' => $abono->id_abono,
+                            'cliente_id' => $abono->id_cliente,
+                            'ruta_id' => $abono->id_ruta,
+                            'fecha_pago' => $abono->fecha_pago->format('Y-m-d'),
+                            'monto_abono' => $abono->monto_abono,
+                        ]
+                    );
+                } catch (\Throwable $e) {
+                    // Silenciar errores de log para no afectar la eliminación
                 }
 
                 $abono->delete();
@@ -799,5 +884,28 @@ public function updated($name)
                 ->danger()
                 ->send();
         }
+    }
+
+    private function puedeModificarAbono(Abonos $abono): bool
+    {
+        $credito = $abono->credito;
+
+        if (!$credito) {
+            return false;
+        }
+
+        return !$credito->tieneOtroCreditoActivo();
+    }
+
+    private function getMensajeBloqueo(Abonos $abono): string
+    {
+        $credito = $abono->credito;
+        $otroCreditoActivo = $credito?->obtenerOtroCreditoActivo();
+
+        if ($otroCreditoActivo) {
+            return 'No se puede modificar este abono porque el cliente ya tiene otro credito activo (#' . $otroCreditoActivo->id_credito . ').';
+        }
+
+        return 'No se puede modificar este abono porque el credito asociado ya no esta activo.';
     }
 }

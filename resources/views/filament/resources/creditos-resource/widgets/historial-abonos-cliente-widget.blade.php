@@ -172,6 +172,10 @@
                     color: #27ae60;
                 }
 
+                .total-section.saldo-actual-section .total-value {
+                    color: #e74c3c;
+                }
+
                 .empty-state {
                     text-align: center;
                     padding: 2rem;
@@ -220,13 +224,21 @@
                     // Obtener los datos del historial
                     $widget = $this->getCachedTableQuery()->get();
                     $totalAbonos = 0;
+                    $contadorAbonos = 0;
+                    $numeroAbono = 0;
+                    $saldoActual = optional($this->getCreditoActivo())->saldo_actual ?? 0;
                 @endphp
 
                 @if($widget->count() > 0)
                     @foreach($widget as $record)
                         @php
+                            if($record->tipo_registro === 'abono') {
+                                $numeroAbono++;
+                            }
+
                             if($record->tipo_registro === 'abono' && !$record->es_devolucion) {
                                 $totalAbonos += $record->monto_abono;
+                                $contadorAbonos++;
                             }
                         @endphp
                         
@@ -252,7 +264,7 @@
                             <div class="abono-item">
                                 <div class="abono-header">
                                     <div class="abono-tipo">
-                                        {{ $record->concepto_nombre }}
+                                        Abono {{ $numeroAbono }}
                                         @if($record->es_devolucion)
                                             <span style="color: #e74c3c; font-size: 0.8rem;">(Devolución)</span>
                                         @endif
@@ -284,8 +296,13 @@
                     @endforeach
 
                     <div class="total-section">
-                        <div class="total-label">Total Abonos:</div>
+                        <div class="total-label">Total Abonos ({{ $contadorAbonos }}):</div>
                         <div class="total-value">S/{{ number_format($totalAbonos, 2) }}</div>
+                    </div>
+
+                    <div class="total-section saldo-actual-section">
+                        <div class="total-label">Saldo Actual:</div>
+                        <div class="total-value">S/{{ number_format($saldoActual, 2) }}</div>
                     </div>
                 @else
                     <div class="empty-state">

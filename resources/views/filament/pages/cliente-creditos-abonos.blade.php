@@ -4,7 +4,7 @@
         <x-filament::card>
             <div class="p-4">
                 <div class="flex justify-between items-start mb-4">
-                    <h2 class="text-lg font-medium text-gray-900">Seleccione un Usuario</h2>
+                    <h2 class="text-lg font-medium text-gray-900 dark:text-gray-100">Seleccione un Usuario</h2>
                     
                     <!-- Botones de exportación (solo visibles cuando hay usuario seleccionado) -->
                     @if($this->rutaId)

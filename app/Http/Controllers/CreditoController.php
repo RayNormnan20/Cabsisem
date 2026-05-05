@@ -715,11 +715,19 @@ class CreditoController extends Controller
                 'credito_id' => 'required|exists:creditos,id_credito',
             ]);
 
-            // Buscar el crédito
-            $credito = Creditos::findOrFail($request->credito_id);
+            // Buscar el crédito con bloqueo para evitar cancelaciones duplicadas simultáneas
+            $credito = Creditos::where('id_credito', $request->credito_id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-            // Verificar que el crédito tenga saldo pendiente
-            if ($credito->saldo_actual <= 0) {
+            // Verificar que el crédito tenga saldo pendiente o que no exista ya un abono de cancelación
+            $yaTieneCancelacion = \App\Models\Abonos::where('id_credito', $credito->id_credito)
+                ->whereHas('conceptosabonos', function ($q) {
+                    $q->where('tipo_concepto', 'Cancelado');
+                })
+                ->exists();
+
+            if ($credito->saldo_actual <= 0 || $yaTieneCancelacion) {
                 return response()->json([
                     'success' => false,
                     'error' => 'El crédito ya está cancelado.',
@@ -774,6 +782,11 @@ class CreditoController extends Controller
                 ]
             );
             DB::commit();
+            try {
+                session()->forget('creditos_cliente_id');
+                session()->forget('creditos_mostrar_solo_activos');
+            } catch (\Throwable $e) {}
+
             return response()->json([
                 'success' => true,
                 'message' => 'Crédito cancelado correctamente.',

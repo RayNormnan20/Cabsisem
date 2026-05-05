@@ -5,7 +5,7 @@
 
         <!-- Información de ayuda -->
         <x-filament::card>
-            <div class="p-4 bg-blue-50 border border-blue-200 rounded-lg">
+            <div class="p-4 bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-800/50 rounded-lg">
                 <div class="flex items-start">
                     <div class="flex-shrink-0">
                         <svg class="h-5 w-5 text-blue-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
@@ -13,10 +13,10 @@
                         </svg>
                     </div>
                     <div class="ml-3">
-                        <h3 class="text-sm font-medium text-blue-800">
+                        <h3 class="text-sm font-medium text-blue-800 dark:text-blue-200">
                             Información sobre el Traslado de Clientes
                         </h3>
-                        <div class="mt-2 text-sm text-blue-700">
+                        <div class="mt-2 text-sm text-blue-700 dark:text-blue-100">
                             <ul class="list-disc list-inside space-y-1">
                                 <li><strong>Sólo Saldo:</strong> Traslada únicamente el cliente con su saldo pendiente actual.</li>
                                 <li><strong>Historial Completo:</strong> Traslada el cliente con todo su historial de créditos y abonos.</li>
@@ -31,7 +31,7 @@
         <!-- Formulario principal -->
         <x-filament::card>
             <div class="p-6">
-                <h2 class="text-lg font-medium text-gray-900 mb-6">Configuración del Traslado</h2>
+                <h2 class="text-lg font-medium text-gray-900 dark:text-gray-100 mb-6">Configuración del Traslado</h2>
                 
                 {{ $this->form }}
                 
@@ -43,8 +43,8 @@
                 @endphp
 
                 @if($this->getRutaOrigenProperty() && $clientesDisponiblesCount === 0)
-                    <div class="mt-6 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
-                        <p class="text-sm text-yellow-700">
+                    <div class="mt-6 p-4 bg-yellow-50 dark:bg-yellow-900/30 border border-yellow-200 dark:border-yellow-800/50 rounded-lg">
+                        <p class="text-sm text-yellow-700 dark:text-yellow-200">
                             No hay clientes activos en la ruta seleccionada.
                         </p>
                     </div>
@@ -58,34 +58,34 @@
                 <div class="p-6">
                     <div class="overflow-x-auto">
                         <table class="min-w-full divide-y divide-gray-200">
-                            <thead class="bg-gray-50">
+                            <thead class="bg-gray-50 dark:bg-gray-800">
                                 <tr>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
                                         <input type="checkbox" 
                                                class="rounded border-gray-300 text-primary-600 shadow-sm focus:border-primary-500 focus:ring focus:ring-primary-500 focus:ring-opacity-50"
                                                wire:click="$toggle('selectAll')"
                                                @if(count($clientesSeleccionados) === count($clientesConDatos)) checked @endif>
                                     </th>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
                                         Cliente
                                     </th>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
                                         Fecha de Crédito
                                     </th>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
                                         Vencimiento
                                     </th>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
                                         Próximo Pago
                                     </th>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
                                         Saldo
                                     </th>
                                 </tr>
                             </thead>
-                            <tbody class="bg-white divide-y divide-gray-200">
+                            <tbody class="bg-white dark:bg-gray-900 divide-y divide-gray-200 dark:divide-gray-700">
                                 @foreach($clientesConDatos as $cliente)
-                                    <tr class="hover:bg-gray-50 {{ in_array($cliente['id_cliente'], $clientesSeleccionados) ? 'bg-blue-50' : '' }}">
+                                    <tr class="hover:bg-gray-50 dark:hover:bg-gray-800 {{ in_array($cliente['id_cliente'], $clientesSeleccionados) ? 'bg-blue-50 dark:bg-blue-900/30' : '' }}">
                                         <td class="px-6 py-4 whitespace-nowrap">
                                             <input type="checkbox" 
                                                    class="rounded border-gray-300 text-primary-600 shadow-sm focus:border-primary-500 focus:ring focus:ring-primary-500 focus:ring-opacity-50"
@@ -93,21 +93,21 @@
                                                    @if(in_array($cliente['id_cliente'], $clientesSeleccionados)) checked @endif>
                                         </td>
                                         <td class="px-6 py-4 whitespace-nowrap">
-                                            <div class="text-sm font-medium text-gray-900">
+                                            <div class="text-sm font-medium text-gray-900 dark:text-gray-100">
                                                 {{ $cliente['nombre'] }}
                                             </div>
                                         </td>
                                         <td class="px-6 py-4 whitespace-nowrap">
-                                            <div class="text-sm text-gray-900">{{ $cliente['fecha_credito'] }}</div>
+                                            <div class="text-sm text-gray-900 dark:text-gray-100">{{ $cliente['fecha_credito'] }}</div>
                                         </td>
                                         <td class="px-6 py-4 whitespace-nowrap">
-                                            <div class="text-sm text-gray-900">{{ $cliente['fecha_vencimiento'] }}</div>
+                                            <div class="text-sm text-gray-900 dark:text-gray-100">{{ $cliente['fecha_vencimiento'] }}</div>
                                         </td>
                                         <td class="px-6 py-4 whitespace-nowrap">
-                                            <div class="text-sm text-gray-900">{{ $cliente['fecha_proximo_pago'] }}</div>
+                                            <div class="text-sm text-gray-900 dark:text-gray-100">{{ $cliente['fecha_proximo_pago'] }}</div>
                                         </td>
                                         <td class="px-6 py-4 whitespace-nowrap">
-                                            <div class="text-sm font-medium text-gray-900">{{ $cliente['saldo'] }}</div>
+                                            <div class="text-sm font-medium text-gray-900 dark:text-gray-100">{{ $cliente['saldo'] }}</div>
                                         </td>
                                     </tr>
                                 @endforeach
@@ -121,7 +121,7 @@
         <!-- Botones de acción -->
         @if($clientesDisponiblesCount > 0)
             <div class="flex justify-between items-center">
-                <div class="text-sm text-gray-600">
+                <div class="text-sm text-gray-600 dark:text-gray-300">
                     @if($clientesSeleccionadosCount > 0)
                         {{ $clientesSeleccionadosCount }} cliente(s) seleccionado(s)
                     @else

@@ -169,7 +169,7 @@
                         @endcan
 
                         @can('update', $record)
-                            <a class="btn btn-primary" href="{{ route('filament.resources.abonos.edit', ['record' => $record]) }}">Editar</a>
+                            <button class="btn btn-primary" type="button" wire:click="openEditAbono({{ $record->id_abono }})">Editar</button>
                         @endcan
 
                         @can('delete', $record)

@@ -166,13 +166,13 @@ class UserResource extends Resource
                         'title' => 'Editar',
                         'class' => 'hover:bg-primary-50 rounded-full'
                     ]),
-
+     /*
                 Tables\Actions\ViewAction::make()
                     ->icon('heroicon-s-eye')
                     ->color('secondary'),
-           
+      
                 Tables\Actions\ViewAction::make(),
-                
+                */
             ])
             ->bulkActions([]);
     }

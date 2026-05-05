@@ -5,27 +5,78 @@ namespace App\Filament\Resources\CreditosResource\Pages;
 use App\Filament\Resources\CreditosResource;
 use App\Helpers\FechaHelper;
 use App\Models\Concepto;
-use App\Models\ConceptoCredito;
 use App\Models\Creditos;
 use App\Models\LogActividad;
 use App\Models\TipoPago;
 use App\Models\YapeCliente;
 use Carbon\Carbon;
-use Filament\Pages\Actions;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
 
 class CreateCreditos extends CreateRecord
 {
-
     public ?int $currentRutaId = null;
+
     protected static string $resource = CreditosResource::class;
+
+    public function create(bool $another = false): void
+    {
+        $this->authorizeAccess();
+
+        try {
+            DB::transaction(function (): void {
+                $this->callHook('beforeValidate');
+
+                $data = $this->form->getState();
+
+                $this->callHook('afterValidate');
+
+                $data = $this->mutateFormDataBeforeCreate($data);
+
+                $this->callHook('beforeCreate');
+
+                $this->record = $this->handleRecordCreation($data);
+
+                $this->form->model($this->record)->saveRelationships();
+
+                $this->callHook('afterCreate');
+            });
+        } catch (\Filament\Support\Exceptions\Halt $exception) {
+            $this->record = null;
+
+            return;
+        } catch (\Throwable $e) {
+            $this->record = null;
+
+            \Filament\Notifications\Notification::make()
+                ->title('Error al crear el crédito')
+                ->body('No se pudo completar el registro del crédito y su detalle de entrega. Intente nuevamente.')
+                ->danger()
+                ->duration(7000)
+                ->send();
+
+            return;
+        }
+
+        $this->getCreatedNotification()?->send();
+
+        if ($another) {
+            $this->form->model($this->record::class);
+            $this->record = null;
+
+            $this->fillForm();
+
+            return;
+        }
+
+        $this->redirect($this->getRedirectUrl());
+    }
 
     protected function validateCreditSum(array $data): void
     {
-
         // Debug adicional: mostrar estructura completa
         file_put_contents(storage_path('logs/debug_credito.json'), json_encode($data, JSON_PRETTY_PRINT));
         $valorCredito = (float) ($data['valor_credito'] ?? 0);
@@ -42,7 +93,7 @@ class CreateCreditos extends CreateRecord
             if ($sumaConceptos < $valorCredito) {
                 \Filament\Notifications\Notification::make()
                     ->title('Error de Validación')
-                    ->body("La suma de los montos (S/ {$sumaConceptos}) es menor al valor del crédito (S/ {$valorCredito}). Diferencia: S/ " . number_format($valorCredito - $sumaConceptos, 2))
+                    ->body("La suma de los montos (S/ {$sumaConceptos}) es menor al valor del crédito (S/ {$valorCredito}). Diferencia: S/ ".number_format($valorCredito - $sumaConceptos, 2))
                     ->danger()
                     ->duration(5000)
                     ->send();
@@ -50,7 +101,7 @@ class CreateCreditos extends CreateRecord
             } else {
                 \Filament\Notifications\Notification::make()
                     ->title('Error de Validación')
-                    ->body("La suma de los montos (S/ {$sumaConceptos}) es mayor al valor del crédito (S/ {$valorCredito}). Diferencia: S/ " . number_format($sumaConceptos - $valorCredito, 2))
+                    ->body("La suma de los montos (S/ {$sumaConceptos}) es mayor al valor del crédito (S/ {$valorCredito}). Diferencia: S/ ".number_format($sumaConceptos - $valorCredito, 2))
                     ->danger()
                     ->duration(5000)
                     ->send();
@@ -71,21 +122,22 @@ class CreateCreditos extends CreateRecord
         foreach ($conceptos as $index => $concepto) {
             $monto = (float) ($concepto['monto'] ?? 0);
             $sumaConceptos += $monto;
-
         }
-      $diferencia = abs($sumaConceptos - $valorCredito); if ($diferencia > 0.01) {
-         if ($sumaConceptos < $valorCredito) {
-             \Filament\Notifications\Notification::make()
-             ->title('Error de Validación')
-             ->body("La suma de los montos es menor al valor del crédito (S/ {$valorCredito}). Diferencia: S/ " . number_format($valorCredito - $sumaConceptos, 2))
-             ->danger() ->duration(5000) ->send(); $this->halt();
+        $diferencia = abs($sumaConceptos - $valorCredito);
+        if ($diferencia > 0.01) {
+            if ($sumaConceptos < $valorCredito) {
+                \Filament\Notifications\Notification::make()
+                ->title('Error de Validación')
+                ->body("La suma de los montos es menor al valor del crédito (S/ {$valorCredito}). Diferencia: S/ ".number_format($valorCredito - $sumaConceptos, 2))
+                ->danger()->duration(5000)->send();
+                $this->halt();
             } else {
-                 \Filament\Notifications\Notification::make()
-                 ->title('Error de Validación') ->body("La suma de los montos (S/ {$sumaConceptos}) es mayor al valor del crédito (S/ {$valorCredito}). Diferencia: S/ " . number_format($sumaConceptos - $valorCredito, 2))
-                 ->danger()
-                 ->duration(5000)
-                 ->send();
-                 $this->halt();
+                \Filament\Notifications\Notification::make()
+                ->title('Error de Validación')->body("La suma de los montos (S/ {$sumaConceptos}) es mayor al valor del crédito (S/ {$valorCredito}). Diferencia: S/ ".number_format($sumaConceptos - $valorCredito, 2))
+                ->danger()
+                ->duration(5000)
+                ->send();
+                $this->halt();
             }
         }
     }
@@ -106,13 +158,14 @@ class CreateCreditos extends CreateRecord
                 if ($creditosPendientes->count() > 0) {
                     $detalles = $creditosPendientes->map(function ($c) {
                         $fecha = optional($c->fecha_credito)->format('d/m/Y');
-                        $saldo = number_format((float)$c->saldo_actual, 2);
+                        $saldo = number_format((float) $c->saldo_actual, 2);
+
                         return "ID {$c->id_credito} - Fecha {$fecha} - Saldo S/ {$saldo}";
                     })->implode("\n");
 
                     \Filament\Notifications\Notification::make()
                         ->title('No se puede crear el crédito')
-                        ->body("El cliente tiene créditos con saldo pendiente.\n\n" . $detalles . "\n\nDebe cancelar o renovar antes de crear uno nuevo.")
+                        ->body("El cliente tiene créditos con saldo pendiente.\n\n".$detalles."\n\nDebe cancelar o renovar antes de crear uno nuevo.")
                         ->danger()
                         ->duration(7000)
                         ->send();
@@ -162,9 +215,9 @@ class CreateCreditos extends CreateRecord
             $data['numero_cuotas'] = 0; // no aplica
             $data['valor_cuota'] = 0; // no aplica
             $data['es_adicional'] = true;
-            
+
             // Para créditos adicionales, el saldo inicial es igual al valor del crédito (sin interés)
-            $data['saldo_actual'] = (float)$data['valor_credito'];
+            $data['saldo_actual'] = (float) $data['valor_credito'];
 
             // Proximo día laborable desde mañana
             $data['fecha_proximo_pago'] = FechaHelper::siguienteDiaLaborable(
@@ -177,16 +230,15 @@ class CreateCreditos extends CreateRecord
 
             $conceptoAdicional = Concepto::where('nombre', 'Adicional')->first();
 
-            if (!$conceptoAdicional) {
+            if (! $conceptoAdicional) {
                 throw new \Exception('El concepto "Adicional" no existe en la tabla de conceptos.');
             }
 
             $data['id_concepto'] = $conceptoAdicional->id;
         } else {
-
-            $valorCredito = (float)$data['valor_credito'];
-            $porcentaje = (float)$data['porcentaje_interes'];
-            $dias = (int)$data['dias_plazo'];
+            $valorCredito = (float) $data['valor_credito'];
+            $porcentaje = (float) $data['porcentaje_interes'];
+            $dias = (int) $data['dias_plazo'];
             $formaPago = TipoPago::find($data['forma_pago'])->nombre;
 
             $data['es_adicional'] = false;
@@ -243,17 +295,15 @@ class CreateCreditos extends CreateRecord
 
             $concepto = Concepto::where('nombre', 'Desembolso')->first();
 
-            if (!$concepto) {
+            if (! $concepto) {
                 throw new \Exception('El concepto "Desembolso" no existe en la tabla de conceptos.');
             }
-
-
 
             $data['id_concepto'] = $concepto->id;
         }
 
         $this->currentRutaId = Session::get('selected_ruta_id');
-        if (!$this->currentRutaId) {
+        if (! $this->currentRutaId) {
             throw new \Exception('El usuario no tiene una ruta asignada.');
         }
         $data['id_ruta'] = $this->currentRutaId;
@@ -265,7 +315,7 @@ class CreateCreditos extends CreateRecord
     {
         // Detectar nombres seleccionados según tipo de crédito
         $nombresSeleccionados = [];
-        if (!empty($data['es_adicional'])) {
+        if (! empty($data['es_adicional'])) {
             $nombresSeleccionados = $data['nombre_yape_adicional'] ?? [];
         } else {
             $nombresSeleccionados = $data['nombre_yape'] ?? [];
@@ -296,7 +346,7 @@ class CreateCreditos extends CreateRecord
             if (empty($dist) || abs($suma - $yapeMonto) > 0.01) {
                 \Filament\Notifications\Notification::make()
                     ->title('Error de Distribución Yape')
-                    ->body('La suma asignada por Nombre Yape debe ser igual al monto del concepto Yape (S/ ' . number_format($yapeMonto, 2) . ').')
+                    ->body('La suma asignada por Nombre Yape debe ser igual al monto del concepto Yape (S/ '.number_format($yapeMonto, 2).').')
                     ->danger()
                     ->duration(5000)
                     ->send();
@@ -313,7 +363,7 @@ class CreateCreditos extends CreateRecord
         } catch (\DivisionByZeroError $e) {
             throw new \Exception('Error en los cálculos: Verifique los valores ingresados');
         } catch (\Exception $e) {
-            throw new \Exception('Error al crear el crédito: ' . $e->getMessage());
+            throw new \Exception('Error al crear el crédito: '.$e->getMessage());
         }
     }
 
@@ -321,8 +371,6 @@ class CreateCreditos extends CreateRecord
     {
         return 'Crédito creado exitosamente';
     }
-
-    
 
     protected function getRedirectUrl(): string
     {
@@ -350,7 +398,7 @@ class CreateCreditos extends CreateRecord
 
             // Buscar el primer elemento que sea string
             foreach ($fotoComprobante as $elemento) {
-                if (is_string($elemento) && !empty($elemento)) {
+                if (is_string($elemento) && ! empty($elemento)) {
                     return $elemento;
                 }
             }
@@ -363,7 +411,11 @@ class CreateCreditos extends CreateRecord
     protected function afterCreate(): void
     {
         // Guardar los conceptos del repeater manualmente ya que no usamos relationship()
-        $conceptosData = $this->data['conceptosCredito'] ?? [];
+        $conceptosData = $this->data['conceptosCredito'] ?? $this->data['conceptos_credito'] ?? $this->data['conceptos'] ?? [];
+
+        if (empty($conceptosData) || ! is_array($conceptosData)) {
+            throw new \Exception('No se registró el detalle de entrega del crédito.');
+        }
 
         foreach ($conceptosData as $conceptoData) {
             \App\Models\ConceptoCredito::create([
@@ -371,118 +423,117 @@ class CreateCreditos extends CreateRecord
                 'tipo_concepto' => $conceptoData['tipo_concepto'] ?? null,
                 'monto' => $conceptoData['monto'] ?? 0,
                 'foto_comprobante' => $this->procesarFotoComprobante($conceptoData['foto_comprobante'] ?? null),
-               /// 'user_id' => auth()->id(),
+                /// 'user_id' => auth()->id(),
             ]);
         }
 
         // Recargar la relación después de crear los conceptos
-        $this->record->load('conceptosCredito');
+        try {
+            $this->record->load('conceptosCredito');
 
-        foreach ($this->record->conceptosCredito as $concepto) {
-            if ($concepto->tipo_concepto === 'Yape') {
-                // Determinar los nombres a usar (múltiples) según si es crédito adicional o normal
-                $nombresSeleccionados = [];
-                if ($this->record->es_adicional) {
-                    $nombresSeleccionados = $this->data['nombre_yape_adicional'] ?? [];
-                } else {
-                    $nombresSeleccionados = $this->data['nombre_yape'] ?? [];
-                }
-                // Convertir en array si vino como string
-                if (is_string($nombresSeleccionados)) {
-                    $nombresSeleccionados = [$nombresSeleccionados];
-                }
-                // Si no hay nombres, usar el nombre completo del cliente
-                if (empty($nombresSeleccionados)) {
-                    $nombresSeleccionados = [$this->record->cliente->nombre_completo];
-                }
+            foreach ($this->record->conceptosCredito as $concepto) {
+                if ($concepto->tipo_concepto === 'Yape') {
+                    $nombresSeleccionados = [];
+                    if ($this->record->es_adicional) {
+                        $nombresSeleccionados = $this->data['nombre_yape_adicional'] ?? [];
+                    } else {
+                        $nombresSeleccionados = $this->data['nombre_yape'] ?? [];
+                    }
+                    if (is_string($nombresSeleccionados)) {
+                        $nombresSeleccionados = [$nombresSeleccionados];
+                    }
+                    if (empty($nombresSeleccionados)) {
+                        $nombresSeleccionados = [$this->record->cliente->nombre_completo];
+                    }
 
-                // Mapear distribución si fue ingresada en el formulario (KeyValue: nombre => monto)
-                $distribucion = $this->data['distribucion_yape'] ?? [];
-                $mapeoDistribucion = [];
-                if (is_array($distribucion)) {
-                    foreach ($distribucion as $nombre => $monto) {
-                        if (is_string($nombre)) {
-                            $mapeoDistribucion[$nombre] = (float) $monto;
+                    $distribucion = $this->data['distribucion_yape'] ?? [];
+                    $mapeoDistribucion = [];
+                    if (is_array($distribucion)) {
+                        foreach ($distribucion as $nombre => $monto) {
+                            if (is_string($nombre)) {
+                                $mapeoDistribucion[$nombre] = (float) $monto;
+                            }
                         }
                     }
-                }
 
-                // Validación suave de suma cuando hay distribución definida
-                if (!empty($mapeoDistribucion) && count($nombresSeleccionados) > 1) {
-                    $suma = array_sum($mapeoDistribucion);
-                    $montoYape = (float) ($concepto->monto ?? 0);
-                    if (abs($suma - $montoYape) > 0.01) {
-                        \Filament\Notifications\Notification::make()
-                            ->title('Advertencia de Distribución')
-                            ->body('La suma asignada en la distribución (S/ ' . number_format($suma, 2) . ') no coincide con el monto del concepto Yape (S/ ' . number_format($montoYape, 2) . '). Se guardará como está.')
-                            ->warning()
-                            ->send();
-                    }
-                }
-
-                // El primero será el principal con el monto del concepto; el resto se registran con monto 0
-                foreach ($nombresSeleccionados as $index => $nombreYape) {
-                    // Verificar si ya existe un YapeCliente con el mismo nombre y cliente sin id_credito
-                    $yapeExistente = YapeCliente::where('id_cliente', $this->record->id_cliente)
-                        ->where('nombre', $nombreYape)
-                        ->whereNull('id_credito')
-                        ->first();
-                    // Calcular monto asignado: si hay distribución usarla; si solo un nombre asignar todo; caso contrario primer nombre toma todo
-                    if (!empty($mapeoDistribucion) && count($nombresSeleccionados) > 1) {
-                        $montoAsignado = (float) ($mapeoDistribucion[$nombreYape] ?? 0);
-                    } else {
-                        $montoAsignado = (count($nombresSeleccionados) === 1)
-                            ? (float) ($concepto->monto ?? 0)
-                            : ($index === 0 ? (float) ($concepto->monto ?? 0) : 0);
+                    if (! empty($mapeoDistribucion) && count($nombresSeleccionados) > 1) {
+                        $suma = array_sum($mapeoDistribucion);
+                        $montoYape = (float) ($concepto->monto ?? 0);
+                        if (abs($suma - $montoYape) > 0.01) {
+                            \Filament\Notifications\Notification::make()
+                                ->title('Advertencia de Distribución')
+                                ->body('La suma asignada en la distribución (S/ '.number_format($suma, 2).') no coincide con el monto del concepto Yape (S/ '.number_format($montoYape, 2).'). Se guardará como está.')
+                                ->warning()
+                                ->send();
+                        }
                     }
 
-                    if ($yapeExistente) {
-                        // Actualizar el registro existente con el id_credito
-                        $yapeExistente->update([
-                            'id_credito' => $this->record->id_credito,
-                            'monto' => $montoAsignado,
-                            'valor' => $this->record->valor_credito,
-                            'entregar' => 0,
-                            'user_id' => auth()->id(),
-                        ]);
-                    } else {
-                        // Crear un nuevo registro
-                        YapeCliente::create([
-                            'id_cliente' => $this->record->id_cliente,
-                            'id_credito' => $this->record->id_credito,
-                            'nombre' => $nombreYape,
-                            'user_id' => auth()->id(),
-                            'monto' => $montoAsignado,
-                            'valor' => $this->record->valor_credito,
-                            'entregar' => 0,
-                        ]);
+                    foreach ($nombresSeleccionados as $index => $nombreYape) {
+                        $yapeExistente = YapeCliente::where('id_cliente', $this->record->id_cliente)
+                            ->where('nombre', $nombreYape)
+                            ->whereNull('id_credito')
+                            ->first();
+
+                        if (! empty($mapeoDistribucion) && count($nombresSeleccionados) > 1) {
+                            $montoAsignado = (float) ($mapeoDistribucion[$nombreYape] ?? 0);
+                        } else {
+                            $montoAsignado = (count($nombresSeleccionados) === 1)
+                                ? (float) ($concepto->monto ?? 0)
+                                : ($index === 0 ? (float) ($concepto->monto ?? 0) : 0);
+                        }
+
+                        if ($yapeExistente) {
+                            $yapeExistente->update([
+                                'id_credito' => $this->record->id_credito,
+                                'monto' => $montoAsignado,
+                                'valor' => $this->record->valor_credito,
+                                'entregar' => 0,
+                                'user_id' => auth()->id(),
+                            ]);
+                        } else {
+                            YapeCliente::create([
+                                'id_cliente' => $this->record->id_cliente,
+                                'id_credito' => $this->record->id_credito,
+                                'nombre' => $nombreYape,
+                                'user_id' => auth()->id(),
+                                'monto' => $montoAsignado,
+                                'valor' => $this->record->valor_credito,
+                                'entregar' => 0,
+                            ]);
+                        }
                     }
+                    break;
                 }
-                break; // Solo procesar una vez por crédito
             }
+        } catch (\Throwable $e) {
         }
 
-        $clienteNombre = $this->record->cliente?->nombre . ' ' . $this->record->cliente?->apellido;
-        $rutaNombre = $this->record->cliente?->ruta?->nombre ?? 'Ruta desconocida';
+        try {
+            $clienteNombre = $this->record->cliente?->nombre.' '.$this->record->cliente?->apellido;
+            $rutaNombre = $this->record->cliente?->ruta?->nombre ?? 'Ruta desconocida';
+            $fechaCredito = $this->record->fecha_credito ? \Carbon\Carbon::parse($this->record->fecha_credito)->format('Y-m-d') : null;
 
-        LogActividad::registrar(
-            'Créditos',
-            "Registró un nuevo crédito de {$clienteNombre} de la ruta {$rutaNombre}",
-            [
-                'credito_id' => $this->record->id_credito,
-                'cliente_id' => $this->record->id_cliente,
-                'valor_credito' => $this->record->valor_credito,
-                'saldo_actual' => $this->record->saldo_actual,
-                'fecha_credito' => $this->record->fecha_credito->format('Y-m-d'),
-            ]
-        );
+            LogActividad::registrar(
+                'Créditos',
+                "Registró un nuevo crédito de {$clienteNombre} de la ruta {$rutaNombre}",
+                [
+                    'credito_id' => $this->record->id_credito,
+                    'cliente_id' => $this->record->id_cliente,
+                    'valor_credito' => $this->record->valor_credito,
+                    'saldo_actual' => $this->record->saldo_actual,
+                    'fecha_credito' => $fechaCredito,
+                ]
+            );
+        } catch (\Throwable $e) {
+        }
 
         try {
             \Illuminate\Support\Facades\Session::forget('creditos_cliente_id');
             \Illuminate\Support\Facades\Session::forget('abonos_cliente_id');
             \Illuminate\Support\Facades\Session::forget('abonos_mostrar_creditos');
             \Illuminate\Support\Facades\Session::forget('creditos_mostrar_solo_activos');
-        } catch (\Throwable $e) {}
+        } catch (\Throwable $e) {
+        }
     }
 
     protected function getFormActions(): array

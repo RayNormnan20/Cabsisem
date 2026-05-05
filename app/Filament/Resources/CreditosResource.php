@@ -179,6 +179,16 @@ class CreditosResource extends Resource
                                                     })
                                                     ->reactive(),
                                             ]),
+                                        Forms\Components\Toggle::make('es_adicional')
+                                            ->label('Crédito Adicional')
+                                            ->default(fn () => request()->query('tipo') === 'adicional')
+                                            ->inline(false)
+                                            ->reactive()
+                                            ->afterStateUpdated(function ($state, callable $set) {
+                                                if ($state) {
+                                                    $set('forma_pago', \App\Models\TipoPago::where('nombre', 'Diario')->value('id_forma_pago'));
+                                                }
+                                            }),
                                         Select::make('id_cliente')
                                             ->label('Cliente')
                                             ->options(function () {

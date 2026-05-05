@@ -18,4 +18,20 @@ class ListUsers extends ListRecords
                 ->icon('heroicon-s-plus'),
         ];
     }
+
+    /**
+     * Opciones de paginación para el listado de usuarios
+     */
+    protected function getTableRecordsPerPageSelectOptions(): array
+    {
+        return [-1 => 'Todos', 10, 25, 50, 100];
+    }
+
+    /**
+     * Opción por defecto de registros por página
+     */
+    protected function getDefaultTableRecordsPerPageSelectOption(): int
+    {
+        return 25;
+    }
 }

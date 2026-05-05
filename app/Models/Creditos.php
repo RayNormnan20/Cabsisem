@@ -9,6 +9,7 @@ use App\Events\CreditoCreated;
 use App\Events\CreditoUpdated;
 use App\Events\MovimientoCreated;
 use App\Events\MovimientoUpdated;
+use App\Events\MovimientoDeleted;
 use App\Events\PlanillaRecaudadorCreated;
 use App\Events\PlanillaRecaudadorUpdated;
 
@@ -217,6 +218,21 @@ class Creditos extends Model
     public function scopeDeRuta($query, $rutaId)
     {
         return $query->where('id_ruta', $rutaId);
+    }
+
+    public function obtenerOtroCreditoActivo()
+    {
+        return self::where('id_cliente', $this->id_cliente)
+            ->where('id_credito', '!=', $this->id_credito)
+            ->where('saldo_actual', '>', 0)
+            ->orderByDesc('fecha_credito')
+            ->orderByDesc('id_credito')
+            ->first();
+    }
+
+    public function tieneOtroCreditoActivo(): bool
+    {
+        return $this->obtenerOtroCreditoActivo() !== null;
     }
 
     public function actualizarSaldo()

@@ -37,6 +37,8 @@ class PermissionsSeeder extends Seeder
 
     private array $extraPermissions = [
         'Manage general settings',
+        'Manage general settings', 'Import from Jira',
+        'List timesheet data', 'View timesheet dashboard',
         'Ver Reportes Cristian',
         'Ver Creditos Vencidos'
     ];

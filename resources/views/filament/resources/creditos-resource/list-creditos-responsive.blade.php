@@ -201,14 +201,14 @@
                     <div class="credito-info">
                         <span class="credito-label">Vencimiento:</span>
                         <span
-                            class="credito-value {{ now()->gt($record->fecha_vencimiento) ? 'fecha-vencida' : 'fecha-normal' }}">
+                            class="credito-value {{ (now()->gt($record->fecha_vencimiento) && $record->saldo_actual > 0) ? 'fecha-vencida' : 'fecha-normal' }}">
                             {{ $record->fecha_vencimiento->format('d/m/Y') }}
                         </span>
                     </div>
                     <div class="credito-info">
                         <span class="credito-label">Días transcurridos:</span>
                         <span
-                            class="credito-value {{ now()->gt($record->fecha_vencimiento) ? 'fecha-vencida' : '' }}">{{ $record->fecha_credito->diffInDays(now()) }}</span>
+                            class="credito-value {{ (now()->gt($record->fecha_vencimiento) && $record->saldo_actual > 0) ? 'fecha-vencida' : '' }}">{{ $record->fecha_credito->diffInDays(now()) }}</span>
                     </div>
                     <div class="credito-info-grid">
                         <div class="credito-info">

@@ -75,7 +75,7 @@ class ConceptosAbonosResource extends Resource
 
             ])
             ->filters([
-                SelectFilter::make('usuario_id')
+                SelectFilter::make('id_usuario')
                     ->label('Filtrar por usuario')
                     ->relationship('usuario', 'name') // Asegúrate que 'usuario' sea la relación con User
                     ->searchable(),
