@@ -179,16 +179,6 @@ class CreditosResource extends Resource
                                                     })
                                                     ->reactive(),
                                             ]),
-                                        Forms\Components\Toggle::make('es_adicional')
-                                            ->label('Crédito Adicional')
-                                            ->default(fn () => request()->query('tipo') === 'adicional')
-                                            ->inline(false)
-                                            ->reactive()
-                                            ->afterStateUpdated(function ($state, callable $set) {
-                                                if ($state) {
-                                                    $set('forma_pago', \App\Models\TipoPago::where('nombre', 'Diario')->value('id_forma_pago'));
-                                                }
-                                            }),
                                         Select::make('id_cliente')
                                             ->label('Cliente')
                                             ->options(function () {
@@ -258,7 +248,7 @@ class CreditosResource extends Resource
                                             ->label(fn (callable $get) => $get('es_adicional') ? 'Cuota Diaria' : 'Porcentaje')
                                             ->numeric()
                                             ->required()
-                                            ->default(10) // Valor por defecto: 10%
+                                            ->default(20) // Valor por defecto: 20%
                                             ->minValue(0)
                                             ->maxValue(100)
                                             ->columnSpanFull()
