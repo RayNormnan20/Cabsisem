@@ -9,6 +9,14 @@ use Illuminate\Support\Facades\Auth;
 
 class RestrictAccessHours
 {
+    private const EXCLUDED_ROLES = [
+        'Administrador',
+        'Super Admin',
+        'Administrador 2',
+        'Encargado de oficina',
+        'Revisar oficina',
+    ];
+
     /**
      * Handle an incoming request.
      */
@@ -19,7 +27,7 @@ class RestrictAccessHours
             return $next($request);
         }
 
-        if ($user->hasAnyRole(['Administrador', 'Super Admin'])) {
+        if ($user->hasAnyRole(self::EXCLUDED_ROLES)) {
             return $next($request);
         }
 

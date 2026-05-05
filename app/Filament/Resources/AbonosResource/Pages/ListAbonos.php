@@ -28,6 +28,14 @@ use App\Models\LogActividad;
 class ListAbonos extends ListRecords
 {
     use RouteValidation;
+
+    private const ACCESS_RESTRICTION_EXCLUDED_ROLES = [
+        'Administrador',
+        'Super Admin',
+        'Administrador 2',
+        'Encargado de oficina',
+        'Revisar oficina',
+    ];
     
     protected static string $resource = AbonosResource::class;
 
@@ -440,6 +448,9 @@ class ListAbonos extends ListRecords
 
         return User::query()
             ->role('Cobrador')
+            ->whereDoesntHave('roles', function (Builder $query) {
+                $query->whereIn('name', self::ACCESS_RESTRICTION_EXCLUDED_ROLES);
+            })
             ->whereHas('rutas', function (Builder $query) use ($rutaId) {
                 $query->where('ruta.id_ruta', $rutaId);
             });
