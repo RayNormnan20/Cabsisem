@@ -35,6 +35,7 @@ use Filament\Resources\Resource;
 use Filament\Resources\Table;
 use Filament\Tables;
 use Illuminate\Support\Str;
+use Illuminate\Support\HtmlString;
 
 class CreditosResource extends Resource
 {
@@ -142,6 +143,42 @@ class CreditosResource extends Resource
                             Forms\Components\Group::make([
                                 Forms\Components\Section::make('')
                                     ->schema([
+                                        Forms\Components\Grid::make([
+                                                'default' => 1,
+                                                'md' => 2,
+                                            ])
+                                            ->schema([
+                                                Forms\Components\Toggle::make('es_adicional')
+                                                    ->label('Crédito Adicional')
+                                                    ->default(fn () => request()->query('tipo') === 'adicional')
+                                                    ->inline(false)
+                                                    ->reactive()
+                                                    ->afterStateUpdated(function ($state, callable $set) {
+                                                        if ($state) {
+                                                            $set('forma_pago', \App\Models\TipoPago::where('nombre', 'Diario')->value('id_forma_pago'));
+                                                        }
+                                                    }),
+                                                Placeholder::make('dias_transcurridos_credito')
+                                                    ->label('')
+                                                    ->content(function (callable $get) {
+                                                        if (!$get('fecha_credito')) {
+                                                            return '';
+                                                        }
+
+                                                        $diasTranscurridos = max(
+                                                            0,
+                                                            Carbon::parse($get('fecha_credito'))->diffInDays(now(), false)
+                                                        );
+
+                                                        return new HtmlString(
+                                                            '<div class="text-left md:text-right md:pt-7" style="color:#dc2626;">'
+                                                            . '<span style="font-weight:700;font-size:16px;">Dias transcurridos: </span>'
+                                                            . '<span style="font-weight:800;font-size:20px;line-height:1;">' . $diasTranscurridos . '</span>'
+                                                            . '</div>'
+                                                        );
+                                                    })
+                                                    ->reactive(),
+                                            ]),
                                         Forms\Components\Toggle::make('es_adicional')
                                             ->label('Crédito Adicional')
                                             ->default(fn () => request()->query('tipo') === 'adicional')

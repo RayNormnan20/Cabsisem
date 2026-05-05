@@ -3,12 +3,13 @@
 namespace App\Filament\Widgets;
 
 use App\Models\User;
-use Filament\Tables;
+use Filament\Forms\Components\Select;
 use Filament\Tables\Actions\Action;
-use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\BadgeColumn;
-use Filament\Widgets\TableWidget as BaseWidget;
+use Filament\Tables\Columns\IconColumn;
+use Filament\Tables\Columns\TextColumn;
 use Filament\Notifications\Notification;
+use Filament\Widgets\TableWidget as BaseWidget;
 use Illuminate\Database\Eloquent\Builder;
 
 class UserAccessHoursWidget extends BaseWidget
@@ -22,24 +23,39 @@ class UserAccessHoursWidget extends BaseWidget
 
     protected function getTableQuery(): Builder
     {
-        return User::query()->select(['id', 'name', 'email', 'access_start_hour', 'access_end_hour']);
+        return User::query()
+            ->select([
+                'id',
+                'name',
+                'email',
+                'access_start_hour',
+                'access_end_hour',
+            ]);
     }
 
     protected function getTableHeading(): ?string
     {
-        return 'Horarios de acceso por usuario';
+        return 'Accesos';
+    }
+
+    protected function getTableRecordsPerPageSelectOptions(): array
+    {
+        return [-1 => 'Todos', 10, 25, 50, 100];
     }
 
     protected function getDefaultTableRecordsPerPageSelectOption(): int
     {
-        return 10;
+        return -1;
     }
 
     protected function getTableColumns(): array
     {
         return [
             TextColumn::make('name')->label('Usuario')->searchable()->sortable(),
-           // TextColumn::make('email')->label('Email')->searchable(),
+            IconColumn::make('activo')
+                ->label('Activo')
+                ->getStateUsing(fn (User $record) => $this->isRestrictionActive($record))
+                ->boolean(),
             BadgeColumn::make('access_start_hour')
                 ->label('Inicio')
                 ->colors(['secondary'])
@@ -62,29 +78,31 @@ class UserAccessHoursWidget extends BaseWidget
                 ->label('Configurar horario')
                 ->modalHeading('Configurar horario de acceso')
                 ->form([
-                    \Filament\Forms\Components\Select::make('access_start_hour')
+                    Select::make('access_start_hour')
                         ->label('Hora de inicio')
                         ->options($this->hourOptions())
                         ->placeholder('Sin restricción')
-                        ->default(fn($record) => $record->access_start_hour)
-                        ->nullable(),
-                    \Filament\Forms\Components\Select::make('access_end_hour')
+                        ->default(fn (User $record) => $record->access_start_hour)
+                        ->nullable()
+                        ->reactive(),
+                    Select::make('access_end_hour')
                         ->label('Hora de fin')
                         ->options($this->hourOptions())
                         ->placeholder('Sin restricción')
-                        ->default(fn($record) => $record->access_end_hour)
+                        ->default(fn (User $record) => $record->access_end_hour)
                         ->nullable(),
                 ])
                 ->action(function (User $record, array $data) {
                     $record->access_start_hour = $data['access_start_hour'] ?? null;
                     $record->access_end_hour = $data['access_end_hour'] ?? null;
                     $record->save();
+
                     Notification::make()
                         ->title('Horario actualizado para ' . $record->name)
                         ->success()
                         ->send();
                 })
-                ->visible(fn() => auth()->user()->can('Manage general settings')),
+                ->visible(fn () => auth()->user()->can('Manage general settings')),
             Action::make('limpiar')
                 ->label('Quitar restricción')
                 ->requiresConfirmation()
@@ -98,7 +116,7 @@ class UserAccessHoursWidget extends BaseWidget
                         ->success()
                         ->send();
                 })
-                ->visible(fn() => auth()->user()->can('Manage general settings')),
+                ->visible(fn () => auth()->user()->can('Manage general settings')),
         ];
     }
 
@@ -109,5 +127,27 @@ class UserAccessHoursWidget extends BaseWidget
             $options[(string)$h] = sprintf('%02d:00', $h);
         }
         return $options;
+    }
+
+    private function isRestrictionActive(User $user): bool
+    {
+        $start = $user->access_start_hour;
+        $end = $user->access_end_hour;
+
+        if ($start === null) {
+            return false;
+        }
+
+        if ($end === null) {
+            return true;
+        }
+
+        $currentHour = now()->hour;
+
+        if ($start <= $end) {
+            return $currentHour >= $start && $currentHour < $end;
+        }
+
+        return $currentHour >= $start || $currentHour < $end;
     }
 }

@@ -411,6 +411,11 @@ class EditCreditos extends EditRecord
 
     protected function getRedirectUrl(): string
     {
+        if (session('return_to_planilla_recaudador')) {
+            session()->forget('return_to_planilla_recaudador');
+            return \App\Filament\Resources\PlanillaRecaudadorResource::getUrl('index');
+        }
+
         if (session('return_to_credito_view') && session('credito_id_return')) {
             $creditoId = session('credito_id_return');
             session()->forget(['return_to_credito_view', 'credito_id_return']);

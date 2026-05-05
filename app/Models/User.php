@@ -55,7 +55,9 @@ class User extends Authenticatable implements MustVerifyEmail, FilamentUser
         'perfil',
         'id_oficina',
         'id_ruta', // Mantener para compatibilidad
-        'last_phone_login'
+        'last_phone_login',
+        'access_start_hour',
+        'access_end_hour',
     ];
 
     /**

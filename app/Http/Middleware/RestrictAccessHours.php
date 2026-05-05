@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\RouteAccessRestrictionState;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -14,32 +15,37 @@ class RestrictAccessHours
     public function handle(Request $request, Closure $next)
     {
         $user = Auth::user();
-        if ($user) {
-            // Assuming optional fields `access_start_hour` and `access_end_hour` (0-23) on users
-            $start = $user->access_start_hour ?? null;
-            $end = $user->access_end_hour ?? null;
-
-            if ($start !== null && $end !== null) {
-                $currentHour = now()->format('H');
-                $currentHour = (int) $currentHour;
-
-                $allowed = false;
-                if ($start <= $end) {
-                    $allowed = $currentHour >= $start && $currentHour < $end;
-                } else {
-                    // Overnight window (e.g., 22 -> 6)
-                    $allowed = $currentHour >= $start || $currentHour < $end;
-                }
-
-                if (!$allowed) {
-                    return response()->view('errors.access_hours_blocked', [
-                        'start' => $start,
-                        'end' => $end,
-                    ], 403);
-                }
-            }
+        if (! $user) {
+            return $next($request);
         }
 
-        return $next($request);
+        if ($user->hasAnyRole(['Administrador', 'Super Admin'])) {
+            return $next($request);
+        }
+
+        if (! $user->hasRole('Cobrador')) {
+            return $next($request);
+        }
+
+        $rutaId = session('selected_ruta_id') ?: $user->last_selected_ruta_id;
+        $state = app(RouteAccessRestrictionState::class);
+        $end = $user->access_end_hour ?? null;
+
+        if (! $rutaId || ! $state->isEnabled((int) $rutaId)) {
+            return $next($request);
+        }
+
+        if (! $user->rutas()->where('ruta.id_ruta', $rutaId)->exists()) {
+            return $next($request);
+        }
+
+        if ($state->hasEndedForEndHour((int) $rutaId, $end)) {
+            return $next($request);
+        }
+
+        return response()->view('errors.access_hours_blocked', [
+            'start' => $state->get((int) $rutaId)['start_hour'],
+            'end' => $end,
+        ], 403);
     }
 }
