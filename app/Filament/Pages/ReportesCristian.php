@@ -533,13 +533,15 @@ class ReportesCristian extends Page implements HasForms
                     }
 
                     $precioMensual = (float) ($alquiler->precio_mensual ?? 0);
-                    $fechaInicio = $alquiler->fecha_inicio ? Carbon::parse($alquiler->fecha_inicio)->copy()->startOfMonth() : null;
-                    if (!$fechaInicio) {
+                    $realFechaInicio = $alquiler->fecha_inicio ? Carbon::parse($alquiler->fecha_inicio) : null;
+                    if (!$realFechaInicio) {
                         continue;
                     }
-                    $fechaFinAlquiler = $alquiler->fecha_fin ? Carbon::parse($alquiler->fecha_fin)->copy()->startOfMonth() : null;
-                    $fechaLimite = $fechaFinAlquiler && $fechaFinAlquiler->lt(Carbon::now()->startOfMonth())
-                        ? $fechaFinAlquiler
+                    $fechaInicio = $realFechaInicio->copy()->startOfMonth();
+                    $fechaFinAlquiler = $alquiler->fecha_fin ? Carbon::parse($alquiler->fecha_fin) : null;
+                    $fechaFinAlquilerMes = $fechaFinAlquiler ? $fechaFinAlquiler->copy()->startOfMonth() : null;
+                    $fechaLimite = $fechaFinAlquilerMes && $fechaFinAlquilerMes->lt(Carbon::now()->startOfMonth())
+                        ? $fechaFinAlquilerMes
                         : Carbon::now()->startOfMonth();
 
                     $cursorMes = $fechaInicio->copy();
@@ -556,11 +558,22 @@ class ReportesCristian extends Page implements HasForms
                             ->where('ano_correspondiente', $year)
                             ->sum('monto_pagado');
 
-                        // Total programado del mes: prorratear el mes actual sobre 30 días
+                        $diasBase = 30;
                         $totalDelMes = (float) $precioMensual;
-                        if ($cursorMes->isSameMonth(Carbon::now())) {
-                            $diasBase = 30; // Requerimiento: dividir entre 30 días del mes
-                            $diasTranscurridos = Carbon::now()->day; // día actual (1..31)
+
+                        $esPrimerMes = $cursorMes->isSameMonth($realFechaInicio);
+                        $esUltimoMes = $fechaFinAlquiler && $cursorMes->isSameMonth($fechaFinAlquiler);
+
+                        if ($esPrimerMes) {
+                            $diaInicio = $realFechaInicio->day;
+                            $diasCobrar = max(0, $diasBase - ($diaInicio - 1));
+                            $totalDelMes = round(($precioMensual / $diasBase) * $diasCobrar, 2);
+                        } elseif ($esUltimoMes) {
+                            $diaFin = $fechaFinAlquiler->day;
+                            $diasCobrar = min($diaFin, $diasBase);
+                            $totalDelMes = round(($precioMensual / $diasBase) * $diasCobrar, 2);
+                        } elseif ($cursorMes->isSameMonth(Carbon::now())) {
+                            $diasTranscurridos = Carbon::now()->day;
                             $totalDelMes = round(($precioMensual / $diasBase) * $diasTranscurridos, 2);
                         }
                         // Asegurar que nunca supere el precio mensual
