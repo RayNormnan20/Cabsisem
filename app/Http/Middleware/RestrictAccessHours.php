@@ -13,8 +13,8 @@ class RestrictAccessHours
         'Administrador',
         'Super Admin',
         'Administrador 2',
-        'Encargado de oficina',
-        'Revisar oficina',
+       // 'Encargado de oficina',
+        //'Revisar oficina',
     ];
 
     /**

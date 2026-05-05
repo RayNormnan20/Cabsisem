@@ -33,10 +33,10 @@ class ListAbonos extends ListRecords
         'Administrador',
         'Super Admin',
         'Administrador 2',
-        'Encargado de oficina',
-        'Revisar oficina',
+        //'Encargado de oficina',
+       // 'Revisar oficina',
     ];
-    
+
     protected static string $resource = AbonosResource::class;
 
     /**
@@ -92,13 +92,13 @@ class ListAbonos extends ListRecords
         // Restaurar el cliente seleccionado desde sesión si existe Y pertenece a la ruta actual
         $persistedClienteId = session()->get('abonos_cliente_id');
         $currentRutaId = session('selected_ruta_id');
-        
+
         if ($persistedClienteId && empty($this->clienteId) && $currentRutaId) {
             // Verificar que el cliente pertenezca a la ruta actual
             $cliente = \App\Models\Clientes::where('id_cliente', $persistedClienteId)
                 ->where('id_ruta', $currentRutaId)
                 ->first();
-                
+
             if ($cliente) {
                 $this->clienteId = $persistedClienteId;
                 // Uso único: limpiar la sesión después de restaurar
