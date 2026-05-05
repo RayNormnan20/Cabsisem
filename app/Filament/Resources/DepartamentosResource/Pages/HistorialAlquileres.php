@@ -8,6 +8,7 @@ use App\Models\Departamento;
 use App\Models\Alquiler;
 use App\Models\PagoAlquiler;
 use App\Models\EstadoDepartamento;
+use Filament\Notifications\Notification;
 
 class HistorialAlquileres extends Page
 {
@@ -23,6 +24,10 @@ class HistorialAlquileres extends Page
     public ?int $alquilerAConfirmarId = null;
     public bool $visualizandoFotos = false;
     public array $fotosPago = [];
+    public bool $confirmandoEliminacionPago = false;
+    public ?int $pagoAEliminarId = null;
+    public string $returnUrl = '';
+    public bool $puedeModificarPagos = false;
 
     public function mount($record): void
     {
@@ -35,27 +40,118 @@ class HistorialAlquileres extends Page
             ->where('estado_alquiler', 'activo')
             ->exists();
 
-        // Preseleccionar un alquiler si viene como parámetro en la URL
+        $sessionKey = 'historial_alquiler_selected_' . (int) $record;
+
+        // Si viene con query alquilerId, guardarlo en sesión y limpiar URL (sin query)
         $alquilerId = request()->query('alquilerId');
         if ($alquilerId) {
-            // Verificar que el alquiler pertenezca a este departamento
-            $alquilerPertenece = Alquiler::where('id_alquiler', $alquilerId)
-                ->where('id_departamento', $record)
+            $alquilerPertenece = Alquiler::where('id_alquiler', (int) $alquilerId)
+                ->where('id_departamento', (int) $record)
                 ->exists();
             if ($alquilerPertenece) {
-                $this->verPagos((int) $alquilerId);
+                session()->put($sessionKey, (int) $alquilerId);
+            }
+
+            $this->redirect(DepartamentosResource::getUrl('historial', [
+                'record' => (int) $record,
+            ]));
+
+            return;
+        }
+
+        // Preseleccionar un alquiler si viene desde sesión
+        if (session()->has($sessionKey)) {
+            $alquilerIdSession = (int) session()->pull($sessionKey);
+            if ($alquilerIdSession) {
+                $this->verPagos($alquilerIdSession);
             }
         }
+
+        $this->syncReturnUrl();
     }
 
     public function verPagos(int $alquilerId): void
     {
         $this->alquilerSeleccionadoId = $alquilerId;
+        $alquiler = Alquiler::find($alquilerId);
+        $this->puedeModificarPagos = $alquiler && $alquiler->estado_alquiler === 'activo';
         $this->pagosCliente = PagoAlquiler::where('id_alquiler', $alquilerId)
             ->with('usuarioRegistro')
             ->orderBy('fecha_pago', 'desc')
             ->get()
             ->toArray();
+
+        $this->syncReturnUrl();
+    }
+
+    protected function syncReturnUrl(): void
+    {
+        if (!$this->departamento) {
+            $this->returnUrl = '';
+            return;
+        }
+
+        $this->returnUrl = DepartamentosResource::getUrl('historial', [
+            'record' => $this->departamento->id_departamento,
+        ]);
+    }
+
+    public function confirmarEliminarPago(int $pagoId): void
+    {
+        $user = auth()->user();
+        if (!$user || !$user->can('Eliminar Abono Historial')) {
+            return;
+        }
+        if (!$this->puedeModificarPagos) {
+            return;
+        }
+
+        $pago = PagoAlquiler::find($pagoId);
+        if (!$pago) {
+            return;
+        }
+        if ($this->alquilerSeleccionadoId && (int) $pago->id_alquiler !== (int) $this->alquilerSeleccionadoId) {
+            return;
+        }
+
+        $this->pagoAEliminarId = (int) $pago->id_pago_alquiler;
+        $this->confirmandoEliminacionPago = true;
+    }
+
+    public function cancelarEliminarPago(): void
+    {
+        $this->confirmandoEliminacionPago = false;
+        $this->pagoAEliminarId = null;
+    }
+
+    public function eliminarPago(): void
+    {
+        $user = auth()->user();
+        if (!$user || !$user->can('Eliminar Abono Historial')) {
+            return;
+        }
+        if (!$this->pagoAEliminarId) {
+            return;
+        }
+
+        $pago = PagoAlquiler::find($this->pagoAEliminarId);
+        if ($pago) {
+            if (!$this->alquilerSeleccionadoId || (int) $pago->id_alquiler === (int) $this->alquilerSeleccionadoId) {
+                $pago->delete();
+            }
+        }
+
+        $this->confirmandoEliminacionPago = false;
+        $this->pagoAEliminarId = null;
+
+        if ($this->alquilerSeleccionadoId) {
+            $this->verPagos($this->alquilerSeleccionadoId);
+        }
+
+        Notification::make()
+            ->title('Abono eliminado')
+            ->success()
+            ->send();
     }
 
     public function abrirConfirmacion(int $alquilerId): void

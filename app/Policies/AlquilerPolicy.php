@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Models\Alquiler;
+use App\Models\PagoAlquiler;
 use App\Models\User;
 use Illuminate\Auth\Access\HandlesAuthorization;
 use Illuminate\Auth\Access\Response;
@@ -60,6 +61,20 @@ class AlquilerPolicy
      */
     public function update(User $user, Alquiler $alquiler)
     {
+        if (($alquiler->estado_alquiler ?? null) === 'finalizado') {
+            return Response::deny('No se puede editar un alquiler finalizado.');
+        }
+
+        $tieneOtroActivo = Alquiler::query()
+            ->where('id_departamento', $alquiler->id_departamento)
+            ->where('estado_alquiler', 'activo')
+            ->where('id_alquiler', '!=', $alquiler->id_alquiler)
+            ->exists();
+
+        if ($tieneOtroActivo) {
+            return Response::deny('No se puede editar este alquiler porque el departamento ya tiene otro alquiler activo.');
+        }
+
         return $user->can('Actualizar Alquiler')
             ? Response::allow()
             : Response::deny('No tienes permiso para actualizar este alquiler.');
@@ -74,6 +89,28 @@ class AlquilerPolicy
      */
     public function delete(User $user, Alquiler $alquiler)
     {
+        if (($alquiler->estado_alquiler ?? null) === 'finalizado') {
+            return Response::deny('No se puede eliminar un alquiler finalizado.');
+        }
+
+        $tienePagos = PagoAlquiler::query()
+            ->where('id_alquiler', $alquiler->id_alquiler)
+            ->exists();
+
+        if ($tienePagos) {
+            return Response::deny('Debe eliminar los abonos primero para poder eliminar el alquiler.');
+        }
+
+        $tieneOtroActivo = Alquiler::query()
+            ->where('id_departamento', $alquiler->id_departamento)
+            ->where('estado_alquiler', 'activo')
+            ->where('id_alquiler', '!=', $alquiler->id_alquiler)
+            ->exists();
+
+        if ($tieneOtroActivo) {
+            return Response::deny('No se puede eliminar este alquiler porque el departamento ya tiene otro alquiler activo.');
+        }
+
         return $user->can('Eliminar Alquiler')
             ? Response::allow()
             : Response::deny('No tienes permiso para eliminar este alquiler.');

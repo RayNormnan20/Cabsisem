@@ -197,6 +197,21 @@ Route::middleware(['auth'])->group(function () {
     });
 });
 
+Route::middleware(['auth'])->post('/pago-alquilers/{record}/edit-from-historial', function ($record) {
+    $returnUrl = request()->input('return_url');
+    if (is_string($returnUrl) && $returnUrl !== '') {
+        session()->put('pagos_alquiler_return_url', $returnUrl);
+    }
+
+    $departamentoId = request()->input('departamento_id');
+    $alquilerId = request()->input('alquiler_id');
+    if (is_numeric($departamentoId) && is_numeric($alquilerId)) {
+        session()->put('historial_alquiler_selected_' . (int) $departamentoId, (int) $alquilerId);
+    }
+
+    return redirect(\App\Filament\Resources\PagosAlquilerResource::getUrl('edit', ['record' => $record]));
+})->name('pago-alquilers.edit-from-historial');
+
 Route::post('/creditos/actualizar', [CreditoController::class, 'update'])->name('creditos.actualizar');
 Route::post('/creditos/renovar', [CreditoController::class, 'renovar'])->name('creditos.renovar');
 Route::post('/creditos/cancelar', [CreditoController::class, 'cancelar'])->name('creditos.cancelar');

@@ -80,9 +80,13 @@
                             <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                 Método</th>
                             <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                Mes</th>
+                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                 Usuario</th>
                             <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
                                 Comprobantes</th>
+                            <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                Acciones</th>
                         </tr>
                     </thead>
                     <tbody class="bg-white divide-y divide-gray-200">
@@ -92,7 +96,26 @@
                                 {{ \Carbon\Carbon::parse($pago['fecha_pago'])->format('d/m/Y') }}</td>
                             <td class="px-4 py-2 text-sm text-gray-900">S/ {{ number_format($pago['monto_pagado'], 2) }}
                             </td>
-                            <td class="px-4 py-2 text-sm text-gray-900">{{ ucfirst($pago['metodo_pago']) }}</td>
+                            <td class="px-4 py-2 text-sm text-gray-900">
+                                @php
+                                $metodo = (string) ($pago['metodo_pago'] ?? '');
+                                $metodoLabel = $metodo === 'efectivo' ? 'Efectivo' : ucfirst($metodo);
+                                @endphp
+                                {{ $metodoLabel }}
+                            </td>
+                            <td class="px-4 py-2 text-sm text-gray-900">
+                                @php
+                                $meses = [
+                                1 => 'Enero', 2 => 'Febrero', 3 => 'Marzo', 4 => 'Abril',
+                                5 => 'Mayo', 6 => 'Junio', 7 => 'Julio', 8 => 'Agosto',
+                                9 => 'Septiembre', 10 => 'Octubre', 11 => 'Noviembre', 12 => 'Diciembre',
+                                ];
+                                $mesNumero = (int) ($pago['mes_correspondiente'] ??
+                                \Carbon\Carbon::parse($pago['fecha_pago'])->format('n'));
+                                $mesTexto = $meses[$mesNumero] ?? '—';
+                                @endphp
+                                {{ $mesTexto }}
+                            </td>
                             <td class="px-4 py-2 text-sm text-gray-900">
                                 {{ $pago['usuario_registro']['name'] ?? ($pago['usuarioRegistro']['name'] ?? 'N/A') }}
                             </td>
@@ -110,10 +133,35 @@
                                 —
                                 @endif
                             </td>
+                            <td class="px-4 py-2 text-sm text-gray-900 text-right">
+                                <div class="inline-flex items-center gap-2">
+                                    @if($this->puedeModificarPagos && auth()->user()?->can('Editar Abono Historial'))
+                                    <form method="POST"
+                                        action="{{ route('pago-alquilers.edit-from-historial', ['record' => $pago['id_pago_alquiler']]) }}">
+                                        @csrf
+                                        <input type="hidden" name="return_url" value="{{ $this->returnUrl }}">
+                                        <input type="hidden" name="departamento_id"
+                                            value="{{ $this->departamento?->id_departamento }}">
+                                        <input type="hidden" name="alquiler_id"
+                                            value="{{ $this->alquilerSeleccionadoId }}">
+                                        <button type="submit"
+                                            class="px-2 py-1 text-xs rounded bg-gray-800 hover:bg-gray-900 text-white">
+                                            Editar
+                                        </button>
+                                    </form>
+                                    @endif
+                                    @if($this->puedeModificarPagos && auth()->user()?->can('Eliminar Abono Historial'))
+                                    <button wire:click="confirmarEliminarPago({{ $pago['id_pago_alquiler'] }})"
+                                        class="px-2 py-1 text-xs rounded bg-red-600 hover:bg-red-700 text-white">
+                                        Eliminar
+                                    </button>
+                                    @endif
+                                </div>
+                            </td>
                         </tr>
                         @empty
                         <tr>
-                            <td colspan="5" class="px-4 py-4 text-center text-sm text-gray-500">Sin abonos</td>
+                            <td colspan="7" class="px-4 py-4 text-center text-sm text-gray-500">Sin abonos</td>
                         </tr>
                         @endforelse
                     </tbody>
@@ -168,6 +216,22 @@
                         <button wire:click="cerrarFotosPago"
                             class="px-3 py-2 text-sm bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 rounded">Cerrar</button>
                     </div>
+                </div>
+            </div>
+        </div>
+        @endif
+
+        @if($this->confirmandoEliminacionPago)
+        <div class="fixed inset-0 z-50 flex items-center justify-center">
+            <div class="absolute inset-0 bg-black/40" wire:click="cancelarEliminarPago"></div>
+            <div class="relative bg-white dark:bg-gray-900 rounded-lg shadow-xl w-full max-w-md p-6">
+                <h3 class="text-lg font-semibold mb-2">Confirmar eliminación</h3>
+                <p class="text-sm text-gray-600 dark:text-gray-300 mb-4">¿Desea eliminar este abono del historial?</p>
+                <div class="flex justify-end gap-2">
+                    <button wire:click="cancelarEliminarPago"
+                        class="px-3 py-2 text-sm bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 rounded">Cancelar</button>
+                    <button wire:click="eliminarPago"
+                        class="px-3 py-2 text-sm bg-red-600 hover:bg-red-700 text-white rounded">Eliminar</button>
                 </div>
             </div>
         </div>

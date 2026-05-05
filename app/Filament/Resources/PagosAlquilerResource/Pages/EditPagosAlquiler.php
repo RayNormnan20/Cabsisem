@@ -11,6 +11,19 @@ class EditPagosAlquiler extends EditRecord
 {
     protected static string $resource = PagosAlquilerResource::class;
 
+    public ?string $returnUrl = null;
+
+    public function mount($record): void
+    {
+        parent::mount($record);
+        $sessionReturnUrl = session()->get('pagos_alquiler_return_url');
+        session()->forget('pagos_alquiler_return_url');
+
+        $this->returnUrl = is_string($sessionReturnUrl) && $sessionReturnUrl !== ''
+            ? $sessionReturnUrl
+            : request()->query('returnUrl');
+    }
+
     protected function getActions(): array
     {
         return [
@@ -57,6 +70,32 @@ class EditPagosAlquiler extends EditRecord
     }
     protected function getRedirectUrl(): string
     {
+        $returnUrl = $this->returnUrl;
+        if (is_string($returnUrl) && $returnUrl !== '') {
+            $returnPath = (string) parse_url($returnUrl, PHP_URL_PATH);
+            if (str_contains($returnPath, '/livewire/message/')) {
+                $returnUrl = null;
+            }
+        }
+
+        if (is_string($returnUrl) && $returnUrl !== '') {
+            if (str_starts_with($returnUrl, '/')) {
+                return $returnUrl;
+            }
+
+            $returnHost = parse_url($returnUrl, PHP_URL_HOST);
+            if (is_string($returnHost) && $returnHost !== '') {
+                $allowedHosts = array_filter([
+                    (string) parse_url((string) config('app.url'), PHP_URL_HOST),
+                    (string) request()->getHost(),
+                ]);
+
+                if (in_array($returnHost, $allowedHosts, true)) {
+                    return $returnUrl;
+                }
+            }
+        }
+
         return $this->getResource()::getUrl('index');
     }
 }

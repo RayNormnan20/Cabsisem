@@ -41,7 +41,9 @@ class PermissionsSeeder extends Seeder
         'List timesheet data', 'View timesheet dashboard',
         'Ver Reportes Cristian',
         'Ver Creditos Vencidos',
-        'Ver Creditos Cancelados'
+        'Ver Creditos Cancelados',
+        'Editar Abono Historial',
+        'Eliminar Abono Historial'
     ];
 
     private string $defaultRole = 'Administrador';

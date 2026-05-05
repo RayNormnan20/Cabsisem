@@ -8,7 +8,8 @@
         <div class="relative inline-block text-left w-full" x-data="{ open: false }">
             <button @click="open = !open"
                 class="flex items-center gap-2 px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-600 transition">
-                <svg class="w-4 h-4 text-gray-600 dark:text-gray-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg class="w-4 h-4 text-gray-600 dark:text-gray-300" fill="none" viewBox="0 0 24 24"
+                    stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                         d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                 </svg>
@@ -30,16 +31,16 @@
                 <div>
                     <label class="block text-sm text-gray-600 dark:text-gray-200 mb-1">Período:</label>
                     <select wire:model="periodoSeleccionado" wire:change="aplicarPeriodo"
-                         class="w-full border-gray-300 dark:border-gray-600 rounded-md shadow-sm text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-blue-500 focus:border-blue-500">
-                         <option value="hoy">Hoy</option>
-                         <option value="ayer">Ayer</option>
-                         <option value="esta_semana">Esta semana</option>
-                         <option value="semana_pasada">Semana pasada</option>
-                         <option value="ultimas_2_semanas">Últimas 2 semanas</option>
-                         <option value="este_mes">Este mes</option>
-                         <option value="mes_pasado">Mes pasado</option>
-                         <option value="personalizado">Personalizado</option>
-                     </select>
+                        class="w-full border-gray-300 dark:border-gray-600 rounded-md shadow-sm text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-blue-500 focus:border-blue-500">
+                        <option value="hoy">Hoy</option>
+                        <option value="ayer">Ayer</option>
+                        <option value="esta_semana">Esta semana</option>
+                        <option value="semana_pasada">Semana pasada</option>
+                        <option value="ultimas_2_semanas">Últimas 2 semanas</option>
+                        <option value="este_mes">Este mes</option>
+                        <option value="mes_pasado">Mes pasado</option>
+                        <option value="personalizado">Personalizado</option>
+                    </select>
                 </div>
 
                 <div>
@@ -51,7 +52,7 @@
                     </select>
                 </div>
 
-                <div >
+                <div>
                     <label class="block text-sm text-gray-600 dark:text-gray-200 mb-1">Rango personalizado:</label>
                     <div class="grid grid-cols-2 gap-2">
                         <input type="date" wire:model="fechaDesde"
@@ -87,7 +88,8 @@
                         Filtros de Búsqueda
                     </h3>
 
-                    <x-filament::button color="success" icon="heroicon-o-document-download" wire:click="exportarPdf" size="sm">
+                    <x-filament::button color="success" icon="heroicon-o-document-download" wire:click="exportarPdf"
+                        size="sm">
                         Exportar PDF
                     </x-filament::button>
                 </div>
@@ -106,4 +108,44 @@ function dateRangePicker() {
         }
     }
 }
+</script>
+
+<script>
+(function() {
+    function limpiarQueryDeTabla() {
+        try {
+            if (!window.location || !window.history) {
+                return;
+            }
+            if (!window.location.pathname || !window.location.pathname.startsWith('/pago-alquilers')) {
+                return;
+            }
+            if (!window.location.search) {
+                return;
+            }
+
+            const params = new URLSearchParams(window.location.search);
+            const keys = Array.from(params.keys());
+            const tieneParamsTabla = keys.some(k => k.startsWith('table'));
+            if (!tieneParamsTabla) {
+                return;
+            }
+
+            window.history.replaceState({}, '', window.location.pathname);
+        } catch (_) {}
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        setTimeout(limpiarQueryDeTabla, 50);
+    });
+
+    document.addEventListener('livewire:load', function() {
+        setTimeout(limpiarQueryDeTabla, 50);
+        if (window.Livewire && typeof window.Livewire.hook === 'function') {
+            window.Livewire.hook('message.processed', function() {
+                setTimeout(limpiarQueryDeTabla, 50);
+            });
+        }
+    });
+})();
 </script>

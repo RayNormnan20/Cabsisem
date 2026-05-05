@@ -4,6 +4,7 @@ namespace App\Filament\Resources;
 
 use App\Filament\Resources\AlquileresResource\Pages;
 use App\Models\Alquiler;
+use App\Models\PagoAlquiler;
 use App\Models\Departamento;
 use App\Models\ClienteAlquiler;
 use Filament\Forms;
@@ -22,6 +23,7 @@ use Filament\Tables\Columns\BadgeColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\Filter;
+use Filament\Notifications\Notification;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Carbon\Carbon;
@@ -60,11 +62,19 @@ class AlquileresResource extends Resource
                                     $rutaId = \Illuminate\Support\Facades\Session::get('selected_ruta_id');
                                     return Departamento::query()
                                         ->with(['edificio', 'estado'])
-                                        ->whereHas('estado', function($q) {
-                                            $q->where('nombre', 'Disponible');
+                                        ->where(function ($query) use ($rutaId) {
+                                            $query->whereHas('estado', function ($q) {
+                                                $q->where('nombre', 'Disponible');
+                                            })
+                                            ->where('activo', true)
+                                            ->when($rutaId, fn ($q) => $q->where('id_ruta', $rutaId));
                                         })
-                                        ->where('activo', true)
-                                        ->when($rutaId, fn($q) => $q->where('id_ruta', $rutaId))
+                                        ->when(request()->route('record'), function ($query) {
+                                            $alquiler = Alquiler::find(request()->route('record'));
+                                            if ($alquiler?->id_departamento) {
+                                                $query->orWhere('id_departamento', $alquiler->id_departamento);
+                                            }
+                                        })
                                         ->get()
                                         ->mapWithKeys(fn($d) => [
                                             $d->id_departamento =>
@@ -79,11 +89,22 @@ class AlquileresResource extends Resource
                                 ->label('Inquilino')
                                 ->options(function () {
                                     $rutaId = \Illuminate\Support\Facades\Session::get('selected_ruta_id');
-                                    return ClienteAlquiler::disponibles()
-                                        ->when($rutaId, fn($q) => $q->deRuta($rutaId))
+                                    $disponibles = ClienteAlquiler::disponibles()
+                                        ->when($rutaId, fn ($q) => $q->deRuta($rutaId));
+
+                                    return ClienteAlquiler::query()
+                                        ->where(function ($q) use ($disponibles) {
+                                            $q->whereIn('id_cliente_alquiler', $disponibles->select('id_cliente_alquiler'));
+                                        })
+                                        ->when(request()->route('record'), function ($q) {
+                                            $alquiler = Alquiler::find(request()->route('record'));
+                                            if ($alquiler?->id_cliente_alquiler) {
+                                                $q->orWhere('id_cliente_alquiler', $alquiler->id_cliente_alquiler);
+                                            }
+                                        })
                                         ->orderBy('nombre')
                                         ->get()
-                                        ->mapWithKeys(fn($c) => [$c->id_cliente_alquiler => $c->nombre_completo]);
+                                        ->mapWithKeys(fn ($c) => [$c->id_cliente_alquiler => $c->nombre_completo]);
                                 })
                                 ->required()
                                 ->searchable()
@@ -286,14 +307,191 @@ class AlquileresResource extends Resource
                     ->extraAttributes([
                         'title' => 'Editar',
                         'class' => 'hover:bg-primary-50 rounded-full'
-                    ]),
-                Tables\Actions\DeleteAction::make(),
+                    ])
+                    ->visible(function ($record) {
+                        if (!(auth()->user()?->can('Actualizar Alquiler') ?? false)) {
+                            return false;
+                        }
+
+                        if (($record->estado_alquiler ?? null) === 'finalizado') {
+                            return false;
+                        }
+
+                        static $cache = [];
+                        $key = (int) $record->id_alquiler;
+                        if (!array_key_exists($key, $cache)) {
+                            $cache[$key] = !Alquiler::query()
+                                ->where('id_departamento', $record->id_departamento)
+                                ->where('estado_alquiler', 'activo')
+                                ->where('id_alquiler', '!=', $record->id_alquiler)
+                                ->exists();
+                        }
+
+                        return (bool) $cache[$key];
+                    }),
+
+                Tables\Actions\Action::make('edit_denegado')
+                    ->label('')
+                    ->icon('heroicon-o-pencil-alt')
+                    ->color('secondary')
+                    ->size('lg')
+                    ->extraAttributes([
+                        'title' => 'Editar',
+                        'class' => 'hover:bg-gray-50 rounded-full'
+                    ])
+                    ->action(function ($record) {
+                        Notification::make()
+                            ->title('No se puede editar este alquiler')
+                            ->body('Este alquiler no se puede editar porque está finalizado o el departamento ya tiene otro alquiler activo.')
+                            ->danger()
+                            ->send();
+                    })
+                    ->visible(function ($record) {
+                        if (!(auth()->user()?->can('Actualizar Alquiler') ?? false)) {
+                            return false;
+                        }
+
+                        if (($record->estado_alquiler ?? null) === 'finalizado') {
+                            return true;
+                        }
+
+                        return Alquiler::query()
+                            ->where('id_departamento', $record->id_departamento)
+                            ->where('estado_alquiler', 'activo')
+                            ->where('id_alquiler', '!=', $record->id_alquiler)
+                            ->exists();
+                    }),
+
+                Tables\Actions\DeleteAction::make()
+                    ->label('')
+                    ->icon('heroicon-o-trash')
+                    ->color('danger')
+                    ->size('lg')
+                    ->extraAttributes([
+                        'title' => 'Borrar',
+                        'class' => 'hover:bg-danger-50 rounded-full'
+                    ])
+                    ->visible(function ($record) {
+                        if (!(auth()->user()?->can('Eliminar Alquiler') ?? false)) {
+                            return false;
+                        }
+
+                        if (($record->estado_alquiler ?? null) === 'finalizado') {
+                            return false;
+                        }
+
+                        static $cache = [];
+                        $key = (int) $record->id_alquiler;
+                        if (!array_key_exists($key, $cache)) {
+                            $tieneOtroActivo = Alquiler::query()
+                                ->where('id_departamento', $record->id_departamento)
+                                ->where('estado_alquiler', 'activo')
+                                ->where('id_alquiler', '!=', $record->id_alquiler)
+                                ->exists();
+
+                            $tienePagos = PagoAlquiler::query()
+                                ->where('id_alquiler', $record->id_alquiler)
+                                ->exists();
+
+                            $cache[$key] = !$tieneOtroActivo && !$tienePagos;
+                        }
+
+                        return (bool) $cache[$key];
+                    }),
+
+                Tables\Actions\Action::make('delete_denegado')
+                    ->label('')
+                    ->icon('heroicon-o-trash')
+                    ->color('secondary')
+                    ->size('lg')
+                    ->extraAttributes([
+                        'title' => 'Borrar',
+                        'class' => 'hover:bg-gray-50 rounded-full'
+                    ])
+                    ->action(function ($record) {
+                        $tienePagos = PagoAlquiler::query()
+                            ->where('id_alquiler', $record->id_alquiler)
+                            ->exists();
+
+                        $mensaje = $tienePagos
+                            ? 'Debe eliminar los abonos primero para poder eliminar el alquiler.'
+                            : 'Este alquiler no se puede eliminar porque está finalizado o el departamento ya tiene otro alquiler activo.';
+
+                        Notification::make()
+                            ->title('No se puede eliminar este alquiler')
+                            ->body($mensaje)
+                            ->danger()
+                            ->send();
+                    })
+                    ->visible(function ($record) {
+                        if (!(auth()->user()?->can('Eliminar Alquiler') ?? false)) {
+                            return false;
+                        }
+
+                        if (($record->estado_alquiler ?? null) === 'finalizado') {
+                            return true;
+                        }
+
+                        return false;
+                    }),
+
+                Tables\Actions\Action::make('delete_denegado_otros')
+                    ->label('')
+                    ->icon('heroicon-o-trash')
+                    ->color('danger')
+                    ->size('lg')
+                    ->extraAttributes([
+                        'title' => 'Borrar',
+                        'class' => 'hover:bg-danger-50 rounded-full'
+                    ])
+                    ->action(function ($record) {
+                        $tienePagos = PagoAlquiler::query()
+                            ->where('id_alquiler', $record->id_alquiler)
+                            ->exists();
+
+                        $mensaje = $tienePagos
+                            ? 'Debe eliminar los abonos primero para poder eliminar el alquiler.'
+                            : 'Este alquiler no se puede eliminar porque el departamento ya tiene otro alquiler activo.';
+
+                        Notification::make()
+                            ->title('No se puede eliminar este alquiler')
+                            ->body($mensaje)
+                            ->danger()
+                            ->send();
+                    })
+                    ->visible(function ($record) {
+                        if (!(auth()->user()?->can('Eliminar Alquiler') ?? false)) {
+                            return false;
+                        }
+
+                        if (($record->estado_alquiler ?? null) === 'finalizado') {
+                            return false;
+                        }
+
+                        static $cache = [];
+                        $key = (int) $record->id_alquiler;
+                        if (!array_key_exists($key, $cache)) {
+                            $tieneOtroActivo = Alquiler::query()
+                                ->where('id_departamento', $record->id_departamento)
+                                ->where('estado_alquiler', 'activo')
+                                ->where('id_alquiler', '!=', $record->id_alquiler)
+                                ->exists();
+
+                            $tienePagos = PagoAlquiler::query()
+                                ->where('id_alquiler', $record->id_alquiler)
+                                ->exists();
+
+                            $cache[$key] = $tieneOtroActivo || $tienePagos;
+                        }
+
+                        return (bool) $cache[$key];
+                    }),
                 // Tables\Actions\ViewAction::make(), // Comentado para ocultar el botón View
 
                 Tables\Actions\Action::make('view_imagenes')
                     ->label('')
                     ->icon('heroicon-o-eye')
-                    ->color(fn($record) => ($record->imagen_1_path || $record->imagen_2_path || $record->imagen_3_path) ? 'primary' : 'secondary')
+                    ->color(fn($record) => ($record->imagen_1_path || $record->imagen_2_path || $record->imagen_3_path) ? 'primary' : 'gray')
                     ->size('sm')
                     ->button()
                     ->modalHeading('Imágenes del Alquiler')
@@ -336,7 +534,6 @@ HTML;
                     ->action(function () {
                         // Acción vacía necesaria para el modal
                     })
-                    ->visible(fn($record) => ($record->imagen_1_path || $record->imagen_2_path || $record->imagen_3_path))
                     ->tooltip('Ver Imágenes'),
             ])
             ->bulkActions([

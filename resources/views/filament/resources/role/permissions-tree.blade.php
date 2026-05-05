@@ -52,12 +52,13 @@
         'liquidacion' => 'Liquidaciones',
         'segundo recorridos' => 'Segundo Recorrido',
         'segundo recorrido' => 'Segundo Recorrido',
+        'abono historial' => 'Alquiler',
     ];
 
     foreach ($permissions as $perm) {
         $name = $perm->name;
         // Detectar el "módulo" quitando el verbo inicial
-        $subject = preg_replace('/^(Crear|Listar|Ver|Eliminar|Actualizar|Manage|Import|View|List)\s+/iu', '', $name);
+        $subject = preg_replace('/^(Crear|Listar|Ver|Eliminar|Actualizar|Editar|Manage|Import|View|List)\s+/iu', '', $name);
         $subject = trim($subject);
 
         // Normalizaciones específicas

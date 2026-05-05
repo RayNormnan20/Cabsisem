@@ -59,11 +59,19 @@ class PagosAlquilerResource extends Resource
                                     $rutaId = \Illuminate\Support\Facades\Session::get('selected_ruta_id');
                                     return Alquiler::query()
                                         ->with(['departamento.edificio', 'inquilino'])
-                                        ->where('estado_alquiler', 'activo')
-                                        ->when($rutaId, function ($query) use ($rutaId) {
-                                            $query->whereHas('departamento', function ($q) use ($rutaId) {
-                                                $q->where('id_ruta', $rutaId);
-                                            });
+                                        ->where(function ($query) use ($rutaId) {
+                                            $query->where('estado_alquiler', 'activo')
+                                                ->when($rutaId, function ($subQuery) use ($rutaId) {
+                                                    $subQuery->whereHas('departamento', function ($q) use ($rutaId) {
+                                                        $q->where('id_ruta', $rutaId);
+                                                    });
+                                                });
+                                        })
+                                        ->when(request()->route('record'), function ($query) {
+                                            $pago = \App\Models\PagoAlquiler::find(request()->route('record'));
+                                            if ($pago?->id_alquiler) {
+                                                $query->orWhere('id_alquiler', $pago->id_alquiler);
+                                            }
                                         })
                                         ->get()
                                         ->mapWithKeys(fn($a) => [

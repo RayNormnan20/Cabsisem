@@ -36,8 +36,27 @@ class ListPagosAlquilers extends ListRecords
         return -1; // -1 representa "todos" en Filament
     }
 
+    protected function getTableQueryStringIdentifier(): ?string
+    {
+        return null;
+    }
+
     public function mount(): void
     {
+        if (
+            request()->isMethod('get')
+            && (
+                request()->has('tableFilters')
+                || request()->has('tableSortColumn')
+                || request()->has('tableSortDirection')
+                || request()->has('tableSearch')
+                || request()->has('tableColumnSearches')
+            )
+        ) {
+            $this->redirect(url()->current());
+            return;
+        }
+
         $this->validateAndCorrectSelectedRoute();
         parent::mount();
 
