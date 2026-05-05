@@ -6,8 +6,11 @@ use App\Filament\Resources\AlquileresResource;
 use App\Models\Departamento;
 use App\Models\EstadoDepartamento;
 use App\Models\LogActividad;
+use App\Models\PagoAlquiler;
 use Filament\Pages\Actions;
 use Filament\Resources\Pages\CreateRecord;
+use Filament\Notifications\Notification;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Database\Eloquent\Model;
 
@@ -36,7 +39,7 @@ class CreateAlquileres extends CreateRecord
         if (isset($data['fecha_inicio'])) {
             $fechaInicio = \Carbon\Carbon::parse($data['fecha_inicio']);
             $hoy = \Carbon\Carbon::today();
-            
+
             if ($fechaInicio->isSameDay($hoy)) {
                 $data['fecha_proximo_pago'] = $fechaInicio->copy()->addMonth();
             }
@@ -55,6 +58,37 @@ class CreateAlquileres extends CreateRecord
         if ($estadoOcupado) {
             Departamento::where('id_departamento', $this->record->id_departamento)
                 ->update(['id_estado_departamento' => $estadoOcupado->id_estado_departamento]);
+        }
+
+        $state = is_array($this->data ?? null) ? $this->data : [];
+        $registrarGarantia = (bool) ($state['registrar_abono_garantia'] ?? false);
+        if ($registrarGarantia) {
+            $user = auth()->user();
+            if ($user && !$user->can('Crear Pagos Alquiler')) {
+                Notification::make()
+                    ->title('Sin permiso para registrar garantía')
+                    ->warning()
+                    ->send();
+            } else {
+                $montoGarantia = (float) ($state['garantia_monto_pagado'] ?? 0);
+                if ($montoGarantia > 0) {
+                    $fechaPago = Carbon::parse($state['fecha_inicio'] ?? now());
+                    $departamento = $this->record->departamento ?? Departamento::find($this->record->id_departamento);
+                    $rutaId = $departamento?->id_ruta ?? Session::get('selected_ruta_id');
+
+                    PagoAlquiler::create([
+                        'id_alquiler' => $this->record->id_alquiler,
+                        'id_ruta' => $rutaId,
+                        'fecha_pago' => $fechaPago->toDateString(),
+                        'monto_pagado' => $montoGarantia,
+                        'mes_correspondiente' => (int) $fechaPago->month,
+                        'ano_correspondiente' => (int) $fechaPago->year,
+                        'metodo_pago' => (string) ($state['garantia_metodo_pago'] ?? 'efectivo'),
+                        'tipo_pago' => 'garantia',
+                        'id_usuario_registro' => auth()->id(),
+                    ]);
+                }
+            }
         }
 
         // Registrar la actividad en el log

@@ -165,5 +165,30 @@ class Alquiler extends Model
                 $departamento->save();
             }
         });
+
+        static::deleted(function ($alquiler) {
+            $numeroDepartamento = $alquiler->departamento?->numero_departamento ?? '';
+            $edificioNombre = $alquiler->departamento?->edificio?->nombre ?? '';
+            $inquilinoNombre = $alquiler->inquilino?->nombre_completo ?? '';
+
+            $partes = array_filter([
+                $edificioNombre !== '' ? $edificioNombre : null,
+                $numeroDepartamento !== '' ? ('Depto. ' . $numeroDepartamento) : null,
+                $inquilinoNombre !== '' ? ('(' . $inquilinoNombre . ')') : null,
+            ]);
+
+            \App\Models\LogActividad::registrar(
+                'Alquileres',
+                'Eliminó un alquiler ' . (count($partes) ? ('- ' . implode(' ', $partes)) : ''),
+                [
+                    'alquiler_id' => $alquiler->id_alquiler,
+                    'departamento_id' => $alquiler->id_departamento,
+                    'inquilino_id' => $alquiler->id_cliente_alquiler,
+                    'fecha_inicio' => optional($alquiler->fecha_inicio)->format('Y-m-d'),
+                    'fecha_fin' => optional($alquiler->fecha_fin)->format('Y-m-d'),
+                    'estado_alquiler' => $alquiler->estado_alquiler,
+                ]
+            );
+        });
     }
 }

@@ -15,6 +15,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Toggle;
 use Filament\Resources\Form;
 use Filament\Resources\Resource;
 use Filament\Resources\Table;
@@ -161,6 +162,37 @@ class AlquileresResource extends Resource
                                 ->default(1)
                                 ->required(),
                         ])->columns(2),
+
+                    Section::make('Abono de Garantía')
+                        ->schema([
+                            Toggle::make('registrar_abono_garantia')
+                                ->label('Registrar abono de garantía ahora')
+                                ->dehydrated(false)
+                                ->reactive()
+                                ->columnSpanFull()
+                                ->visible(fn ($record) => $record === null),
+
+                            TextInput::make('garantia_monto_pagado')
+                                ->label('Monto Pagado (Garantía)')
+                                ->numeric()
+                                ->step(0.01)
+                                ->minValue(0)
+                                ->dehydrated(false)
+                                ->required(fn (callable $get) => (bool) $get('registrar_abono_garantia'))
+                                ->visible(fn (callable $get) => (bool) $get('registrar_abono_garantia')),
+
+                            Select::make('garantia_metodo_pago')
+                                ->label('Método de Pago (Garantía)')
+                                ->options([
+                                    'efectivo' => 'Efectivo',
+                                    'Yape' => 'Yape',
+                                ])
+                                ->dehydrated(false)
+                                ->required(fn (callable $get) => (bool) $get('registrar_abono_garantia'))
+                                ->visible(fn (callable $get) => (bool) $get('registrar_abono_garantia')),
+                        ])
+                        ->columns(2)
+                        ->visible(fn ($record) => $record === null),
 
                     Section::make('Información Adicional')
                         ->schema([
