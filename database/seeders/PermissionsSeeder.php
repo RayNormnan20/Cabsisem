@@ -40,7 +40,8 @@ class PermissionsSeeder extends Seeder
         'Manage general settings', 'Import from Jira',
         'List timesheet data', 'View timesheet dashboard',
         'Ver Reportes Cristian',
-        'Ver Creditos Vencidos'
+        'Ver Creditos Vencidos',
+        'Ver Creditos Cancelados'
     ];
 
     private string $defaultRole = 'Administrador';

@@ -22,6 +22,7 @@ class ListCreditos extends ListRecords
 
     public ?int $currentRutaId = null;
     public ?string $currentRutaName = null;
+    public string $vista = 'actual';
 
     protected $listeners = [
         'globalRouteChanged' => 'applyRouteFilter',
@@ -41,6 +42,22 @@ class ListCreditos extends ListRecords
     public function mount(): void
     {
         parent::mount();
+
+        $vista = (string) request()->query('vista', 'actual');
+        $this->vista = $vista === 'cancelados_hoy' ? 'cancelados_hoy' : 'actual';
+        if (request()->routeIs('filament.resources.creditos.cancelados')) {
+            $this->vista = 'cancelados_hoy';
+        }
+        if ($this->vista === 'cancelados_hoy') {
+            $user = auth()->user();
+            if (
+                !$user
+                || !$user->can('Ver Creditos Cancelados')
+                || !$user->can('Ver Creditos Vencidos')
+            ) {
+                $this->vista = 'actual';
+            }
+        }
 
         $clienteIdFromQuery = request()->query('cliente_id');
         if ($clienteIdFromQuery) {
@@ -228,6 +245,9 @@ class ListCreditos extends ListRecords
     // Opcional: Si quieres mostrar el nombre de la ruta actual en la cabecera de la tabla
     protected function getTableHeading(): ?string
     {
+        if ($this->vista === 'cancelados_hoy') {
+            return "Cancelados";
+        }
         if ($this->currentRutaName && $this->currentRutaId) {
             return "Listado de Créditos (Ruta: " . $this->currentRutaName . ")";
         }
@@ -257,21 +277,37 @@ class ListCreditos extends ListRecords
             // Cliente seleccionado: mostrar solo sus créditos (sin filtro de fecha)
             $query->where('creditos.id_cliente', $this->clienteId);
         } else {
-            // Sin cliente seleccionado: aplicar filtros de fecha para todos los créditos
-            if ($this->fechaDesde) {
-                $campoFecha = $this->tipoFecha === 'fecha_credito' ? 'creditos.fecha_credito' : 'creditos.created_at';
-                $query->whereDate($campoFecha, '>=', $this->fechaDesde);
-            }
+            if ($this->vista !== 'cancelados_hoy') {
+                // Sin cliente seleccionado: aplicar filtros de fecha para todos los créditos
+                if ($this->fechaDesde) {
+                    $campoFecha = $this->tipoFecha === 'fecha_credito' ? 'creditos.fecha_credito' : 'creditos.created_at';
+                    $query->whereDate($campoFecha, '>=', $this->fechaDesde);
+                }
 
-            if ($this->fechaHasta) {
-                $campoFecha = $this->tipoFecha === 'fecha_credito' ? 'creditos.fecha_credito' : 'creditos.created_at';
-                $query->whereDate($campoFecha, '<=', $this->fechaHasta);
+                if ($this->fechaHasta) {
+                    $campoFecha = $this->tipoFecha === 'fecha_credito' ? 'creditos.fecha_credito' : 'creditos.created_at';
+                    $query->whereDate($campoFecha, '<=', $this->fechaHasta);
+                }
             }
         }
 
-        // Aplicar filtro de activos si está habilitado
-        if ($this->mostrarSoloActivos) {
-            $query->where('creditos.saldo_actual', '>', 0);
+        if ($this->vista === 'cancelados_hoy') {
+            $query->where('creditos.saldo_actual', '<=', 0);
+            $query->whereHas('abonos', function ($q) {
+                $fechaDesde = $this->fechaDesde ?: now()->toDateString();
+                $fechaHasta = $this->fechaHasta ?: $fechaDesde;
+                $q->whereDate('fecha_pago', '>=', $fechaDesde)
+                    ->whereDate('fecha_pago', '<=', $fechaHasta)
+                    ->where('estado', true)
+                    ->where('es_devolucion', false)
+                    ->where('saldo_anterior', '>', 0)
+                    ->where('saldo_posterior', '<=', 0);
+            });
+        } else {
+            // Aplicar filtro de activos si está habilitado
+            if ($this->mostrarSoloActivos) {
+                $query->where('creditos.saldo_actual', '>', 0);
+            }
         }
 
         $query->orderBy('creditos.fecha_credito', 'desc')
@@ -309,6 +345,8 @@ class ListCreditos extends ListRecords
             'fechaPeriodo' => $this->fechaPeriodo,
             'fechaDesde' => $this->fechaDesde,
             'fechaHasta' => $this->fechaHasta,
+            'vista' => $this->vista,
+            'puedeVerCreditosCancelados' => auth()->user()?->can('Ver Creditos Cancelados') ?? false,
         ]);
     }
 
@@ -512,8 +550,85 @@ class ListCreditos extends ListRecords
      */
     protected function getViewData(): array
     {
-        return array_merge(parent::getViewData(), [
+        $data = array_merge(parent::getViewData(), [
             'records' => $this->getTableRecords(),
+        ]);
+
+        $data['vista'] = $this->vista;
+        $data['puedeVerCreditosCancelados'] = (auth()->user()?->can('Ver Creditos Cancelados') ?? false)
+            && (auth()->user()?->can('Ver Creditos Vencidos') ?? false);
+        $data['creditosCanceladosHoyTotal'] = 0;
+
+        if ($data['puedeVerCreditosCancelados']) {
+            $originalVista = $this->vista;
+            $this->vista = 'cancelados_hoy';
+            $data['creditosCanceladosHoyTotal'] = $this->getFilteredTableQuery()->count();
+            $this->vista = $originalVista;
+        }
+
+        return $data;
+    }
+
+    protected function getTableHeader(): ?View
+    {
+        $clienteIdParam = $this->clienteId ? (int) $this->clienteId : null;
+
+        $urlCreditos = route('filament.resources.creditos.index', array_filter([
+            'cliente_id' => $clienteIdParam,
+        ]));
+        $urlCanceladosHoy = route('filament.resources.creditos.cancelados', array_filter([
+            'cliente_id' => $clienteIdParam,
+        ]));
+
+        $puedeVerCreditosCancelados = (auth()->user()?->can('Ver Creditos Cancelados') ?? false)
+            && (auth()->user()?->can('Ver Creditos Vencidos') ?? false);
+        $canceladosHoyTotal = 0;
+        if ($puedeVerCreditosCancelados) {
+            $originalVista = $this->vista;
+            $this->vista = 'cancelados_hoy';
+            $canceladosHoyTotal = $this->getFilteredTableQuery()->count();
+            $this->vista = $originalVista;
+        }
+
+        $activeKey = 'creditos';
+        if ($this->vista === 'cancelados_hoy') {
+            $activeKey = 'cancelados_hoy';
+        }
+
+        return view('filament.resources.creditos-resource.table-header', [
+            'activeKey' => $activeKey,
+            'puedeVerCreditosCancelados' => $puedeVerCreditosCancelados,
+            'urlCreditos' => $urlCreditos,
+            'urlCanceladosHoy' => $urlCanceladosHoy,
+            'canceladosHoyTotal' => $canceladosHoyTotal,
+        ]);
+    }
+
+    protected function getFooter(): ?View
+    {
+        $puedeVerCreditosCancelados = (auth()->user()?->can('Ver Creditos Cancelados') ?? false)
+            && (auth()->user()?->can('Ver Creditos Vencidos') ?? false);
+        if (!$puedeVerCreditosCancelados) {
+            return null;
+        }
+
+        if ($this->vista !== 'actual') {
+            return null;
+        }
+
+        $originalVista = $this->vista;
+        $this->vista = 'cancelados_hoy';
+
+        $query = $this->getFilteredTableQuery();
+        $items = (clone $query)->orderBy('creditos.fecha_credito', 'desc')->limit(25)->get();
+        $total = (clone $query)->count();
+
+        $this->vista = $originalVista;
+
+        return view('filament.resources.creditos-resource.footer-cancelados-hoy', [
+            'puedeVerCreditosCancelados' => $puedeVerCreditosCancelados,
+            'items' => $items,
+            'total' => $total,
         ]);
     }
 

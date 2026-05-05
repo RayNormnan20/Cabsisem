@@ -297,14 +297,13 @@
             {{-- Aquí se renderiza la tabla original de Filament --}}
             {{ $this->table }}
         </div>
-    </div>
 
-    <script>
-    function eliminarCredito(creditoId) {
-        if (confirm('¿Está seguro de que desea eliminar este crédito?\n\nEsta acción no se puede deshacer.')) {
-            // Usar Livewire para eliminar el crédito
-            Livewire.emit('eliminarCredito', creditoId);
+        <script>
+        function eliminarCredito(creditoId) {
+            if (confirm('¿Está seguro de que desea eliminar este crédito?\n\nEsta acción no se puede deshacer.')) {
+                // Usar Livewire para eliminar el crédito
+                Livewire.emit('eliminarCredito', creditoId);
+            }
         }
-    }
-    </script>
+        </script>
 </x-filament::page>

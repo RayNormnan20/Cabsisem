@@ -1233,6 +1233,7 @@ class CreditosResource extends Resource
     {
         return [
             'index' => Pages\ListCreditos::route('/'),
+            'cancelados' => Pages\ListCreditos::route('/cancelados'),
             'create' => Pages\CreateCreditos::route('/create'),
             'edit' => Pages\EditCreditos::route('/{record}/edit'),
             'view' => Pages\ViewCredito::route('/{record}'), // Ensure this is active
