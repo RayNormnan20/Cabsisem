@@ -58,6 +58,7 @@ class PagosAlquilerFooter extends Widget
     protected function getFilteredQuery(): Builder
     {
         $query = PagoAlquiler::query();
+        $query->where('tipo_pago', 'alquiler');
 
         // Determinar columna de fecha según selección
         $columnaFecha = $this->tipoFecha === 'fecha_pago' ? 'pagos_alquiler.fecha_pago' : 'pagos_alquiler.created_at';

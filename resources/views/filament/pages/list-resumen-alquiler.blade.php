@@ -68,261 +68,343 @@
                 <div class="mb-4">
                     <h3 class="text-lg font-medium text-gray-900 dark:text-white">
                         Resumen de Pagos Mensuales
+                        @if($this->selectedEdificio && $this->selectedDepartamento)
+                        <span class="hidden md:inline">({{ $this->clienteResumen ?: 'N/A' }})</span>
+                        @endif
                     </h3>
                 </div>
 
                 <style>
-                    .resumen-pagos-responsive {
-                        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-                    }
+                .resumen-pagos-responsive {
+                    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+                }
 
-                    /* Diseño para móviles - Cards como historial de abonos */
-                    .mobile-resumen-container {
-                        display: block;
-                        padding: 1rem;
-                        background-color: #f8f9fa;
-                        border-radius: 12px;
-                        overflow: hidden;
-                        width: 100%;
-                        max-width: 100%;
-                    }
+                /* Diseño para móviles - Cards como historial de abonos */
+                .mobile-resumen-container {
+                    display: block;
+                    padding: 1rem;
+                    background-color: #f8f9fa;
+                    border-radius: 12px;
+                    overflow: hidden;
+                    width: 100%;
+                    max-width: 100%;
+                }
 
-                    .resumen-item {
-                        background: white;
-                        margin-bottom: 0.75rem;
-                        border-radius: 12px;
-                        box-shadow: 0 2px 8px rgba(0,0,0,0.08);
-                        overflow: hidden;
-                    }
+                .resumen-item {
+                    background: white;
+                    margin-bottom: 0.75rem;
+                    border-radius: 12px;
+                    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+                    overflow: hidden;
+                }
 
-                    .resumen-header {
-                        background: #f8f9fa;
-                        border-bottom: 1px solid #e9ecef;
-                        padding: 0.75rem 1rem;
-                        display: flex;
-                        justify-content: space-between;
-                        align-items: center;
-                    }
+                .resumen-header {
+                    background: #f8f9fa;
+                    border-bottom: 1px solid #e9ecef;
+                    padding: 0.75rem 1rem;
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: center;
+                }
 
-                    .resumen-mes {
-                        font-weight: 600;
-                        font-size: 0.9rem;
-                        color: #2c3e50;
-                    }
+                .resumen-mes {
+                    font-weight: 600;
+                    font-size: 0.9rem;
+                    color: #2c3e50;
+                }
 
-                    .resumen-estado {
-                        font-size: 0.75rem;
-                        font-weight: 600;
-                        padding: 0.25rem 0.5rem;
-                        border-radius: 9999px;
-                    }
+                .resumen-estado {
+                    font-size: 0.75rem;
+                    font-weight: 600;
+                    padding: 0.25rem 0.5rem;
+                    border-radius: 9999px;
+                }
 
-                    .estado-cancelado {
-                        background-color: #d4edda;
-                        color: #155724;
-                    }
+                .estado-cancelado {
+                    background-color: #d4edda;
+                    color: #155724;
+                }
 
-                    .estado-deuda {
-                        background-color: #f8d7da;
-                        color: #721c24;
-                    }
+                .estado-deuda {
+                    background-color: #f8d7da;
+                    color: #721c24;
+                }
 
-                    .estado-parcial {
-                        background-color: #fff3cd;
-                        color: #856404;
-                    }
+                .estado-parcial {
+                    background-color: #fff3cd;
+                    color: #856404;
+                }
 
-                    .estado-otro {
-                        background-color: #ffeaa7;
-                        color: #6c5ce7;
-                    }
+                .estado-otro {
+                    background-color: #ffeaa7;
+                    color: #6c5ce7;
+                }
 
-                    .resumen-body {
-                        padding: 0.75rem 1rem;
-                    }
+                .estado-exceso {
+                    background-color: #dbeafe;
+                    color: #1e40af;
+                }
 
-                    .resumen-info {
-                        display: flex;
-                        justify-content: space-between;
-                        margin-bottom: 0.5rem;
-                        font-size: 0.85rem;
-                    }
+                .resumen-body {
+                    padding: 0.75rem 1rem;
+                }
 
-                    .resumen-label {
-                        color: #7f8c8d;
-                        font-weight: 500;
-                    }
+                .resumen-info {
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: center;
+                    gap: 1rem;
+                    margin-bottom: 0.5rem;
+                    font-size: 0.85rem;
+                }
 
-                    .resumen-value {
-                        color: #2c3e50;
-                        font-weight: 600;
-                    }
+                .resumen-label {
+                    color: #7f8c8d;
+                    font-weight: 500;
+                    flex: 1 1 auto;
+                }
 
-                    .resumen-value-cliente {
-                        font-weight: 700;
-                        color: #1f2937;
-                    }
+                .resumen-value {
+                    color: #2c3e50;
+                    font-weight: 600;
+                    text-align: right;
+                    flex: 0 0 auto;
+                }
 
-                    .resumen-total-card {
-                        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-                        color: white;
-                        margin-top: 1rem;
-                        border-radius: 12px;
-                        padding: 1rem;
-                        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-                    }
+                .resumen-value-cliente {
+                    font-weight: 700;
+                    color: #1f2937;
+                }
 
-                    .resumen-total-title {
-                        font-size: 1rem;
-                        font-weight: 700;
-                        margin-bottom: 0.5rem;
-                        text-align: center;
-                    }
+                .resumen-total-card {
+                    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                    color: white;
+                    margin-top: 1rem;
+                    border-radius: 12px;
+                    padding: 1rem;
+                    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+                }
 
-                    .resumen-total-amount {
-                        font-size: 1.25rem;
-                        font-weight: 800;
-                        text-align: center;
-                        margin-bottom: 0.5rem;
-                    }
+                .resumen-total-title {
+                    font-size: 1rem;
+                    font-weight: 700;
+                    margin-bottom: 0.5rem;
+                    text-align: center;
+                }
 
-                    .resumen-total-stats {
-                        font-size: 0.85rem;
-                        text-align: center;
-                        opacity: 0.9;
-                    }
+                .resumen-total-amount {
+                    font-size: 1.25rem;
+                    font-weight: 800;
+                    text-align: center;
+                    margin-bottom: 0.5rem;
+                }
 
-                    /* Totales completos dentro del card en modo móvil */
+                .resumen-total-stats {
+                    font-size: 0.85rem;
+                    text-align: center;
+                    opacity: 0.9;
+                }
+
+                /* Totales completos dentro del card en modo móvil */
+                .resumen-total-grid {
+                    display: grid;
+                    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+                    gap: 0.5rem;
+                    margin-top: 0.5rem;
+                }
+
+                .resumen-total-item {
+                    background: rgba(255, 255, 255, 0.12);
+                    border: 1px solid rgba(255, 255, 255, 0.2);
+                    border-radius: 8px;
+                    padding: 0.5rem;
+                    text-align: center;
+                }
+
+                .resumen-total-label {
+                    font-size: 0.8rem;
+                    opacity: 0.95;
+                    margin-bottom: 0.25rem;
+                }
+
+                .resumen-total-value {
+                    font-size: 0.95rem;
+                    font-weight: 700;
+                }
+
+                /* Ajustes para pantallas muy pequeñas */
+                @media (max-width: 400px) {
                     .resumen-total-grid {
-                        display: grid;
-                        grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-                        gap: 0.5rem;
-                        margin-top: 0.5rem;
+                        grid-template-columns: 1fr 1fr;
                     }
+                }
 
-                    .resumen-total-item {
-                        background: rgba(255, 255, 255, 0.12);
-                        border: 1px solid rgba(255, 255, 255, 0.2);
-                        border-radius: 8px;
-                        padding: 0.5rem;
-                        text-align: center;
+                @media (max-width: 340px) {
+                    .resumen-total-grid {
+                        grid-template-columns: 1fr;
                     }
+                }
 
-                    .resumen-total-label {
-                        font-size: 0.8rem;
-                        opacity: 0.95;
-                        margin-bottom: 0.25rem;
-                    }
+                .empty-state-resumen {
+                    text-align: center;
+                    padding: 2rem;
+                    color: #7f8c8d;
+                }
 
-                    .resumen-total-value {
-                        font-size: 0.95rem;
-                        font-weight: 700;
-                    }
+                /* Tabla para PC - oculta en móvil */
+                .desktop-resumen-table {
+                    display: none;
+                }
 
-                    /* Ajustes para pantallas muy pequeñas */
-                    @media (max-width: 400px) {
-                        .resumen-total-grid {
-                            grid-template-columns: 1fr 1fr;
-                        }
-                    }
-                    @media (max-width: 340px) {
-                        .resumen-total-grid {
-                            grid-template-columns: 1fr;
-                        }
-                    }
-
-                    .empty-state-resumen {
-                        text-align: center;
-                        padding: 2rem;
-                        color: #7f8c8d;
-                    }
-
-                    /* Tabla para PC - oculta en móvil */
-                    .desktop-resumen-table {
+                /* Media queries para responsividad */
+                @media (min-width: 768px) {
+                    .mobile-resumen-container {
                         display: none;
                     }
 
-                    /* Media queries para responsividad */
-                    @media (min-width: 768px) {
-                        .mobile-resumen-container {
-                            display: none;
-                        }
-                        
-                        .desktop-resumen-table {
-                            display: block;
-                        }
+                    .desktop-resumen-table {
+                        display: block;
                     }
+                }
                 </style>
 
                 <div class="resumen-pagos-responsive">
                     <!-- Diseño para móviles - Cards -->
                     <div class="mobile-resumen-container">
                         @if($this->selectedEdificio && $this->selectedDepartamento)
-                            @forelse($this->pagosMensuales as $pago)
-                                <div class="resumen-item">
-                                    <div class="resumen-header">
-                                        <div class="resumen-mes">{{ $pago['mes'] }}</div>
-                                        <div class="resumen-estado 
+                        @if(($this->garantiaTotal ?? 0) > 0 || ($this->garantiaPagada ?? 0) > 0)
+                        <div class="resumen-item">
+                            <div class="resumen-header">
+                                <div class="resumen-mes">GARANTÍA</div>
+                                @php
+                                $totalGarantia = (float) ($this->garantiaTotal ?? 0);
+                                $pagadoGarantia = (float) ($this->garantiaPagada ?? 0);
+                                $estadoGarantia = ($totalGarantia > 0 && $pagadoGarantia > $totalGarantia)
+                                ? 'EXCESO'
+                                : (($totalGarantia > 0 && $pagadoGarantia >= $totalGarantia) ? 'CUBIERTA' :
+                                'PENDIENTE');
+                                @endphp
+                                <div
+                                    class="resumen-estado {{ $estadoGarantia === 'CUBIERTA' ? 'estado-cancelado' : ($estadoGarantia === 'EXCESO' ? 'estado-exceso' : 'estado-parcial') }}">
+                                    {{ $estadoGarantia }}
+                                </div>
+                            </div>
+                            <div class="resumen-body">
+                                <div class="resumen-info">
+                                    <span class="resumen-label">Tipo:</span>
+                                    <span class="resumen-value">
+                                        <span
+                                            class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-yellow-100 text-yellow-800">
+                                            Garantía
+                                        </span>
+                                    </span>
+                                </div>
+                                <div class="resumen-info">
+                                    <span class="resumen-label">Cliente:</span>
+                                    <span class="resumen-value">{{ $this->clienteResumen ?: 'N/A' }}</span>
+                                </div>
+                                <div class="resumen-info">
+                                    <span class="resumen-label">Total:</span>
+                                    <span class="resumen-value">S/
+                                        {{ number_format($this->garantiaTotal ?? 0, 2) }}</span>
+                                </div>
+                                <div class="resumen-info">
+                                    <span class="resumen-label">Pagado:</span>
+                                    <span class="resumen-value">S/
+                                        {{ number_format($this->garantiaPagada ?? 0, 2) }}</span>
+                                </div>
+                                <div class="resumen-info">
+                                    <span class="resumen-label">Pendiente:</span>
+                                    <span class="resumen-value">S/
+                                        {{ number_format($this->garantiaPendiente ?? 0, 2) }}</span>
+                                </div>
+                            </div>
+                        </div>
+                        @endif
+
+                        @forelse($this->pagosMensuales as $pago)
+                        <div class="resumen-item">
+                            <div class="resumen-header">
+                                <div class="resumen-mes">{{ $pago['mes'] }}</div>
+                                <div class="resumen-estado
                                             @if($pago['estado'] === 'CANCELADO') estado-cancelado
                                             @elseif($pago['estado'] === 'DEUDA PENDIENTE') estado-deuda
                                             @elseif($pago['estado'] === 'PAGO PARCIAL') estado-parcial
                                             @else estado-otro
                                             @endif">
-                                            {{ $pago['estado'] }}
-                                        </div>
-                                    </div>
-                                    <div class="resumen-body">
-                                        <div class="resumen-info">
-                                            <span class="resumen-label">Total:</span>
-                                            <span class="resumen-value">S/ {{ number_format($pago['total'], 2) }}</span>
-                                        </div>
-                                        <div class="resumen-info">
-                                            <span class="resumen-label">Cliente:</span>
-                                            <span class="resumen-value resumen-value-cliente">{{ $pago['cliente'] }}</span>
-                                        </div>
-                                        <div class="resumen-info">
-                                            <span class="resumen-label">Pagado:</span>
-                                            <span class="resumen-value">S/ {{ number_format($pago['pagado'], 2) }}</span>
-                                        </div>
-                                    </div>
+                                    {{ $pago['estado'] }}
                                 </div>
-                            @empty
-                                <div class="empty-state-resumen">
-                                    <div style="font-size: 3rem; margin-bottom: 1rem;">📊</div>
-                                    <div style="font-size: 1.1rem; font-weight: 600; margin-bottom: 0.5rem;">Sin datos disponibles</div>
-                                    <div>No hay datos disponibles para la selección actual.</div>
-                                </div>
-                            @endforelse
-
-                            @if(count($this->pagosMensuales) > 0)
-                                <div class="resumen-total-card">
-                                    <div class="resumen-total-title">RESUMEN</div>
-                                    <div class="resumen-total-grid">
-                                        <div class="resumen-total-item">
-                                            <div class="resumen-total-label">Total</div>
-                                            <div class="resumen-total-value">S/ {{ number_format($this->totalGenerado, 2) }}</div>
-                                        </div>
-                                        <div class="resumen-total-item">
-                                            <div class="resumen-total-label">Abonado</div>
-                                            <div class="resumen-total-value">S/ {{ number_format($this->totalAbonos, 2) }}</div>
-                                        </div>
-                                        <div class="resumen-total-item">
-                                            <div class="resumen-total-label">Deuda</div>
-                                            <div class="resumen-total-value">S/ {{ number_format(max($this->totalGenerado - $this->totalAbonos, 0), 2) }}</div>
-                                        </div>
-                                    </div>
-                                    <div class="resumen-total-stats">
-                                        {{ count(array_filter($this->pagosMensuales, fn($p) => $p['estado'] === 'CANCELADO')) }}
-                                        de {{ count($this->pagosMensuales) }} pagos completados
-                                    </div>
-                                </div>
-                            @endif
-                        @else
-                            <div class="empty-state-resumen">
-                                <div style="font-size: 3rem; margin-bottom: 1rem;">🏢</div>
-                                <div style="font-size: 1.1rem; font-weight: 600; margin-bottom: 0.5rem;">Selecciona edificio y departamento</div>
-                                <div>Selecciona un edificio y departamento para ver los datos.</div>
                             </div>
+                            <div class="resumen-body">
+                                <div class="resumen-info">
+                                    <span class="resumen-label">Tipo:</span>
+                                    @php
+                                    $tipoPago = (string) ($pago['tipo'] ?? 'Alquiler');
+                                    $isGarantia = mb_strtolower($tipoPago) === 'garantía' || mb_strtolower($tipoPago)
+                                    === 'garantia';
+                                    @endphp
+                                    <span class="resumen-value">
+                                        <span
+                                            class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold {{ $isGarantia ? 'bg-yellow-100 text-yellow-800' : 'bg-blue-100 text-blue-800' }}">
+                                            {{ $tipoPago }}
+                                        </span>
+                                    </span>
+                                </div>
+                                <div class="resumen-info">
+                                    <span class="resumen-label">Cliente:</span>
+                                    <span class="resumen-value">{{ $this->clienteResumen ?: 'N/A' }}</span>
+                                </div>
+                                <div class="resumen-info">
+                                    <span class="resumen-label">Total:</span>
+                                    <span class="resumen-value">S/ {{ number_format($pago['total'], 2) }}</span>
+                                </div>
+                                <div class="resumen-info">
+                                    <span class="resumen-label">Pagado:</span>
+                                    <span class="resumen-value">S/ {{ number_format($pago['pagado'], 2) }}</span>
+                                </div>
+                            </div>
+                        </div>
+                        @empty
+                        <div class="empty-state-resumen">
+                            <div style="font-size: 3rem; margin-bottom: 1rem;">📊</div>
+                            <div style="font-size: 1.1rem; font-weight: 600; margin-bottom: 0.5rem;">Sin datos
+                                disponibles</div>
+                            <div>No hay datos disponibles para la selección actual.</div>
+                        </div>
+                        @endforelse
+
+                        @if(count($this->pagosMensuales) > 0)
+                        <div class="resumen-total-card">
+                            <div class="resumen-total-title">RESUMEN</div>
+                            <div class="resumen-total-grid">
+                                <div class="resumen-total-item">
+                                    <div class="resumen-total-label">Total</div>
+                                    <div class="resumen-total-value">S/ {{ number_format($this->totalGenerado, 2) }}
+                                    </div>
+                                </div>
+                                <div class="resumen-total-item">
+                                    <div class="resumen-total-label">Abonado</div>
+                                    <div class="resumen-total-value">S/ {{ number_format($this->totalAbonos, 2) }}</div>
+                                </div>
+                                <div class="resumen-total-item">
+                                    <div class="resumen-total-label">Deuda</div>
+                                    <div class="resumen-total-value">S/
+                                        {{ number_format(max($this->totalGenerado - $this->totalAbonos, 0), 2) }}</div>
+                                </div>
+                            </div>
+                            <div class="resumen-total-stats">
+                                {{ count(array_filter($this->pagosMensuales, fn($p) => $p['estado'] === 'CANCELADO')) }}
+                                de {{ count($this->pagosMensuales) }} pagos completados
+                            </div>
+                        </div>
+                        @endif
+                        @else
+                        <div class="empty-state-resumen">
+                            <div style="font-size: 3rem; margin-bottom: 1rem;">🏢</div>
+                            <div style="font-size: 1.1rem; font-weight: 600; margin-bottom: 0.5rem;">Selecciona edificio
+                                y departamento</div>
+                            <div>Selecciona un edificio y departamento para ver los datos.</div>
+                        </div>
                         @endif
                     </div>
 
@@ -337,7 +419,7 @@
                                     </th>
                                     <th
                                         class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                                        CLIENTE
+                                        TIPO
                                     </th>
                                     <th
                                         class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
@@ -355,19 +437,68 @@
                             </thead>
                             <tbody class="bg-white dark:bg-gray-900 divide-y divide-gray-200 dark:divide-gray-700">
                                 @if($this->selectedEdificio && $this->selectedDepartamento)
+                                @if(($this->garantiaTotal ?? 0) > 0 || ($this->garantiaPagada ?? 0) > 0)
+                                @php
+                                $totalGarantia = (float) ($this->garantiaTotal ?? 0);
+                                $pagadoGarantia = (float) ($this->garantiaPagada ?? 0);
+                                $estadoGarantia = ($totalGarantia > 0 && $pagadoGarantia > $totalGarantia)
+                                ? 'EXCESO'
+                                : (($totalGarantia > 0 && $pagadoGarantia >= $totalGarantia) ? 'CUBIERTA' :
+                                'PENDIENTE');
+                                @endphp
+                                <tr class="bg-yellow-50 dark:bg-yellow-900/20 font-bold">
+                                    <td
+                                        class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white">
+                                        GARANTÍA
+                                    </td>
+                                    <td
+                                        class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white">
+                                        <span
+                                            class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-yellow-100 text-yellow-800 dark:bg-yellow-800 dark:text-yellow-100">
+                                            Garantía
+                                        </span>
+                                    </td>
+                                    <td
+                                        class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white">
+                                        S/ {{ number_format($this->garantiaTotal ?? 0, 2) }}
+                                    </td>
+                                    <td
+                                        class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white">
+                                        S/ {{ number_format($this->garantiaPagada ?? 0, 2) }}
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap">
+                                        <span
+                                            class="inline-flex px-2 py-1 text-xs font-semibold rounded-full {{ $estadoGarantia === 'CUBIERTA' ? 'bg-green-100 text-green-800 dark:bg-green-800 dark:text-green-100' : ($estadoGarantia === 'EXCESO' ? 'bg-blue-100 text-blue-800 dark:bg-blue-800 dark:text-blue-100' : 'bg-orange-100 text-orange-800 dark:bg-orange-800 dark:text-orange-100') }}">
+                                            {{ $estadoGarantia }}
+                                        </span>
+                                    </td>
+                                </tr>
+                                @endif
+
                                 @forelse($this->pagosMensuales as $pago)
                                 <tr class="hover:bg-gray-50 dark:hover:bg-gray-800">
                                     <td
                                         class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white">
                                         {{ $pago['mes'] }}
                                     </td>
-                                    <td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white">
-                                        {{ $pago['cliente'] ?? 'N/A' }}
+                                    <td
+                                        class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white font-bold">
+                                        @php
+                                        $tipoPago = (string) ($pago['tipo'] ?? 'Alquiler');
+                                        $isGarantia = mb_strtolower($tipoPago) === 'garantía' ||
+                                        mb_strtolower($tipoPago) === 'garantia';
+                                        @endphp
+                                        <span
+                                            class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold {{ $isGarantia ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-800 dark:text-yellow-100' : 'bg-blue-100 text-blue-800 dark:bg-blue-800 dark:text-blue-100' }}">
+                                            {{ $tipoPago }}
+                                        </span>
                                     </td>
-                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white font-bold">
+                                    <td
+                                        class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white font-bold">
                                         S/ {{ number_format($pago['total'], 2) }}
                                     </td>
-                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white font-bold">
+                                    <td
+                                        class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white font-bold">
                                         S/ {{ number_format($pago['pagado'], 2) }}
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap">
@@ -396,7 +527,8 @@
                                 </tr>
                                 @empty
                                 <tr>
-                                    <td colspan="5" class="px-6 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
+                                    <td colspan="5"
+                                        class="px-6 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
                                         No hay datos disponibles para la selección actual
                                     </td>
                                 </tr>
@@ -404,24 +536,32 @@
 
                                 @if(count($this->pagosMensuales) > 0)
                                 <tr class="bg-gray-100 dark:bg-gray-800 font-bold">
-                                    <td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white">
+                                    <td
+                                        class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white">
                                         TOTAL
                                     </td>
-                                    <td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white"></td>
-                                    <td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white">
+                                    <td
+                                        class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white">
+                                    </td>
+                                    <td
+                                        class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white">
                                         S/ {{ number_format($this->totalGenerado, 2) }}
                                     </td>
-                                    <td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white">
+                                    <td
+                                        class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white">
                                         S/ {{ number_format($this->totalAbonos, 2) }}
                                     </td>
-                                    <td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-red-700 dark:text-red-300">
-                                        DEUDA: S/ {{ number_format(max($this->totalGenerado - $this->totalAbonos, 0), 2) }}
+                                    <td
+                                        class="px-6 py-4 whitespace-nowrap text-sm font-bold text-red-700 dark:text-red-300">
+                                        DEUDA: S/
+                                        {{ number_format(max($this->totalGenerado - $this->totalAbonos, 0), 2) }}
                                     </td>
                                 </tr>
                                 @endif
                                 @else
                                 <tr>
-                                    <td colspan="5" class="px-6 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
+                                    <td colspan="5"
+                                        class="px-6 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
                                         Selecciona un edificio y departamento para ver los datos
                                     </td>
                                 </tr>
@@ -439,185 +579,246 @@
                 <div class="mb-4">
                     <h3 class="text-lg font-medium text-gray-900 dark:text-white">
                         Detalles de Pagos Realizados
+                        @if($this->selectedEdificio && $this->selectedDepartamento)
+                        <span class="hidden md:inline">({{ $this->clienteResumen ?: 'N/A' }})</span>
+                        @endif
                     </h3>
                 </div>
 
                 <style>
-                    .detalles-pagos-responsive {
-                        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-                    }
+                .detalles-pagos-responsive {
+                    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+                }
 
-                    /* Diseño para móviles - Cards como historial de abonos */
+                /* Diseño para móviles - Cards como historial de abonos */
+                .mobile-cards-container {
+                    display: block;
+                    padding: 1rem;
+                    background-color: #f8f9fa;
+                    border-radius: 12px;
+                    overflow: hidden;
+                    width: 100%;
+                    max-width: 100%;
+                }
+
+                .pago-item {
+                    background: white;
+                    margin-bottom: 0.75rem;
+                    border-radius: 12px;
+                    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+                    overflow: hidden;
+                }
+
+                .pago-header {
+                    background: #f8f9fa;
+                    border-bottom: 1px solid #e9ecef;
+                    padding: 0.75rem 1rem;
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: center;
+                }
+
+                .pago-cliente {
+                    font-weight: 600;
+                    font-size: 0.9rem;
+                    color: #2c3e50;
+                }
+
+                .pago-monto {
+                    font-weight: 700;
+                    font-size: 1rem;
+                    color: #27ae60;
+                }
+
+                .pago-body {
+                    padding: 0.75rem 1rem;
+                }
+
+                .pago-info {
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: center;
+                    gap: 1rem;
+                    margin-bottom: 0.5rem;
+                    font-size: 0.85rem;
+                }
+
+                .pago-label {
+                    color: #7f8c8d;
+                    font-weight: 500;
+                    flex: 1 1 auto;
+                }
+
+                .pago-value {
+                    color: #2c3e50;
+                    font-weight: 600;
+                    text-align: right;
+                    flex: 0 0 auto;
+                }
+
+                .pago-fotos {
+                    margin-top: 0.5rem;
+                    padding-top: 0.5rem;
+                    border-top: 1px solid #e9ecef;
+                }
+
+                .fotos-container {
+                    display: flex;
+                    gap: 0.5rem;
+                    align-items: center;
+                }
+
+                .foto-alquiler {
+                    width: 24px;
+                    height: 24px;
+                    border-radius: 50%;
+                    object-fit: cover;
+                    border: 1px solid #e9ecef;
+                    cursor: pointer;
+                    transition: transform 0.2s;
+                }
+
+                .foto-alquiler:hover {
+                    transform: scale(1.1);
+                }
+
+                .empty-state {
+                    text-align: center;
+                    padding: 2rem;
+                    color: #7f8c8d;
+                }
+
+                /* Tabla para PC - oculta en móvil */
+                .desktop-table {
+                    display: none;
+                }
+
+                /* Media queries para responsividad */
+                @media (min-width: 768px) {
                     .mobile-cards-container {
-                        display: block;
-                        padding: 1rem;
-                        background-color: #f8f9fa;
-                        border-radius: 12px;
-                        overflow: hidden;
-                        width: 100%;
-                        max-width: 100%;
-                    }
-
-                    .pago-item {
-                        background: white;
-                        margin-bottom: 0.75rem;
-                        border-radius: 12px;
-                        box-shadow: 0 2px 8px rgba(0,0,0,0.08);
-                        overflow: hidden;
-                    }
-
-                    .pago-header {
-                        background: #f8f9fa;
-                        border-bottom: 1px solid #e9ecef;
-                        padding: 0.75rem 1rem;
-                        display: flex;
-                        justify-content: space-between;
-                        align-items: center;
-                    }
-
-                    .pago-cliente {
-                        font-weight: 600;
-                        font-size: 0.9rem;
-                        color: #2c3e50;
-                    }
-
-                    .pago-monto {
-                        font-weight: 700;
-                        font-size: 1rem;
-                        color: #27ae60;
-                    }
-
-                    .pago-body {
-                        padding: 0.75rem 1rem;
-                    }
-
-                    .pago-info {
-                        display: flex;
-                        justify-content: space-between;
-                        margin-bottom: 0.5rem;
-                        font-size: 0.85rem;
-                    }
-
-                    .pago-label {
-                        color: #7f8c8d;
-                        font-weight: 500;
-                    }
-
-                    .pago-value {
-                        color: #2c3e50;
-                        font-weight: 600;
-                    }
-
-                    .pago-fotos {
-                        margin-top: 0.5rem;
-                        padding-top: 0.5rem;
-                        border-top: 1px solid #e9ecef;
-                    }
-
-                    .fotos-container {
-                        display: flex;
-                        gap: 0.5rem;
-                        align-items: center;
-                    }
-
-                    .foto-alquiler {
-                        width: 24px;
-                        height: 24px;
-                        border-radius: 50%;
-                        object-fit: cover;
-                        border: 1px solid #e9ecef;
-                        cursor: pointer;
-                        transition: transform 0.2s;
-                    }
-
-                    .foto-alquiler:hover {
-                        transform: scale(1.1);
-                    }
-
-                    .empty-state {
-                        text-align: center;
-                        padding: 2rem;
-                        color: #7f8c8d;
-                    }
-
-                    /* Tabla para PC - oculta en móvil */
-                    .desktop-table {
                         display: none;
                     }
 
-                    /* Media queries para responsividad */
-                    @media (min-width: 768px) {
-                        .mobile-cards-container {
-                            display: none;
-                        }
-                        
-                        .desktop-table {
-                            display: block;
-                        }
+                    .desktop-table {
+                        display: block;
                     }
+                }
                 </style>
 
                 <div class="detalles-pagos-responsive">
                     <!-- Diseño para móviles - Cards -->
                     <div class="mobile-cards-container">
                         @if($this->selectedEdificio && $this->selectedDepartamento)
-                            @forelse($this->detallesPagos as $detalle)
-                                <div class="pago-item">
-                                    <div class="pago-header">
-                                        <div class="pago-cliente">{{ $detalle['cliente_nombre'] ?? 'N/A' }}</div>
-                                        <div class="pago-monto">S/ {{ number_format($detalle['monto_pagado'], 2) }}</div>
+                        @forelse($this->detallesPagos as $detalle)
+                        <div class="pago-item">
+                            <div class="pago-header">
+                                @php
+                                $isGarantia = ($detalle['tipo_pago'] ?? 'alquiler') === 'garantia';
+                                @endphp
+                                <div class="pago-cliente">
+                                    <span
+                                        class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold {{ $isGarantia ? 'bg-yellow-100 text-yellow-800' : 'bg-blue-100 text-blue-800' }}">
+                                        {{ $isGarantia ? 'Garantía' : 'Alquiler' }}
+                                    </span>
+                                </div>
+                                <div class="pago-monto">S/ {{ number_format($detalle['monto_pagado'], 2) }}</div>
+                            </div>
+                            <div class="pago-body">
+                                <div class="pago-info">
+                                    <span class="pago-label">Cliente:</span>
+                                    <span class="pago-value">{{ $this->clienteResumen ?: 'N/A' }}</span>
+                                </div>
+                                <div class="pago-info">
+                                    <span class="pago-label">Fecha:</span>
+                                    <span
+                                        class="pago-value">{{ \Carbon\Carbon::parse($detalle['fecha_pago'])->format('d/m/Y') }}</span>
+                                </div>
+                                <div class="pago-info">
+                                    <span class="pago-label">Mes:</span>
+                                    <span class="pago-value">
+                                        @php
+                                        $mesNumero = (int) ($detalle['mes_correspondiente'] ??
+                                        \Carbon\Carbon::parse($detalle['fecha_pago'])->format('n'));
+                                        $anoNumero = (int) ($detalle['ano_correspondiente'] ??
+                                        \Carbon\Carbon::parse($detalle['fecha_pago'])->format('Y'));
+                                        $mesTexto = ucfirst(\Carbon\Carbon::createFromDate($anoNumero, $mesNumero,
+                                        1)->locale('es')->translatedFormat('F Y'));
+                                        @endphp
+                                        {{ $mesTexto }}
+                                    </span>
+                                </div>
+                                <div class="pago-info">
+                                    <span class="pago-label">Cobrador:</span>
+                                    <span class="pago-value">{{ $detalle['cobrador_nombre'] ?? 'N/A' }}</span>
+                                </div>
+                                @if($detalle['foto_1_path'] || $detalle['foto_2_path'] || $detalle['foto_3_path'])
+                                <div class="pago-fotos">
+                                    <div class="pago-info" style="margin-bottom: 0.25rem;">
+                                        <span class="pago-label">Fotos del Pago:</span>
                                     </div>
-                                    <div class="pago-body">
-                                        <div class="pago-info">
-                                            <span class="pago-label">Fecha:</span>
-                                            <span class="pago-value">{{ \Carbon\Carbon::parse($detalle['fecha_pago'])->format('d/m/Y') }}</span>
-                                        </div>
-                                        <div class="pago-info">
-                                            <span class="pago-label">Cobrador:</span>
-                                            <span class="pago-value">{{ $detalle['cobrador_nombre'] ?? 'N/A' }}</span>
-                                        </div>
-                                        @if($detalle['foto_1_path'] || $detalle['foto_2_path'] || $detalle['foto_3_path'])
-                                        <div class="pago-fotos">
-                                            <div class="pago-info" style="margin-bottom: 0.25rem;">
-                                                <span class="pago-label">Fotos del Pago:</span>
-                                            </div>
-                                            <div class="fotos-container">
-                                                @if($detalle['foto_1_path'])
-                                                <img src="{{ asset('storage/' . $detalle['foto_1_path']) }}" alt="Foto Pago 1"
-                                                    class="foto-alquiler"
-                                                    onclick="window.open('{{ asset('storage/' . $detalle['foto_1_path']) }}', '_blank')"
-                                                    title="Click para ver Foto del Pago 1">
-                                                @endif
-                                                @if($detalle['foto_2_path'])
-                                                <img src="{{ asset('storage/' . $detalle['foto_2_path']) }}" alt="Foto Pago 2"
-                                                    class="foto-alquiler"
-                                                    onclick="window.open('{{ asset('storage/' . $detalle['foto_2_path']) }}', '_blank')"
-                                                    title="Click para ver Foto del Pago 2">
-                                                @endif
-                                                @if($detalle['foto_3_path'])
-                                                <img src="{{ asset('storage/' . $detalle['foto_3_path']) }}" alt="Foto Pago 3"
-                                                    class="foto-alquiler"
-                                                    onclick="window.open('{{ asset('storage/' . $detalle['foto_3_path']) }}', '_blank')"
-                                                    title="Click para ver Foto del Pago 3">
-                                                @endif
-                                            </div>
-                                        </div>
+                                    <div class="fotos-container">
+                                        @if($detalle['foto_1_path'])
+                                        <img src="{{ asset('storage/' . $detalle['foto_1_path']) }}" alt="Foto Pago 1"
+                                            class="foto-alquiler"
+                                            onclick="window.open('{{ asset('storage/' . $detalle['foto_1_path']) }}', '_blank')"
+                                            title="Click para ver Foto del Pago 1">
+                                        @endif
+                                        @if($detalle['foto_2_path'])
+                                        <img src="{{ asset('storage/' . $detalle['foto_2_path']) }}" alt="Foto Pago 2"
+                                            class="foto-alquiler"
+                                            onclick="window.open('{{ asset('storage/' . $detalle['foto_2_path']) }}', '_blank')"
+                                            title="Click para ver Foto del Pago 2">
+                                        @endif
+                                        @if($detalle['foto_3_path'])
+                                        <img src="{{ asset('storage/' . $detalle['foto_3_path']) }}" alt="Foto Pago 3"
+                                            class="foto-alquiler"
+                                            onclick="window.open('{{ asset('storage/' . $detalle['foto_3_path']) }}', '_blank')"
+                                            title="Click para ver Foto del Pago 3">
                                         @endif
                                     </div>
                                 </div>
-                            @empty
-                                <div class="empty-state">
-                                    <div style="font-size: 3rem; margin-bottom: 1rem;">📄</div>
-                                    <div style="font-size: 1.1rem; font-weight: 600; margin-bottom: 0.5rem;">Sin pagos registrados</div>
-                                    <div>No hay pagos registrados para la selección actual.</div>
+                                @endif
+                                @if(auth()->user()?->can('Editar Abono Historial Alquileres') ||
+                                auth()->user()?->can('Eliminar Abono Historial Alquileres'))
+                                <div class="mt-3 flex items-center justify-start gap-2">
+                                    @if(auth()->user()?->can('Editar Abono Historial Alquileres'))
+                                    <form method="POST"
+                                        action="{{ route('pago-alquilers.edit-from-resumen-alquiler', ['record' => $detalle['id_pago_alquiler']]) }}">
+                                        @csrf
+                                        <input type="hidden" name="edificio_id" value="{{ $this->selectedEdificio }}">
+                                        <input type="hidden" name="departamento_id"
+                                            value="{{ $this->selectedDepartamento }}">
+                                        <button type="submit"
+                                            class="px-2 py-1 text-xs rounded bg-gray-800 hover:bg-gray-900 text-white">
+                                            Editar
+                                        </button>
+                                    </form>
+                                    @endif
+                                    @if(auth()->user()?->can('Eliminar Abono Historial Alquileres'))
+                                    <button wire:click="confirmarEliminarPago({{ $detalle['id_pago_alquiler'] }})"
+                                        class="px-2 py-1 text-xs rounded bg-red-600 hover:bg-red-700 text-white">
+                                        Eliminar
+                                    </button>
+                                    @endif
                                 </div>
-                            @endforelse
-                        @else
-                            <div class="empty-state">
-                                <div style="font-size: 3rem; margin-bottom: 1rem;">🏢</div>
-                                <div style="font-size: 1.1rem; font-weight: 600; margin-bottom: 0.5rem;">Selecciona edificio y departamento</div>
-                                <div>Selecciona un edificio y departamento para ver los detalles.</div>
+                                @endif
                             </div>
+                        </div>
+                        @empty
+                        <div class="empty-state">
+                            <div style="font-size: 3rem; margin-bottom: 1rem;">📄</div>
+                            <div style="font-size: 1.1rem; font-weight: 600; margin-bottom: 0.5rem;">Sin pagos
+                                registrados</div>
+                            <div>No hay pagos registrados para la selección actual.</div>
+                        </div>
+                        @endforelse
+                        @else
+                        <div class="empty-state">
+                            <div style="font-size: 3rem; margin-bottom: 1rem;">🏢</div>
+                            <div style="font-size: 1.1rem; font-weight: 600; margin-bottom: 0.5rem;">Selecciona edificio
+                                y departamento</div>
+                            <div>Selecciona un edificio y departamento para ver los detalles.</div>
+                        </div>
                         @endif
                     </div>
 
@@ -628,7 +829,7 @@
                                 <tr>
                                     <th
                                         class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                                        CLIENTE
+                                        TIPO
                                     </th>
                                     <th
                                         class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
@@ -644,7 +845,15 @@
                                     </th>
                                     <th
                                         class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                                        MES
+                                    </th>
+                                    <th
+                                        class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                                         FOTOS PAGO
+                                    </th>
+                                    <th
+                                        class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                                        ACCIONES
                                     </th>
                                 </tr>
                             </thead>
@@ -653,8 +862,14 @@
                                 @forelse($this->detallesPagos as $detalle)
                                 <tr class="hover:bg-gray-50 dark:hover:bg-gray-800">
                                     <td
-                                        class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white">
-                                        {{ $detalle['cliente_nombre'] ?? 'N/A' }}
+                                        class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white">
+                                        @php
+                                        $isGarantia = ($detalle['tipo_pago'] ?? 'alquiler') === 'garantia';
+                                        @endphp
+                                        <span
+                                            class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold {{ $isGarantia ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-800 dark:text-yellow-100' : 'bg-blue-100 text-blue-800 dark:bg-blue-800 dark:text-blue-100' }}">
+                                            {{ $isGarantia ? 'Garantía' : 'Alquiler' }}
+                                        </span>
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
                                         {{ \Carbon\Carbon::parse($detalle['fecha_pago'])->format('d/m/Y') }}
@@ -662,25 +877,40 @@
                                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
                                         {{ $detalle['cobrador_nombre'] ?? 'N/A' }}
                                     </td>
-                                    <td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white">
+                                    <td
+                                        class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white">
                                         S/ {{ number_format($detalle['monto_pagado'], 2) }}
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
+                                        @php
+                                        $mesNumero = (int) ($detalle['mes_correspondiente'] ??
+                                        \Carbon\Carbon::parse($detalle['fecha_pago'])->format('n'));
+                                        $anoNumero = (int) ($detalle['ano_correspondiente'] ??
+                                        \Carbon\Carbon::parse($detalle['fecha_pago'])->format('Y'));
+                                        $mesTexto = ucfirst(\Carbon\Carbon::createFromDate($anoNumero, $mesNumero,
+                                        1)->locale('es')->translatedFormat('F Y'));
+                                        @endphp
+                                        {{ $mesTexto }}
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
                                         <div class="flex items-center space-x-1">
                                             @if($detalle['foto_1_path'])
-                                            <img src="{{ asset('storage/' . $detalle['foto_1_path']) }}" alt="Foto Pago 1"
+                                            <img src="{{ asset('storage/' . $detalle['foto_1_path']) }}"
+                                                alt="Foto Pago 1"
                                                 class="h-[18px] w-[18px] rounded-full object-cover border border-gray-200 cursor-pointer hover:scale-110 transition-transform"
                                                 onclick="window.open('{{ asset('storage/' . $detalle['foto_1_path']) }}', '_blank')"
                                                 title="Click para ver Foto del Pago 1">
                                             @endif
                                             @if($detalle['foto_2_path'])
-                                            <img src="{{ asset('storage/' . $detalle['foto_2_path']) }}" alt="Foto Pago 2"
+                                            <img src="{{ asset('storage/' . $detalle['foto_2_path']) }}"
+                                                alt="Foto Pago 2"
                                                 class="h-[18px] w-[18px] rounded-full object-cover border border-gray-200 cursor-pointer hover:scale-110 transition-transform"
                                                 onclick="window.open('{{ asset('storage/' . $detalle['foto_2_path']) }}', '_blank')"
                                                 title="Click para ver Foto del Pago 2">
                                             @endif
                                             @if($detalle['foto_3_path'])
-                                            <img src="{{ asset('storage/' . $detalle['foto_3_path']) }}" alt="Foto Pago 3"
+                                            <img src="{{ asset('storage/' . $detalle['foto_3_path']) }}"
+                                                alt="Foto Pago 3"
                                                 class="h-[18px] w-[18px] rounded-full object-cover border border-gray-200 cursor-pointer hover:scale-110 transition-transform"
                                                 onclick="window.open('{{ asset('storage/' . $detalle['foto_3_path']) }}', '_blank')"
                                                 title="Click para ver Foto del Pago 3">
@@ -691,17 +921,45 @@
                                             @endif
                                         </div>
                                     </td>
+                                    <td
+                                        class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white text-right">
+                                        <div class="inline-flex items-center gap-2 justify-end">
+                                            @if(auth()->user()?->can('Editar Abono Historial Alquileres'))
+                                            <form method="POST"
+                                                action="{{ route('pago-alquilers.edit-from-resumen-alquiler', ['record' => $detalle['id_pago_alquiler']]) }}">
+                                                @csrf
+                                                <input type="hidden" name="edificio_id"
+                                                    value="{{ $this->selectedEdificio }}">
+                                                <input type="hidden" name="departamento_id"
+                                                    value="{{ $this->selectedDepartamento }}">
+                                                <button type="submit"
+                                                    class="px-2 py-1 text-xs rounded bg-gray-800 hover:bg-gray-900 text-white">
+                                                    Editar
+                                                </button>
+                                            </form>
+                                            @endif
+                                            @if(auth()->user()?->can('Eliminar Abono Historial Alquileres'))
+                                            <button
+                                                wire:click="confirmarEliminarPago({{ $detalle['id_pago_alquiler'] }})"
+                                                class="px-2 py-1 text-xs rounded bg-red-600 hover:bg-red-700 text-white">
+                                                Eliminar
+                                            </button>
+                                            @endif
+                                        </div>
+                                    </td>
                                 </tr>
                                 @empty
                                 <tr>
-                                    <td colspan="5" class="px-6 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
+                                    <td colspan="7"
+                                        class="px-6 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
                                         No hay pagos registrados para la selección actual
                                     </td>
                                 </tr>
                                 @endforelse
                                 @else
                                 <tr>
-                                    <td colspan="5" class="px-6 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
+                                    <td colspan="7"
+                                        class="px-6 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
                                         Selecciona un edificio y departamento para ver los detalles
                                     </td>
                                 </tr>
@@ -712,5 +970,21 @@
                 </div>
             </div>
         </x-filament::card>
+
+        @if($this->confirmandoEliminacionPago)
+        <div class="fixed inset-0 z-50 flex items-center justify-center">
+            <div class="absolute inset-0 bg-black/40" wire:click="cancelarEliminarPago"></div>
+            <div class="relative bg-white dark:bg-gray-900 rounded-lg shadow-xl w-full max-w-md p-6">
+                <h3 class="text-lg font-semibold mb-2">Confirmar eliminación</h3>
+                <p class="text-sm text-gray-600 dark:text-gray-300 mb-4">¿Desea eliminar este abono del historial?</p>
+                <div class="flex justify-end gap-2">
+                    <button wire:click="cancelarEliminarPago"
+                        class="px-3 py-2 text-sm bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 rounded">Cancelar</button>
+                    <button wire:click="eliminarPago"
+                        class="px-3 py-2 text-sm bg-red-600 hover:bg-red-700 text-white rounded">Eliminar</button>
+                </div>
+            </div>
+        </div>
+        @endif
     </div>
 </x-filament::page>

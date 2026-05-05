@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\DB;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Filament\Pages\Actions;
+use Filament\Notifications\Notification;
 
 class ListResumenAlquiler extends ListRecords
 {
@@ -31,6 +32,12 @@ class ListResumenAlquiler extends ListRecords
     public $detallesPagos = [];
     public $totalAbonos = 0;
     public $totalGenerado = 0; // Suma de los montos totales por mes
+    public string $clienteResumen = '';
+    public float $garantiaTotal = 0;
+    public float $garantiaPagada = 0;
+    public float $garantiaPendiente = 0;
+    public bool $confirmandoEliminacionPago = false;
+    public ?int $pagoAEliminarId = null;
 
     protected function getTitle(): string
     {
@@ -46,6 +53,15 @@ class ListResumenAlquiler extends ListRecords
     {
         $this->validateAndCorrectSelectedRoute();
         parent::mount();
+        $sessionSelected = session()->pull('resumen_alquiler_selected');
+        if (is_array($sessionSelected)) {
+            $edificioId = $sessionSelected['edificio_id'] ?? null;
+            $departamentoId = $sessionSelected['departamento_id'] ?? null;
+            if (is_numeric($edificioId) && is_numeric($departamentoId)) {
+                $this->selectedEdificio = (int) $edificioId;
+                $this->selectedDepartamento = (int) $departamentoId;
+            }
+        }
         $this->loadData();
     }
 
@@ -90,6 +106,12 @@ class ListResumenAlquiler extends ListRecords
             $this->pagosMensuales = [];
             $this->detallesPagos = [];
             $this->totalAbonos = 0;
+            $this->clienteResumen = '';
+            $this->garantiaTotal = 0;
+            $this->garantiaPagada = 0;
+            $this->garantiaPendiente = 0;
+            $this->confirmandoEliminacionPago = false;
+            $this->pagoAEliminarId = null;
             return;
         }
 
@@ -102,11 +124,100 @@ class ListResumenAlquiler extends ListRecords
             $this->pagosMensuales = [];
             $this->detallesPagos = [];
             $this->totalAbonos = 0;
+            $this->clienteResumen = '';
+            $this->garantiaTotal = 0;
+            $this->garantiaPagada = 0;
+            $this->garantiaPendiente = 0;
+            $this->confirmandoEliminacionPago = false;
+            $this->pagoAEliminarId = null;
             return;
         }
 
+        $clienteNombre = 'N/A';
+        if ($alquiler->inquilino) {
+            $nombre = trim((string) ($alquiler->inquilino->nombre ?? ''));
+            $apellido = trim((string) ($alquiler->inquilino->apellido ?? ''));
+            $clienteNombre = trim($nombre . ' ' . $apellido);
+            if ($clienteNombre === '') {
+                $clienteNombre = $alquiler->inquilino->nombre_completo ?? 'N/A';
+            }
+        }
+        $this->clienteResumen = $clienteNombre;
+
         $this->loadPagosMensuales($alquiler);
+        $this->loadGarantia($alquiler);
         $this->loadDetallesPagos($alquiler);
+    }
+
+    public function confirmarEliminarPago(int $pagoId): void
+    {
+        $user = auth()->user();
+        if (!$user || !$user->can('Eliminar Abono Historial Alquileres')) {
+            return;
+        }
+        if (!$this->selectedDepartamento) {
+            return;
+        }
+
+        $alquiler = Alquiler::where('id_departamento', (int) $this->selectedDepartamento)
+            ->where('estado_alquiler', 'activo')
+            ->first();
+        if (!$alquiler) {
+            return;
+        }
+
+        $pago = PagoAlquiler::find($pagoId);
+        if (!$pago || (int) $pago->id_alquiler !== (int) $alquiler->id_alquiler) {
+            return;
+        }
+
+        $this->pagoAEliminarId = (int) $pago->id_pago_alquiler;
+        $this->confirmandoEliminacionPago = true;
+    }
+
+    public function cancelarEliminarPago(): void
+    {
+        $this->confirmandoEliminacionPago = false;
+        $this->pagoAEliminarId = null;
+    }
+
+    public function eliminarPago(): void
+    {
+        $user = auth()->user();
+        if (!$user || !$user->can('Eliminar Abono Historial Alquileres')) {
+            return;
+        }
+        if (!$this->pagoAEliminarId) {
+            return;
+        }
+
+        $pago = PagoAlquiler::find($this->pagoAEliminarId);
+        if (!$pago) {
+            $this->cancelarEliminarPago();
+            return;
+        }
+
+        if (!$this->selectedDepartamento) {
+            $this->cancelarEliminarPago();
+            return;
+        }
+
+        $alquiler = Alquiler::where('id_departamento', (int) $this->selectedDepartamento)
+            ->where('estado_alquiler', 'activo')
+            ->first();
+        if (!$alquiler || (int) $pago->id_alquiler !== (int) $alquiler->id_alquiler) {
+            $this->cancelarEliminarPago();
+            return;
+        }
+
+        $pago->delete();
+        $this->cancelarEliminarPago();
+        $this->loadData();
+
+        Notification::make()
+            ->title('Abono eliminado')
+            ->success()
+            ->send();
     }
 
     private function loadPagosMensuales($alquiler)
@@ -137,6 +248,7 @@ class ListResumenAlquiler extends ListRecords
             $abonosDelMes = PagoAlquiler::where('id_alquiler', $alquiler->id_alquiler)
                 ->where('mes_correspondiente', $fechaMes->month)
                 ->where('ano_correspondiente', $fechaMes->year)
+                ->where('tipo_pago', 'alquiler')
                 ->sum('monto_pagado');
 
             $estado = 'PENDIENTE';
@@ -203,6 +315,7 @@ class ListResumenAlquiler extends ListRecords
                 }
             }
             $pagosMensuales[] = [
+                'tipo' => 'Alquiler',
                 'mes' => ucfirst($nombreMes),
                 'total' => $totalDelMes,
                 'pagado' => $abonosDelMes,
@@ -220,6 +333,18 @@ class ListResumenAlquiler extends ListRecords
         $this->pagosMensuales = $pagosMensuales;
         $this->totalAbonos = $totalAbonos;
         $this->totalGenerado = $totalGenerado;
+    }
+
+    private function loadGarantia($alquiler): void
+    {
+        $total = (float) ($alquiler->deposito_garantia ?? 0);
+        $pagada = (float) PagoAlquiler::where('id_alquiler', $alquiler->id_alquiler)
+            ->where('tipo_pago', 'garantia')
+            ->sum('monto_pagado');
+
+        $this->garantiaTotal = round($total, 2);
+        $this->garantiaPagada = round($pagada, 2);
+        $this->garantiaPendiente = round(max($total - $pagada, 0), 2);
     }
 
     private function loadDetallesPagos($alquiler)

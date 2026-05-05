@@ -7,16 +7,19 @@ use App\Models\PagoAlquiler;
 use App\Models\Alquiler;
 use Filament\Forms;
 use Filament\Forms\Components\Card;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Section;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Toggle;
 use Filament\Resources\Form;
 use Filament\Resources\Resource;
 use Filament\Resources\Table;
 use Filament\Tables;
+use Filament\Tables\Columns\BadgeColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\Filter;
@@ -88,7 +91,17 @@ class PagosAlquilerResource extends Resource
                             DatePicker::make('fecha_pago')
                                 ->label('Fecha de Pago')
                                 ->required()
-                                ->default(now()),
+                                ->default(now())
+                                ->reactive()
+                                ->afterStateUpdated(function (callable $set, callable $get, $state): void {
+                                    if ($get('tipo_pago') !== 'garantia' || !$state) {
+                                        return;
+                                    }
+
+                                    $fecha = Carbon::parse($state);
+                                    $set('mes_correspondiente', (int) $fecha->month);
+                                    $set('ano_correspondiente', (int) $fecha->year);
+                                }),
 
                             TextInput::make('monto_pagado')
                                 ->label('Monto Pagado')
@@ -107,6 +120,35 @@ class PagosAlquilerResource extends Resource
                                 ])
                                // ->default('Efectivo')
                                 ->required(),
+
+                            Hidden::make('tipo_pago')
+                                ->default('alquiler'),
+
+                            Toggle::make('es_garantia')
+                                ->label('Es garantía')
+                                ->dehydrated(false)
+                                ->reactive()
+                                ->afterStateHydrated(function (callable $set, $record): void {
+                                    $tipo = $record?->tipo_pago ?? 'alquiler';
+                                    $set('tipo_pago', $tipo);
+                                    $set('es_garantia', $tipo === 'garantia');
+                                })
+                                ->afterStateUpdated(function (callable $set, callable $get, $state): void {
+                                    $set('tipo_pago', $state ? 'garantia' : 'alquiler');
+
+                                    if (!$state) {
+                                        return;
+                                    }
+
+                                    $fechaPago = $get('fecha_pago');
+                                    if (!$fechaPago) {
+                                        return;
+                                    }
+
+                                    $fecha = Carbon::parse($fechaPago);
+                                    $set('mes_correspondiente', (int) $fecha->month);
+                                    $set('ano_correspondiente', (int) $fecha->year);
+                                }),
                         ])->columns(2),
 
                     Section::make('Período Correspondiente')
@@ -236,9 +278,15 @@ class PagosAlquilerResource extends Resource
 
                 TextColumn::make('periodo')
                     ->label('Período')
-                    ->getStateUsing(fn($record) =>
-                        date('F Y', mktime(0, 0, 0, $record->mes_correspondiente, 1, $record->ano_correspondiente))
-                    )
+                    ->getStateUsing(function ($record) {
+                        $fecha = Carbon::createFromDate(
+                            (int) $record->ano_correspondiente,
+                            (int) $record->mes_correspondiente,
+                            1
+                        );
+
+                        return ucfirst($fecha->locale('es')->translatedFormat('F Y'));
+                    })
                     ->sortable(['ano_correspondiente', 'mes_correspondiente']),
 
                 TextColumn::make('metodo_pago')
@@ -247,6 +295,18 @@ class PagosAlquilerResource extends Resource
                         'efectivo' => 'Efectivo',
                         'Yape' => 'Yape',
 
+                    ])
+                    ->sortable(),
+
+                BadgeColumn::make('tipo_pago')
+                    ->label('Tipo')
+                    ->enum([
+                        'alquiler' => 'Alquiler',
+                        'garantia' => 'Garantía',
+                    ])
+                    ->colors([
+                        'primary' => 'alquiler',
+                        'warning' => 'garantia',
                     ])
                     ->sortable(),
 
@@ -262,6 +322,13 @@ class PagosAlquilerResource extends Resource
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
+                SelectFilter::make('tipo_pago')
+                    ->label('Tipo')
+                    ->options([
+                        'alquiler' => 'Alquiler',
+                        'garantia' => 'Garantía',
+                    ]),
+
                 SelectFilter::make('metodo_pago')
                     ->label('Método de Pago')
                     ->options([

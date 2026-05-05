@@ -80,6 +80,8 @@
                             <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                 Método</th>
                             <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                Tipo</th>
+                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                 Mes</th>
                             <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                 Usuario</th>
@@ -102,6 +104,18 @@
                                 $metodoLabel = $metodo === 'efectivo' ? 'Efectivo' : ucfirst($metodo);
                                 @endphp
                                 {{ $metodoLabel }}
+                            </td>
+                            <td class="px-4 py-2 text-sm text-gray-900">
+                                @php
+                                $tipo = (string) ($pago['tipo_pago'] ?? 'alquiler');
+                                $tipoLabel = $tipo === 'garantia' ? 'Garantía' : 'Alquiler';
+                                $tipoClass = $tipo === 'garantia'
+                                    ? 'bg-yellow-100 text-yellow-800'
+                                    : 'bg-blue-100 text-blue-800';
+                                @endphp
+                                <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium {{ $tipoClass }}">
+                                    {{ $tipoLabel }}
+                                </span>
                             </td>
                             <td class="px-4 py-2 text-sm text-gray-900">
                                 @php
@@ -161,7 +175,7 @@
                         </tr>
                         @empty
                         <tr>
-                            <td colspan="7" class="px-4 py-4 text-center text-sm text-gray-500">Sin abonos</td>
+                            <td colspan="8" class="px-4 py-4 text-center text-sm text-gray-500">Sin abonos</td>
                         </tr>
                         @endforelse
                     </tbody>

@@ -212,6 +212,21 @@ Route::middleware(['auth'])->post('/pago-alquilers/{record}/edit-from-historial'
     return redirect(\App\Filament\Resources\PagosAlquilerResource::getUrl('edit', ['record' => $record]));
 })->name('pago-alquilers.edit-from-historial');
 
+Route::middleware(['auth'])->post('/pago-alquilers/{record}/edit-from-resumen-alquiler', function ($record) {
+    session()->put('pagos_alquiler_return_url', \App\Filament\Resources\ResumenAlquilerResource::getUrl('index'));
+
+    $edificioId = request()->input('edificio_id');
+    $departamentoId = request()->input('departamento_id');
+    if (is_numeric($edificioId) && is_numeric($departamentoId)) {
+        session()->put('resumen_alquiler_selected', [
+            'edificio_id' => (int) $edificioId,
+            'departamento_id' => (int) $departamentoId,
+        ]);
+    }
+
+    return redirect(\App\Filament\Resources\PagosAlquilerResource::getUrl('edit', ['record' => $record]));
+})->name('pago-alquilers.edit-from-resumen-alquiler');
+
 Route::post('/creditos/actualizar', [CreditoController::class, 'update'])->name('creditos.actualizar');
 Route::post('/creditos/renovar', [CreditoController::class, 'renovar'])->name('creditos.renovar');
 Route::post('/creditos/cancelar', [CreditoController::class, 'cancelar'])->name('creditos.cancelar');

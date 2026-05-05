@@ -104,6 +104,7 @@ class Alquiler extends Model
             $abonosDelMes = (float) $this->pagos()
                 ->where('mes_correspondiente', $cursorMes->month)
                 ->where('ano_correspondiente', $cursorMes->year)
+                ->where('tipo_pago', 'alquiler')
                 ->sum('monto_pagado');
 
             $totalDelMes = (float) $this->precio_mensual;

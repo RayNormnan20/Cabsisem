@@ -556,6 +556,7 @@ class ReportesCristian extends Page implements HasForms
                         $pagadoMes = (float) PagoAlquiler::where('id_alquiler', $alquiler->id_alquiler)
                             ->where('mes_correspondiente', $month)
                             ->where('ano_correspondiente', $year)
+                            ->where('tipo_pago', 'alquiler')
                             ->sum('monto_pagado');
 
                         $diasBase = 30;

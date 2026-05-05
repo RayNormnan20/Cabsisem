@@ -21,7 +21,8 @@ class PagoAlquiler extends Model
         'monto_pagado',
         'mes_correspondiente',
         'ano_correspondiente',
-        'metodo_pago', // efectivo, transferencia, cheque
+        'metodo_pago',
+        'tipo_pago',
         'referencia_pago',
         'observaciones',
         'recibo_path',
@@ -35,7 +36,8 @@ class PagoAlquiler extends Model
         'fecha_pago' => 'date',
         'monto_pagado' => 'decimal:2',
         'mes_correspondiente' => 'integer',
-        'ano_correspondiente' => 'integer'
+        'ano_correspondiente' => 'integer',
+        'tipo_pago' => 'string',
     ];
 
     // Relación con Alquiler

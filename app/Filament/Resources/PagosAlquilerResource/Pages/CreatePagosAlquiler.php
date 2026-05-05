@@ -61,6 +61,13 @@ class CreatePagosAlquiler extends CreateRecord
         // Asignar el usuario que registra el pago automáticamente
         $data['id_usuario_registro'] = auth()->id();
 
+        $data['tipo_pago'] = $data['tipo_pago'] ?? 'alquiler';
+        if ($data['tipo_pago'] === 'garantia') {
+            $fecha = Carbon::parse($data['fecha_pago'] ?? now());
+            $data['mes_correspondiente'] = (int) $fecha->month;
+            $data['ano_correspondiente'] = (int) $fecha->year;
+        }
+
         // Asignar id_ruta SOLO desde la sesión, sin valor por defecto
         $rutaId = Session::get('selected_ruta_id');
         if (!$rutaId) {
@@ -136,12 +143,12 @@ class CreatePagosAlquiler extends CreateRecord
         Log::info("HandleAlquilerChanged llamado con alquilerId: " . $alquilerId);
         Log::info("Tipo de alquilerId: " . gettype($alquilerId));
         Log::info("selectedAlquilerId antes en handleAlquilerChanged: " . $this->selectedAlquilerId);
-        
+
         $this->selectedAlquilerId = (int) $alquilerId;
         Log::info("selectedAlquilerId después en handleAlquilerChanged: " . $this->selectedAlquilerId);
-        
+
         $this->loadResumenData($alquilerId);
-        
+
         Log::info("HandleAlquilerChanged completado");
     }
 
@@ -149,7 +156,7 @@ class CreatePagosAlquiler extends CreateRecord
     {
         Log::info("LoadResumenData llamado con alquilerId: " . $alquilerId);
         Log::info("selectedAlquilerId antes: " . $this->selectedAlquilerId);
-        
+
         if (!$alquilerId) {
             $this->selectedAlquilerId = null;
             $this->pagosMensuales = [];
@@ -175,10 +182,10 @@ class CreatePagosAlquiler extends CreateRecord
 
         $this->loadPagosMensuales($alquiler);
         $this->loadDetallesPagos($alquiler);
-        
+
         Log::info("Datos cargados - Pagos mensuales: " . count($this->pagosMensuales) . ", Detalles: " . count($this->detallesPagos) . ", Total abonos: " . $this->totalAbonos);
         Log::info("selectedAlquilerId final: " . $this->selectedAlquilerId);
-        
+
         // Forzar actualización del componente
         $this->emit('refreshComponent');
     }
@@ -204,6 +211,7 @@ class CreatePagosAlquiler extends CreateRecord
             $abonosDelMes = PagoAlquiler::where('id_alquiler', $alquiler->id_alquiler)
                 ->where('mes_correspondiente', $fechaMes->month)
                 ->where('ano_correspondiente', $fechaMes->year)
+                ->where('tipo_pago', 'alquiler')
                 ->sum('monto_pagado');
 
             // Calcular total prorrateado del mes (base 30 días) y tope

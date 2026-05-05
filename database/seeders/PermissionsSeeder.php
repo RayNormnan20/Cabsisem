@@ -43,7 +43,9 @@ class PermissionsSeeder extends Seeder
         'Ver Creditos Vencidos',
         'Ver Creditos Cancelados',
         'Editar Abono Historial',
-        'Eliminar Abono Historial'
+        'Eliminar Abono Historial',
+        'Editar Abono Historial Alquileres',
+        'Eliminar Abono Historial Alquileres'
     ];
 
     private string $defaultRole = 'Administrador';

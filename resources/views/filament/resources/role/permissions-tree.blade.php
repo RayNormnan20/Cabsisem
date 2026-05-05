@@ -53,6 +53,7 @@
         'segundo recorridos' => 'Segundo Recorrido',
         'segundo recorrido' => 'Segundo Recorrido',
         'abono historial' => 'Alquiler',
+        'abono historial alquileres' => 'Alquiler',
     ];
 
     foreach ($permissions as $perm) {

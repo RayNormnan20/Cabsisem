@@ -4,6 +4,7 @@ namespace App\Filament\Resources\PagosAlquilerResource\Pages;
 
 use App\Filament\Resources\PagosAlquilerResource;
 use App\Models\LogActividad;
+use Carbon\Carbon;
 use Filament\Pages\Actions;
 use Filament\Resources\Pages\EditRecord;
 
@@ -22,6 +23,18 @@ class EditPagosAlquiler extends EditRecord
         $this->returnUrl = is_string($sessionReturnUrl) && $sessionReturnUrl !== ''
             ? $sessionReturnUrl
             : request()->query('returnUrl');
+    }
+
+    protected function mutateFormDataBeforeSave(array $data): array
+    {
+        $data['tipo_pago'] = $data['tipo_pago'] ?? ($this->record->tipo_pago ?? 'alquiler');
+        if ($data['tipo_pago'] === 'garantia') {
+            $fecha = Carbon::parse($data['fecha_pago'] ?? $this->record->fecha_pago ?? now());
+            $data['mes_correspondiente'] = (int) $fecha->month;
+            $data['ano_correspondiente'] = (int) $fecha->year;
+        }
+
+        return $data;
     }
 
     protected function getActions(): array
