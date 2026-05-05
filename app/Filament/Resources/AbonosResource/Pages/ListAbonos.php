@@ -9,6 +9,8 @@ use App\Models\Rutas;
 use App\Models\Creditos;
 use App\Models\Abonos;
 use App\Models\Ruta;
+use App\Models\User;
+use App\Support\RouteAccessRestrictionState;
 use Filament\Pages\Actions;
 use Filament\Resources\Pages\ListRecords;
 use Illuminate\Database\Eloquent\Builder;
@@ -76,6 +78,7 @@ class ListAbonos extends ListRecords
 
         // Validar y corregir la ruta seleccionada usando el trait
         $this->validateAndCorrectSelectedRoute();
+        $this->rutaId = session('selected_ruta_id');
 
         // Restaurar el cliente seleccionado desde sesión si existe Y pertenece a la ruta actual
         $persistedClienteId = session()->get('abonos_cliente_id');
@@ -224,7 +227,7 @@ class ListAbonos extends ListRecords
             $query->where('id_cliente', $this->clienteId);
         }
 
-        $rutaId = session('selected_ruta_id');
+        $rutaId = $this->getCurrentSelectedRutaId();
         if (!empty($rutaId)) {
             $query->whereHas('cliente', function($q) use ($rutaId) {
                 $q->where('id_ruta', $rutaId);
@@ -257,7 +260,7 @@ class ListAbonos extends ListRecords
     protected function getHeader(): View
     {
 
-        $rutaId = session('selected_ruta_id');
+        $rutaId = $this->getCurrentSelectedRutaId();
 
         $clientesQuery = \App\Models\Clientes::where('activo', true);
 
@@ -276,6 +279,159 @@ class ListAbonos extends ListRecords
             // Pasamos el estado del toggle para que el header decida si mostrar la lista de créditos
             'mostrarCreditos' => $this->mostrarCreditos,
         ]);
+    }
+
+    protected function getTableHeader(): ?View
+    {
+        $this->syncSelectedRouteRestrictionState();
+
+        return null;
+    }
+
+    protected function shouldShowAccessRestrictionIndicator(): bool
+    {
+        return auth()->check()
+            && auth()->user()->can('Manage general settings')
+            && $this->getCurrentSelectedRutaId() !== null;
+    }
+
+    public function canShowAccessRestrictionAction(): bool
+    {
+        return $this->shouldShowAccessRestrictionIndicator();
+    }
+
+    protected function getAccessRestrictionStartedAtLabel(): ?string
+    {
+        return app(RouteAccessRestrictionState::class)
+            ->getStartHourLabel($this->getCurrentSelectedRutaId());
+    }
+
+    public function getAccessRestrictionActionLabel(): string
+    {
+        $this->syncSelectedRouteRestrictionState();
+
+        $label = 'Accesos';
+
+        if ($this->selectedRouteRestrictionIsEnabled()) {
+            $startedAt = $this->getAccessRestrictionStartedAtLabel();
+
+            return $startedAt ? $label . ' ' . $startedAt : $label . ' Activo';
+        }
+
+        return $label;
+    }
+
+    public function toggleSelectedRouteAccessRestriction(): void
+    {
+        $rutaId = $this->getCurrentSelectedRutaId();
+
+        if (! $rutaId) {
+            Notification::make()
+                ->title('Selecciona una ruta')
+                ->warning()
+                ->send();
+
+            return;
+        }
+
+        $query = $this->getSelectedRouteCobradoresQuery();
+
+        if (! $query->exists()) {
+            Notification::make()
+                ->title('La ruta seleccionada no tiene cobradores')
+                ->warning()
+                ->send();
+
+            return;
+        }
+
+        if ($this->selectedRouteRestrictionIsEnabled()) {
+            app(RouteAccessRestrictionState::class)->disable($rutaId);
+            $query->update([
+                'access_start_hour' => null,
+            ]);
+
+            Notification::make()
+                ->title('Restriccion desactivada')
+                ->success()
+                ->send();
+
+            return;
+        }
+
+        $currentHour = now()->hour;
+
+        app(RouteAccessRestrictionState::class)->enable($rutaId, $currentHour);
+        $query->update([
+            'access_start_hour' => $currentHour,
+        ]);
+
+        Notification::make()
+            ->title('Restriccion activada para cobradores desde la hora actual hasta la hora fin')
+            ->success()
+            ->send();
+    }
+
+    protected function selectedRouteRestrictionIsEnabled(): bool
+    {
+        return app(RouteAccessRestrictionState::class)
+            ->isEnabled($this->getCurrentSelectedRutaId());
+    }
+
+    public function isSelectedRouteRestrictionEnabled(): bool
+    {
+        $this->syncSelectedRouteRestrictionState();
+
+        return $this->selectedRouteRestrictionIsEnabled();
+    }
+
+    protected function syncSelectedRouteRestrictionState(): void
+    {
+        $rutaId = $this->getCurrentSelectedRutaId();
+        $state = app(RouteAccessRestrictionState::class);
+
+        if (! $state->isEnabled($rutaId)) {
+            return;
+        }
+
+        $users = $this->getSelectedRouteCobradoresQuery()
+            ->get(['id', 'access_end_hour']);
+
+        if ($users->isEmpty()) {
+            $state->disable($rutaId);
+
+            return;
+        }
+
+        if ($users->contains(fn (User $user) => $user->access_end_hour === null)) {
+            return;
+        }
+
+        $hasActiveUsers = $users->contains(
+            fn (User $user) => ! $state->hasEndedForEndHour($rutaId, $user->access_end_hour)
+        );
+
+        if (! $hasActiveUsers) {
+            $state->disable($rutaId);
+            $this->getSelectedRouteCobradoresQuery()->update([
+                'access_start_hour' => null,
+            ]);
+        }
+    }
+
+    protected function getSelectedRouteCobradoresQuery(): Builder
+    {
+        $rutaId = $this->getCurrentSelectedRutaId();
+
+        if (! $rutaId) {
+            return User::query()->whereRaw('1 = 0');
+        }
+
+        return User::query()
+            ->role('Cobrador')
+            ->whereHas('rutas', function (Builder $query) use ($rutaId) {
+                $query->where('ruta.id_ruta', $rutaId);
+            });
     }
 
     /**
@@ -299,7 +455,7 @@ class ListAbonos extends ListRecords
         $fechaDesde = $this->fechaDesde;
         $fechaHasta = $this->fechaHasta;
         $tipoConcepto = $this->tipoConcepto;
-        $rutaId = \Illuminate\Support\Facades\Session::get('selected_ruta_id');
+        $rutaId = $this->getCurrentSelectedRutaId();
 
         $abonosQuery = Abonos::query()
             ->with(['cliente', 'usuario', 'conceptosabonos'])
@@ -491,6 +647,8 @@ public function updated($name)
             'clienteId_antes' => $this->clienteId
         ]);
 
+        $this->rutaId = $rutaId;
+
         // Al cambiar de ruta, limpiar el cliente seleccionado y su persistencia
         if ($this->clienteId !== null) {
             $this->clienteId = null;
@@ -502,6 +660,13 @@ public function updated($name)
         ]);
 
         $this->resetPage();
+    }
+
+    protected function getCurrentSelectedRutaId(): ?int
+    {
+        $rutaId = Session::get('selected_ruta_id', $this->rutaId);
+
+        return $rutaId !== null ? (int) $rutaId : null;
     }
 
     public function updatedFechaDesde($value): void

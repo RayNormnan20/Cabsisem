@@ -672,6 +672,25 @@ public static function table(Table $table): Table
                     })
             ])
             ->headerActions([
+                Action::make('Accesos')
+                    ->icon(fn ($livewire) => method_exists($livewire, 'isSelectedRouteRestrictionEnabled')
+                        && $livewire->isSelectedRouteRestrictionEnabled()
+                            ? 'heroicon-o-check-circle'
+                            : 'heroicon-o-x-circle')
+                    ->color(fn ($livewire) => method_exists($livewire, 'isSelectedRouteRestrictionEnabled')
+                        && $livewire->isSelectedRouteRestrictionEnabled()
+                            ? 'success'
+                            : 'secondary')
+                    ->label(fn ($livewire) => method_exists($livewire, 'getAccessRestrictionActionLabel')
+                        ? $livewire->getAccessRestrictionActionLabel()
+                        : 'Accesos')
+                    ->visible(fn ($livewire) => method_exists($livewire, 'canShowAccessRestrictionAction')
+                        && $livewire->canShowAccessRestrictionAction())
+                    ->action(fn ($livewire) => method_exists($livewire, 'toggleSelectedRouteAccessRestriction')
+                        ? $livewire->toggleSelectedRouteAccessRestriction()
+                        : null)
+                    ->button(),
+
                 Action::make('Exportar')
                     ->icon('heroicon-o-document-download')
                     ->tooltip('Exportar Excel con imágenes')
