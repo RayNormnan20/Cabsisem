@@ -179,7 +179,7 @@
         </style>
 
         <!-- Diseño para móviles - Cards -->
-        <div class="mobile-creditos-container">
+        <div class="mobile-creditos-container" x-data="{ showDeleteModal: false, deleteCreditoId: null }">
             @if($records && $records->count() > 0)
             @foreach($records as $record)
             <div class="credito-item">
@@ -266,9 +266,10 @@
                             Ver Historial
                         </a>
 
-                        @if(!$tieneAbonos)
+                        @if(!$tieneAbonos && (auth()->user()?->can('Eliminar Creditos') ?? false))
                         {{-- Si no tiene abonos, también mostrar botón para eliminar --}}
-                        <button onclick="eliminarCredito({{ $record->id_credito }})"
+                        <button type="button"
+                            x-on:click="deleteCreditoId = {{ $record->id_credito }}; showDeleteModal = true"
                             class="credito-action-btn btn-danger">
                             Eliminar
                         </button>
@@ -290,6 +291,39 @@
                 <div>No hay créditos que coincidan con los filtros aplicados.</div>
             </div>
             @endif
+
+            <div x-show="showDeleteModal" x-transition.opacity x-cloak
+                class="fixed inset-0 z-50 flex items-center justify-center p-4" style="background: rgba(0,0,0,.45);"
+                x-on:click.self="showDeleteModal = false; deleteCreditoId = null"
+                x-on:keydown.escape.window="showDeleteModal = false; deleteCreditoId = null">
+                <div class="bg-white rounded-lg shadow-xl w-full max-w-sm overflow-hidden">
+                    <div class="px-4 py-3 border-b">
+                        <div class="text-base font-semibold text-gray-900">Eliminar Crédito</div>
+                    </div>
+                    <div class="px-4 py-4 text-sm text-gray-700">
+                        ¿Está seguro de que desea eliminar este crédito?
+                        <div class="mt-2 text-red-600 font-semibold">Esta acción no se puede deshacer.</div>
+                    </div>
+                    <div class="px-4 py-3 bg-gray-50 flex gap-2 justify-end">
+                        <button type="button"
+                            class="px-4 py-2 rounded-md text-sm font-semibold bg-gray-200 text-gray-800 hover:bg-gray-300"
+                            x-on:click="showDeleteModal = false; deleteCreditoId = null">
+                            Cancelar
+                        </button>
+                        <button type="button"
+                            class="px-4 py-2 rounded-md text-sm font-semibold bg-red-600 text-white hover:bg-red-700"
+                            x-on:click="
+                                if (deleteCreditoId) {
+                                    Livewire.emit('eliminarCredito', deleteCreditoId);
+                                }
+                                showDeleteModal = false;
+                                deleteCreditoId = null;
+                            ">
+                            Sí, eliminar
+                        </button>
+                    </div>
+                </div>
+            </div>
         </div>
 
         <!-- Diseño para PC - Tabla original de Filament -->
@@ -298,12 +332,5 @@
             {{ $this->table }}
         </div>
 
-        <script>
-        function eliminarCredito(creditoId) {
-            if (confirm('¿Está seguro de que desea eliminar este crédito?\n\nEsta acción no se puede deshacer.')) {
-                // Usar Livewire para eliminar el crédito
-                Livewire.emit('eliminarCredito', creditoId);
-            }
-        }
-        </script>
+        <script></script>
 </x-filament::page>

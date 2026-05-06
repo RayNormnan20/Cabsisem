@@ -493,6 +493,15 @@ class ListCreditos extends ListRecords
     public function eliminarCredito($creditoId)
     {
         try {
+            if (! (auth()->user()?->can('Eliminar Creditos') ?? false)) {
+                Notification::make()
+                    ->title('No autorizado')
+                    ->body('No tienes permiso para eliminar créditos.')
+                    ->warning()
+                    ->send();
+                return;
+            }
+
             $credito = Creditos::findOrFail($creditoId);
 
             // Verificar que el crédito no tenga abonos
@@ -532,9 +541,6 @@ class ListCreditos extends ListRecords
                 ->body('El crédito ha sido eliminado correctamente.')
                 ->success()
                 ->send();
-
-            // Refrescar la vista
-            $this->resetTable();
 
         } catch (\Exception $e) {
             Notification::make()
