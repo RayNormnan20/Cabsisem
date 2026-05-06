@@ -52,26 +52,26 @@
             }
 
             .abono-create-mobile.active .abono-phone-summary__value {
-                font-size: 16px;
+                font-size: 18px; /* Forzado a grande */
             }
 
             .abono-create-mobile.active .abono-phone-payment__label {
-                font-size: 14px;
+                font-size: 16px; /* Forzado a grande */
             }
 
             .abono-create-mobile.active .abono-phone-payment__circle {
-                font-size: 22px;
-                height: 42px;
-                width: 42px;
+                font-size: 24px;
+                height: 44px;
+                width: 44px;
             }
 
             .abono-create-mobile.active .abono-phone-payment__value {
-                font-size: 36px;
+                font-size: 84px !important; /* Forzado a gigante en todos los móviles */
             }
 
             .abono-create-mobile.active .abono-phone-payment__pay {
-                font-size: 14px;
-                min-height: 48px;
+                font-size: 16px;
+                min-height: 52px;
             }
 
             .abono-create-mobile.active .abono-phone-payment__status-item,
@@ -705,6 +705,11 @@
         .abono-phone-modal__button--confirm {
             background: #0ea5e9;
             color: #fff;
+        }
+        @media (max-width: 430px) {
+            .abono-phone-payment__value {
+                font-size: 84px !important;
+            }
         }
     </style>
 
