@@ -66,7 +66,7 @@
             }
 
             .abono-create-mobile.active .abono-phone-payment__value {
-                font-size: 84px !important; /* Restaurado a 84px para pantallas grandes */
+                font-size: 44px !important; /* Restaurado a 84px para pantallas grandes */
             }
 
             .abono-create-mobile.active .abono-phone-payment__pay {
@@ -708,7 +708,7 @@
         }
         @media (max-width: 430px) {
              .abono-phone-payment__value {
-                 font-size: 64px !important; /* Ajustado para iPhone 11 y similares para que no se corte */
+                 font-size: 44px !important; /* Ajustado para iPhone 11 y similares para que no se corte */
              }
              .abono-phone-payment__amount {
                  gap: 8px; /* Menos espacio para que quepa el número */
