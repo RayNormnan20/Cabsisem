@@ -47,20 +47,21 @@
 
         .abono-phone-header {
             align-items: center;
-            background: #1f5f96;
-            border-radius: 0 0 14px 14px;
-            box-shadow: 0 6px 16px rgba(31, 95, 150, 0.18);
-            color: #fff;
+            background: transparent;
+            border-radius: 0;
+            box-shadow: none;
+            color: #334155;
             display: flex;
-            justify-content: space-between;
+            justify-content: flex-start;
             margin: 0;
-            padding: 12px 14px 10px;
+            padding: 1px 14px 0;
         }
 
         .abono-phone-header__title {
-            font-size: 16px;
+            font-size: 13px;
             font-weight: 700;
-            letter-spacing: 0.01em;
+            letter-spacing: 0;
+            line-height: 1.2;
         }
 
         .abono-phone-header__actions {
@@ -92,7 +93,7 @@
         }
 
         .abono-phone-card:first-of-type {
-            margin-top: 6px;
+            margin-top: 2px;
         }
 
         .abono-phone-summary__head {

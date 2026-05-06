@@ -170,7 +170,7 @@ class CreateAbonos extends CreateRecord
 
     public function shouldShowMobileHeaderActions(): bool
     {
-        return true;
+        return false;
     }
 
     public function shouldShowMobileInnerHeader(): bool
