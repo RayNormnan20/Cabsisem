@@ -874,7 +874,7 @@
                             type="number"
                             step="0.01"
                             min="0.01"
-                            wire:model.live.debounce.300ms="data.monto_abono"
+                            wire:model="data.monto_abono"
                             class="abono-phone-payment__value"
                         />
                         <button type="button" wire:click="incrementMobileAbono" class="abono-phone-payment__circle">+</button>

@@ -1657,9 +1657,7 @@ $cliente->loadMissing('creditos');
 document.addEventListener('DOMContentLoaded', function() {
     if (typeof window.Echo !== 'undefined') {
         // Obtener la ruta del usuario desde la sesión
-        const rutaId = {
-            !!json_encode(session('selected_ruta_id')) !!
-        };
+        const rutaId = {!! json_encode(session('selected_ruta_id')) !!};
 
         if (rutaId) {
             console.log('🔌 Conectando WebSocket para Créditos en ruta:', rutaId);

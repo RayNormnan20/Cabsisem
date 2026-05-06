@@ -24,7 +24,6 @@
             box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
             overflow: hidden;
             border-left: 4px solid #3b82f6;
-            transition: all 0.3s ease;
         }
 
         .credito-header {
@@ -34,14 +33,13 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            cursor: pointer;
         }
 
         .credito-cliente {
-            font-weight: 700;
-            font-size: 1rem;
-            color: #1e293b;
-            max-width: 70%;
+            font-weight: 600;
+            font-size: 0.9rem;
+            color: #2c3e50;
+            max-width: 60%;
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
@@ -64,62 +62,41 @@
             color: #721c24;
         }
 
-        .credito-toggle-icon {
-            transition: transform 0.3s ease;
-        }
-
-        .credito-toggle-icon.open {
-            transform: rotate(180deg);
-        }
-
         .credito-body {
             padding: 0.75rem 1rem;
         }
 
-        .credito-main-info {
+        .credito-info {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+            font-size: 0.85rem;
+        }
+
+        .credito-info-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 0.75rem;
+            gap: 0.5rem;
             margin-bottom: 0.5rem;
         }
 
-        .credito-info-item {
-            display: flex;
-            flex-direction: column;
-        }
-
         .credito-label {
-            color: #64748b;
-            font-size: 0.9rem;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            font-weight: 700;
+            color: #7f8c8d;
+            font-weight: 500;
         }
 
         .credito-value {
-            color: #1e293b;
-            font-weight: 800;
-            font-size: 1.3rem;
-        }
-
-        .value-vencido {
-            color: #ef4444;
-        }
-
-        .credito-expandable {
-            border-top: 1px dashed #e2e8f0;
-            margin-top: 0.75rem;
-            padding-top: 0.75rem;
+            color: #2c3e50;
+            font-weight: 600;
         }
 
         .credito-detalle {
-            background: #f1f5f9;
-            padding: 0.6rem;
-            border-radius: 8px;
+            background: #f8f9fa;
+            padding: 0.5rem;
+            border-radius: 6px;
             font-size: 0.8rem;
             margin-top: 0.5rem;
-            color: #475569;
-            border-left: 3px solid #94a3b8;
+            color: #6c757d;
         }
 
         .credito-actions {
@@ -205,131 +182,104 @@
         <div class="mobile-creditos-container" x-data="{ showDeleteModal: false, deleteCreditoId: null }">
             @if($records && $records->count() > 0)
             @foreach($records as $record)
-            @php
-                $diasVencidos = 0;
-                if ($record->fecha_vencimiento && now()->gt($record->fecha_vencimiento) && $record->saldo_actual > 0) {
-                    $diasVencidos = now()->startOfDay()->diffInDays($record->fecha_vencimiento->startOfDay());
-                }
-                $diasTranscurridos = $record->fecha_credito ? now()->startOfDay()->diffInDays($record->fecha_credito->startOfDay()) : 0;
-                $totalAbonado = $record->abonos()->where('es_devolucion', false)->sum('monto_abono');
-            @endphp
-            <div class="credito-item" x-data="{ open: false }">
-                <div class="credito-header" @click="open = !open">
+            <div class="credito-item">
+                <div class="credito-header">
                     @if(!property_exists($this, 'clienteId') || !$this->clienteId)
                     <div class="credito-cliente">{{ $record->cliente->nombre_completo ?? 'Sin cliente' }}</div>
                     @else
                     <div class="credito-cliente">Crédito #{{ $record->id_credito }}</div>
                     @endif
-                    
-                    <div class="flex items-center gap-2">
-                        <div class="credito-estado {{ $record->saldo_actual > 0 ? 'estado-activo' : 'estado-pagado' }}">
-                            {{ $record->saldo_actual > 0 ? 'ACTIVO' : 'PAGADO' }}
-                        </div>
-                        <svg class="w-5 h-5 text-gray-400 credito-toggle-icon" :class="{'open': open}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-                        </svg>
+                    <div class="credito-estado {{ $record->saldo_actual > 0 ? 'estado-activo' : 'estado-pagado' }}">
+                        {{ $record->saldo_actual > 0 ? 'ACTIVO' : 'PAGADO' }}
                     </div>
                 </div>
                 <div class="credito-body">
-                    {{-- Datos dentro del desplegable (AHORA PRIMERO) --}}
-                    <div class="credito-expandable" x-show="open" x-collapse x-cloak style="border-top: none; margin-top: 0; padding-top: 0; margin-bottom: 1rem; border-bottom: 1px dashed #e2e8f0; padding-bottom: 1rem;">
-                        <div class="grid grid-cols-2 gap-3 mb-4">
-                            <div class="credito-info-item">
-                                <span class="credito-label">Vencimiento</span>
-                                <span class="credito-value {{ (now()->gt($record->fecha_vencimiento) && $record->saldo_actual > 0) ? 'value-vencido' : '' }}">
-                                    {{ $record->fecha_vencimiento->format('d/m/Y') }}
-                                </span>
-                            </div>
-                            <div class="credito-info-item">
-                                <span class="credito-label">Cuota</span>
-                                <span class="credito-value">
-                                    @if($record->es_adicional)
-                                    S/ {{ number_format($record->porcentaje_interes, 2) }}
-                                    @else
-                                    S/ {{ number_format($record->valor_cuota, 2) }}
-                                    @endif
-                                </span>
-                            </div>
-                            <div class="credito-info-item">
-                                 <span class="credito-label">Dias de Plazo</span>
-                                 <span class="credito-value">{{ $record->dias_plazo }}</span>
-                             </div>
-                             <div class="credito-info-item">
-                                  <span class="credito-label">Tipo Pago</span>
-                                 <span class="credito-value">{{ $record->tipoPago->nombre ?? '---' }}</span>
-                             </div>
+                    <div class="credito-info">
+                        <span class="credito-label">Fecha Inicio:</span>
+                        <span class="credito-value">{{ $record->fecha_credito->format('d/m/Y') }}</span>
+                    </div>
+                    <div class="credito-info">
+                        <span class="credito-label">Vencimiento:</span>
+                        <span
+                            class="credito-value {{ (now()->gt($record->fecha_vencimiento) && $record->saldo_actual > 0) ? 'fecha-vencida' : 'fecha-normal' }}">
+                            {{ $record->fecha_vencimiento->format('d/m/Y') }}
+                        </span>
+                    </div>
+                    <div class="credito-info">
+                        <span class="credito-label">Días transcurridos:</span>
+                        <span
+                            class="credito-value {{ (now()->gt($record->fecha_vencimiento) && $record->saldo_actual > 0) ? 'fecha-vencida' : '' }}">{{ $record->fecha_credito->diffInDays(now()) }}</span>
+                    </div>
+                    <div class="credito-info-grid">
+                        <div class="credito-info">
+                            <span class="credito-label">Valor:</span>
+                            <span class="credito-value">S/ {{ number_format($record->valor_credito, 2) }}</span>
                         </div>
-
-                        @if($record->conceptosCredito && $record->conceptosCredito->count() > 0)
-                        <div class="credito-detalle">
-                            <strong>Detalle Conceptos:</strong><br>
-                            {{ $record->conceptosCredito->map(fn($c) => "{$c->tipo_concepto}: S/ " . number_format($c->monto, 2))->join(' | ') }}
+                        <div class="credito-info">
+                            <span class="credito-label">Saldo:</span>
+                            <span class="credito-value">S/ {{ number_format($record->saldo_actual, 2) }}</span>
                         </div>
-                        @endif
-
-                        <div class="credito-actions">
-                            @php
-                            // Verificar si el crédito tiene abonos
-                            $tieneAbonos = $record->abonos()->exists();
-                            @endphp
-
-                            {{-- Siempre mostrar Ver Historial (accede por crédito específico) --}}
-                            <a href="{{ route('filament.resources.creditos.historial-credito', ['credito' => $record->id_credito]) }}"
-                                class="credito-action-btn btn-primary">
-                                Ver Historial
-                            </a>
-
-                            @if(!$tieneAbonos && (auth()->user()?->can('Eliminar Creditos') ?? false))
-                            {{-- Si no tiene abonos, también mostrar botón para eliminar --}}
-                            <button type="button"
-                                x-on:click="deleteCreditoId = {{ $record->id_credito }}; showDeleteModal = true"
-                                class="credito-action-btn btn-danger">
-                                Eliminar
-                            </button>
-                            @endif
-                            @if($record->conceptosCredito->where('foto_comprobante', '!=', null)->isNotEmpty())
-                            <button class="credito-action-btn btn-secondary"
-                                onclick="Livewire.emit('openModal', 'modal-comprobantes', {{ json_encode(['creditoId' => $record->id_credito]) }})">
-                                Ver Comprobantes
-                            </button>
-                            @endif
+                    </div>
+                    <div class="credito-info-grid">
+                        <div class="credito-info">
+                            <span class="credito-label">Cuota:</span>
+                            <span class="credito-value">
+                                @if($record->es_adicional)
+                                S/ {{ number_format($record->porcentaje_interes, 2) }}
+                                @else
+                                S/ {{ number_format($record->valor_cuota, 2) }}
+                                @endif
+                            </span>
+                        </div>
+                        <div class="credito-info">
+                            <span class="credito-label">Interés:</span>
+                            <span class="credito-value"> {{ number_format($record->porcentaje_interes) }} %</span>
                         </div>
                     </div>
 
-                    {{-- Datos fuera del desplegable (AHORA ABAJO) --}}
-                    <div class="credito-main-info">
-                        <div class="credito-info-item">
-                            <span class="credito-label">Días Vencidos</span>
-                            <span class="credito-value {{ $diasVencidos > 0 ? 'value-vencido' : '' }}">{{ $diasVencidos }}</span>
+                    <div class="credito-info-grid">
+                        <div class="credito-info">
+                            <span class="credito-label">Tipo:</span>
+                            <span class="credito-value">{{ $record->tipoPago->nombre ?? '---' }}</span>
                         </div>
-                        <div class="credito-info-item">
-                            <span class="credito-label">Capital</span>
-                            <span class="credito-value">S/ {{ number_format($record->valor_credito, 2) }}</span>
+                        <div class="credito-info">
+                            <span class="credito-label">Usuario:</span>
+                            <span
+                                class="credito-value">{{ optional($record->usuarioCreador)->name ?? 'Sin usuario' }}</span>
                         </div>
-                        <div class="credito-info-item">
-                            <span class="credito-label">Abonos</span>
-                            <span class="credito-value">S/ {{ number_format($totalAbonado, 2) }}</span>
-                        </div>
-                        <div class="credito-info-item">
-                            <span class="credito-label">Saldo</span>
-                            <span class="credito-value">S/ {{ number_format($record->saldo_actual, 2) }}</span>
-                        </div>
-                        <div class="credito-info-item">
-                            <span class="credito-label">Interes %</span>
-                            <span class="credito-value">{{ number_format($record->porcentaje_interes) }}%</span>
-                        </div>
-                        <div class="credito-info-item">
-                            <span class="credito-label">Dias Transcurridos</span>
-                            <span class="credito-value">{{ $diasTranscurridos }}</span>
-                        </div>
-                        <div class="credito-info-item">
-                            <span class="credito-label">Usuario que creó</span>
-                            <span class="credito-value">{{ optional($record->usuarioCreador)->name ?? '---' }}</span>
-                        </div>
-                        <div class="credito-info-item">
-                            <span class="credito-label">Fecha Préstamo</span>
-                            <span class="credito-value">{{ $record->fecha_credito->format('d/m/Y') }}</span>
-                        </div>
+                    </div>
+                    @if($record->conceptosCredito && $record->conceptosCredito->count() > 0)
+                    <div class="credito-detalle">
+                        <strong>Detalle:</strong>
+                        {{ $record->conceptosCredito->map(fn($c) => "{$c->tipo_concepto}: S/ " . number_format($c->monto, 2))->join(' | ') }}
+                    </div>
+                    @endif
+                    <div class="credito-actions">
+                        @php
+                        // Verificar si el crédito tiene abonos
+                        $tieneAbonos = $record->abonos()->exists();
+                        @endphp
+
+                        {{-- Siempre mostrar Ver Historial (accede por crédito específico) --}}
+                        <a href="{{ route('filament.resources.creditos.historial-credito', ['credito' => $record->id_credito]) }}"
+                            class="credito-action-btn btn-primary">
+                            Ver Historial
+                        </a>
+
+                        @if(!$tieneAbonos && (auth()->user()?->can('Eliminar Creditos') ?? false))
+                        {{-- Si no tiene abonos, también mostrar botón para eliminar --}}
+                        <button type="button"
+                            x-on:click="deleteCreditoId = {{ $record->id_credito }}; showDeleteModal = true"
+                            class="credito-action-btn btn-danger">
+                            Eliminar
+                        </button>
+                        @endif
+                        @if($record->conceptosCredito->where('foto_comprobante', '!=', null)->isNotEmpty())
+                        <button class="credito-action-btn btn-secondary"
+                            onclick="Livewire.emit('openModal', 'modal-comprobantes', {{ json_encode(['creditoId' => $record->id_credito]) }})">
+                            Ver Comprobantes
+                        </button>
+                        @endif
                     </div>
                 </div>
             </div>
@@ -381,6 +331,5 @@
             {{-- Aquí se renderiza la tabla original de Filament --}}
             {{ $this->table }}
         </div>
-
-        <script></script>
+    </div>
 </x-filament::page>
