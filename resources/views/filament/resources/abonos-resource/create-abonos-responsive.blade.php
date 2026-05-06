@@ -158,9 +158,9 @@
         }
 
         .abono-phone-summary__name {
-            color: #6b7280;
-            font-size: 15px;
-            font-weight: 700;
+            color: #1e293b;
+            font-size: 18px;
+            font-weight: 800;
         }
 
         .abono-phone-summary__toggle {
@@ -173,11 +173,11 @@
         }
 
         .abono-phone-summary__row {
-            border-bottom: 1px solid #eceff3;
+            border-bottom: 1px solid #f1f5f9;
             display: grid;
             gap: 8px;
             grid-template-columns: 1fr auto;
-            padding: 1px 0;
+            padding: 4px 0;
         }
 
         .abono-phone-summary__row:last-child {
@@ -186,79 +186,143 @@
         }
 
         .abono-phone-summary__row--compact .abono-phone-summary__label {
-            color: #6b7280;
-            font-size: 13px;
+            color: #64748b;
+            font-size: 14px;
             font-weight: 600;
         }
 
         .abono-phone-summary__row--compact .abono-phone-summary__value {
-            font-size: 14px;
+            font-size: 18px;
         }
 
         .abono-phone-summary__label {
-            color: #9ca3af;
-            font-size: 13px;
+            color: #64748b;
+            font-size: 14px;
+            font-weight: 600;
         }
 
         .abono-phone-summary__value {
-            color: #111827;
-            font-size: 14px;
-            font-weight: 700;
+            color: #0f172a;
+            font-size: 18px;
+            font-weight: 800;
             text-align: right;
         }
 
         .abono-phone-summary__value--danger {
-            color: #dc2626;
+            color: #ef4444;
+        }
+
+        /* Estilos para el selector de tipo de pago como chips */
+        .payment-methods-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+            gap: 8px;
+            margin-bottom: 15px;
+        }
+
+        .payment-method-chip {
+            background: #f8fafc;
+            border: 1.5px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 8px 4px;
+            text-align: center;
+            font-size: 12px;
+            font-weight: 700;
+            color: #64748b;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+        }
+
+        .payment-method-chip.active {
+            background: #e0f2fe;
+            border-color: #0ea5e9;
+            color: #0369a1;
+            box-shadow: 0 2px 4px rgba(14, 165, 233, 0.15);
+        }
+
+        .payment-method-chip i, .payment-method-chip svg {
+            font-size: 18px;
         }
 
         .abono-phone-payment {
-            border-left: 5px solid #4b5563;
-            padding-left: 12px;
-        }
-
-        .abono-phone-payment .abono-phone-field:first-child {
-            margin-top: 2px;
+            border-left: 6px solid #0ea5e9;
+            padding-left: 14px;
+            background: #fff;
+            position: relative;
         }
 
         .abono-phone-payment__label {
-            color: #6b7280;
-            font-size: 13px;
-            margin-bottom: 8px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background: #f1f5f9;
+            color: #475569;
+            font-size: 16px;
+            font-weight: 900;
+            padding: 8px 24px;
+            border-radius: 12px;
+            margin: 0 auto 5px; /* Reducido de 20px a 5px */
             text-align: center;
+            text-transform: uppercase;
+            letter-spacing: 0.15em;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            width: fit-content;
+        }
+
+        .label-efectivo { background: #22c55e; color: #ffffff; border: none; }
+        .label-yape { background: #a855f7; color: #ffffff; border: none; }
+        .label-abono { background: #0ea5e9; color: #ffffff; border: none; }
+
+        .abono-phone-payment-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
         }
 
         .abono-phone-payment__amount {
             align-items: center;
             display: grid;
-            gap: 12px;
-            grid-template-columns: 42px 1fr 42px;
-            margin-bottom: 14px;
+            gap: 15px;
+            grid-template-columns: 50px 1fr 50px;
+            margin-bottom: 18px;
         }
 
         .abono-phone-payment__circle {
             align-items: center;
             background: #0ea5e9;
-            border-radius: 9999px;
+            border-radius: 12px;
             color: #fff;
             display: inline-flex;
-            font-size: 20px;
-            font-weight: 700;
-            height: 36px;
+            font-size: 24px;
+            font-weight: 800;
+            height: 44px;
             justify-content: center;
             text-decoration: none;
-            width: 36px;
+            width: 44px;
+            box-shadow: 0 4px 6px -1px rgba(14, 165, 233, 0.2);
         }
 
         .abono-phone-payment__value {
             background: transparent;
             border: none;
-            border-bottom: 1px solid #d1d5db;
+            border-bottom: 3px solid #e2e8f0;
             color: #0ea5e9;
-            font-size: 32px;
-            font-weight: 700;
-            padding: 4px 0 8px;
+            font-size: 100px; /* Aumentado de 64px a 84px */
+            font-weight: 900;
+            padding: 0;
             text-align: center;
             width: 100%;
+            transition: border-color 0.3s;
+        }
+
+        .abono-phone-payment__value:focus {
+            border-bottom-color: #0ea5e9;
+            outline: none;
         }
 
         .abono-phone-payment__actions {
@@ -697,18 +761,14 @@
                         </svg>
                     </button>
                     <div class="abono-phone-summary__rows">
-                        <div class="abono-phone-summary__row abono-phone-summary__row--compact">
-                            <span class="abono-phone-summary__label">Dias transcurridos</span>
-                            <span class="abono-phone-summary__value abono-phone-summary__value--danger">{{ $summary['dias_transcurridos'] }}</span>
-                        </div>
                         @if($this->mobileSummaryExpanded)
+                            <div class="abono-phone-summary__row">
+                                <span class="abono-phone-summary__label">Dias de Plazo (Term)</span>
+                                <span class="abono-phone-summary__value">{{ $summary['dias'] }}</span>
+                            </div>
                             <div class="abono-phone-summary__row">
                                 <span class="abono-phone-summary__label">Documento</span>
                                 <span class="abono-phone-summary__value">{{ $summary['documento'] }}</span>
-                            </div>
-                            <div class="abono-phone-summary__row">
-                                <span class="abono-phone-summary__label">Fecha Credito</span>
-                                <span class="abono-phone-summary__value">{{ $summary['fecha_credito'] }}</span>
                             </div>
                             <div class="abono-phone-summary__row">
                                 <span class="abono-phone-summary__label">Fecha Vencimiento</span>
@@ -719,40 +779,69 @@
                                 <span class="abono-phone-summary__value">{{ $summary['ultimo_pago'] }}</span>
                             </div>
                             <div class="abono-phone-summary__row">
-                                <span class="abono-phone-summary__label">Valor Credito</span>
-                                <span class="abono-phone-summary__value">S/ {{ number_format($summary['valor_credito'], 2) }}</span>
+                                <span class="abono-phone-summary__label">Total abonado</span>
+                                <span class="abono-phone-summary__value">S/ {{ number_format($summary['total_abonado'], 2) }}</span>
+                            </div>
+                            <div class="abono-phone-summary__row">
+                                <span class="abono-phone-summary__label">Cuota</span>
+                                <span class="abono-phone-summary__value">S/ {{ number_format($summary['cuota'], 2) }}</span>
+                            </div>
+                            <div class="abono-phone-summary__row">
+                                <span class="abono-phone-summary__label">Pagadas</span>
+                                <span class="abono-phone-summary__value">{{ $summary['pagadas'] }}</span>
+                            </div>
+                            <div class="abono-phone-summary__row">
+                                <span class="abono-phone-summary__label">Pendientes</span>
+                                <span class="abono-phone-summary__value">{{ $summary['pendientes'] }}</span>
+                            </div>
+                            <div class="abono-phone-summary__row">
+                                <span class="abono-phone-summary__label">Atrasadas</span>
+                                <span class="abono-phone-summary__value">{{ $summary['atrasadas'] }}</span>
                             </div>
                         @endif
                         <div class="abono-phone-summary__row abono-phone-summary__row--compact">
-                            <span class="abono-phone-summary__label">Saldo</span>
-                                <span class="abono-phone-summary__value">S/ {{ number_format($summary['saldo'], 2) }}</span>
+                            <span class="abono-phone-summary__label">Dias vencidos</span>
+                            <span class="abono-phone-summary__value {{ ($summary['dias_vencidos'] ?? 0) > 0 ? 'abono-phone-summary__value--danger' : '' }}">{{ $summary['dias_vencidos'] }}</span>
                         </div>
                         <div class="abono-phone-summary__row abono-phone-summary__row--compact">
-                            <span class="abono-phone-summary__label">Cuota</span>
-                                <span class="abono-phone-summary__value">S/ {{ number_format($summary['cuota'], 2) }}</span>
+                            <span class="abono-phone-summary__label">Capital</span>
+                            <span class="abono-phone-summary__value">S/ {{ number_format($summary['valor_credito'], 2) }}</span>
                         </div>
-                        <div class="abono-phone-summary__row">
-                            <span class="abono-phone-summary__label">Pagadas</span>
-                            <span class="abono-phone-summary__value">{{ $summary['pagadas'] }}</span>
+                        <div class="abono-phone-summary__row abono-phone-summary__row--compact">
+                            <span class="abono-phone-summary__label">Abonos</span>
+                            <span class="abono-phone-summary__value">{{ $summary['abonos'] }}</span>
                         </div>
-                        <div class="abono-phone-summary__row">
-                            <span class="abono-phone-summary__label">Pendientes</span>
-                            <span class="abono-phone-summary__value">{{ $summary['pendientes'] }}</span>
+                        <div class="abono-phone-summary__row abono-phone-summary__row--compact">
+                            <span class="abono-phone-summary__label">Saldo</span>
+                            <span class="abono-phone-summary__value">S/ {{ number_format($summary['saldo'], 2) }}</span>
                         </div>
-                        <div class="abono-phone-summary__row">
-                            <span class="abono-phone-summary__label">Atrasadas</span>
-                            <span class="abono-phone-summary__value">{{ $summary['atrasadas'] }}</span>
+                        <div class="abono-phone-summary__row abono-phone-summary__row--compact">
+                            <span class="abono-phone-summary__label">Interes %</span>
+                            <span class="abono-phone-summary__value">{{ rtrim(rtrim(number_format($summary['porcentaje'], 2, '.', ''), '0'), '.') }}%</span>
+                        </div>
+                        <div class="abono-phone-summary__row abono-phone-summary__row--compact">
+                            <span class="abono-phone-summary__label">Dias Transcurridos</span>
+                            <span class="abono-phone-summary__value">{{ $summary['dias_transcurridos'] }}</span>
+                        </div>
+                        <div class="abono-phone-summary__row abono-phone-summary__row--compact">
+                            <span class="abono-phone-summary__label">Usuario que creó</span>
+                            <span class="abono-phone-summary__value">{{ $summary['usuario_creador'] }}</span>
+                        </div>
+                        <div class="abono-phone-summary__row abono-phone-summary__row--compact">
+                            <span class="abono-phone-summary__label">Fecha Préstamo</span>
+                            <span class="abono-phone-summary__value">{{ $summary['fecha_credito'] }}</span>
                         </div>
                     </div>
                 </div>
 
                 <div class="abono-phone-card abono-phone-payment">
+                    {{-- Selector de tipo de pago restaurado a select --}}
                     @if($this->shouldShowMobileTipoConceptoSelector())
                         <div class="abono-phone-field">
-                            <label for="mobile-tipo-concepto">Tipo concepto</label>
+                            <label for="mobile-tipo-concepto" class="abono-phone-payment__label">Cambiar Método de Pago</label>
                             <select
                                 id="mobile-tipo-concepto"
-                                wire:model="data.conceptosabonos.0.tipo_concepto"
+                                wire:model.live="data.conceptosabonos.0.tipo_concepto"
                                 class="abono-phone-select"
                             >
                                 @foreach($this->getMobileTipoConceptoOptions() as $optionValue => $optionLabel)
@@ -761,7 +850,16 @@
                             </select>
                         </div>
                     @endif
-                    <div class="abono-phone-payment__label">Abono</div>
+                    <div class="abono-phone-payment-container">
+                        @php
+                            $montoLabel = method_exists($this, 'getMobileMontoLabel') ? $this->getMobileMontoLabel() : 'Abono';
+                            $labelClass = '';
+                            if (str_contains(strtolower($montoLabel), 'efectivo')) $labelClass = 'label-efectivo';
+                            elseif (str_contains(strtolower($montoLabel), 'yape')) $labelClass = 'label-yape';
+                            else $labelClass = 'label-abono';
+                        @endphp
+                        <div class="abono-phone-payment__label {{ $labelClass }}">{{ $montoLabel }}</div>
+                    </div>
                     <div class="abono-phone-payment__amount">
                         <button type="button" wire:click="decrementMobileAbono" class="abono-phone-payment__circle">-</button>
                         <input

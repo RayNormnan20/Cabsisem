@@ -230,7 +230,10 @@ class EditAbonos extends EditRecord
             return null;
         }
 
-        $pagadas = (int) $credito->abonos->where('es_devolucion', false)->count();
+        $abonos = (int) $credito->abonos->where('es_devolucion', false)->count();
+        $totalAbonado = (float) $credito->abonos
+            ->reduce(fn ($carry, $abono) => $carry + ($abono->es_devolucion ? -1 : 1) * (float) $abono->monto_abono, 0);
+        $pagadas = $abonos;
         $pendientes = max(0, (int) ($credito->numero_cuotas ?? 0) - $pagadas);
         $diasTranscurridos = $credito->fecha_credito
             ? max(0, Carbon::parse($credito->fecha_credito)->startOfDay()->diffInDays(now()->startOfDay()))
@@ -238,29 +241,37 @@ class EditAbonos extends EditRecord
         $fechaVencimientoVencida = $credito->fecha_vencimiento
             ? Carbon::parse($credito->fecha_vencimiento)->startOfDay()->lt(now()->startOfDay())
             : false;
+        $diasVencidos = 0;
         $atrasadas = 0;
 
         if ($credito->fecha_proximo_pago && Carbon::parse($credito->fecha_proximo_pago)->isPast()) {
+            $diasVencidos = Carbon::parse($credito->fecha_proximo_pago)->startOfDay()->diffInDays(now()->startOfDay());
             $atrasadas = min(
                 $pendientes,
-                Carbon::parse($credito->fecha_proximo_pago)->startOfDay()->diffInDays(now()->startOfDay())
+                $diasVencidos
             );
         }
 
         return [
             'nombre' => $cliente->nombre_completo,
             'dias_transcurridos' => $diasTranscurridos,
+            'dias_vencidos' => $diasVencidos,
             'documento' => $cliente->numero_documento ?: '-',
             'fecha_credito' => data_get($this->data, 'fecha_credito') ?: optional($credito->fecha_credito)->format('d M Y'),
             'fecha_vencimiento' => data_get($this->data, 'fecha_vencimiento') ?: optional($credito->fecha_vencimiento)->format('d M Y'),
             'fecha_vencimiento_vencida' => $fechaVencimientoVencida,
             'ultimo_pago' => optional($credito->abonos->first()?->fecha_pago)->format('d M Y') ?: '-',
             'valor_credito' => (float) $credito->valor_credito,
+            'porcentaje' => (float) $credito->porcentaje_interes,
+            'dias' => (int) ($credito->dias_plazo ?? 0),
             'saldo' => (float) data_get($this->data, 'saldo_anterior', $credito->saldo_actual),
+            'abonos' => $abonos,
+            'total_abonado' => $totalAbonado,
             'cuota' => (float) data_get($this->data, 'valor_cuota', $credito->valor_cuota),
             'pagadas' => $pagadas,
             'pendientes' => $pendientes,
             'atrasadas' => $atrasadas,
+            'usuario_creador' => $credito->usuarioCreador?->name ?? '---',
         ];
     }
 
@@ -282,6 +293,11 @@ class EditAbonos extends EditRecord
             'Abono sin firma Chis' => 'Abono sin firma Chis',
             'Abono no Registrado' => 'Abono no Registrado',
         ];
+    }
+
+    public function getMobileMontoLabel(): string
+    {
+        return $this->getCurrentMobileTipoConcepto() ?: 'Abono';
     }
 
     public function getCurrentMobileTipoConcepto(): ?string
