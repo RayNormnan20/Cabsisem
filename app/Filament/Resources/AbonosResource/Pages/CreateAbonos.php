@@ -114,8 +114,8 @@ class CreateAbonos extends CreateRecord
                 'fecha_credito' => $credito->fecha_credito->format('d/m/Y'),
                 'fecha_vencimiento' => $credito->fecha_vencimiento->format('d/m/Y'),
                 'saldo_anterior' => number_format($saldoMostrar, 2, '.', ''),
-                'monto_abono' => number_format($cuotaAMostrar, 2, '.', ''),
-                'valor_cuota' => number_format($cuotaAMostrar, 2, '.', ''),
+                'monto_abono' => $this->formatMobileAmountForInput($cuotaAMostrar),
+                'valor_cuota' => $this->formatMobileAmountForInput($cuotaAMostrar),
                 'cuota' => $credito->cuota_diaria,
                 'nombre_yape' => $nombreYape,
                 'id_yape_cliente' => null, // Asegurar que no hay YapeCliente seleccionado por defecto
@@ -159,6 +159,16 @@ class CreateAbonos extends CreateRecord
     public function getMobileSubmitLabel(): string
     {
         return 'PAGAR';
+    }
+
+    public function shouldShowMobileHeaderActions(): bool
+    {
+        return true;
+    }
+
+    public function shouldShowMobileInnerHeader(): bool
+    {
+        return true;
     }
 
     public function getResponsiveFormSubmitMethod(): string
@@ -486,8 +496,8 @@ class CreateAbonos extends CreateRecord
             $amount = min($amount, $this->getMobileMaxAbono());
         }
 
-        data_set($this->data, 'monto_abono', number_format($amount, 2, '.', ''));
-        data_set($this->data, 'conceptosabonos.0.monto', number_format($amount, 2, '.', ''));
+        data_set($this->data, 'monto_abono', $this->formatMobileAmountForInput($amount));
+        data_set($this->data, 'conceptosabonos.0.monto', $this->formatMobileAmountForInput($amount));
     }
 
     public function submitMobileAbono(): void
@@ -765,6 +775,17 @@ class CreateAbonos extends CreateRecord
     protected function syncMobileComprobantePreviewUrl(): void
     {
         $this->mobileComprobantePreviewUrl = $this->getMobileComprobanteUrl();
+    }
+
+    protected function formatMobileAmountForInput(float $amount): string
+    {
+        $amount = round($amount, 2);
+
+        if ((float) intval($amount) === $amount) {
+            return (string) intval($amount);
+        }
+
+        return rtrim(rtrim(number_format($amount, 2, '.', ''), '0'), '.');
     }
 
     protected function persistResponsiveComprobante(): void

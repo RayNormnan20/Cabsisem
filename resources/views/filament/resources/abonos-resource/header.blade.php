@@ -476,14 +476,9 @@ document.addEventListener('DOMContentLoaded', function() {
             
             // Escuchar eventos de abonos creados
             channel.listen('.abono.created', (data) => {
-                console.log('Abono creado:', data);
-                
                 // Mostrar notificación
                 if (typeof window.filament !== 'undefined' && window.filament.notify) {
                     window.filament.notify('success', data.message || 'Nuevo abono registrado');
-                } else {
-                    // Fallback para mostrar notificación
-                    console.log('Notificación:', data.message || 'Nuevo abono registrado');
                 }
                 
                 // Actualizar datos usando Livewire en lugar de recargar la página
@@ -492,7 +487,6 @@ document.addEventListener('DOMContentLoaded', function() {
                     if (typeof window.Livewire !== 'undefined') {
                         window.Livewire.emit('refreshComponent');
                         window.Livewire.emit('$refresh');
-                        console.log('Datos actualizados via Livewire');
                     }
                     
                     // Actualizar tabla si existe
@@ -508,7 +502,6 @@ document.addEventListener('DOMContentLoaded', function() {
                                 }
                             }
                         });
-                        console.log('Tablas Filament actualizadas');
                     }
                     
                     // Como último recurso, recargar solo si no hay Livewire
@@ -520,13 +513,9 @@ document.addEventListener('DOMContentLoaded', function() {
             
             // Escuchar eventos de abonos actualizados
             channel.listen('.abono.updated', (data) => {
-                console.log('Abono actualizado:', data);
-                
                 // Mostrar notificación
                 if (typeof window.filament !== 'undefined' && window.filament.notify) {
                     window.filament.notify('info', data.message || 'Abono actualizado');
-                } else {
-                    console.log('Notificación:', data.message || 'Abono actualizado');
                 }
                 
                 // Actualizar datos usando Livewire en lugar de recargar la página
@@ -535,7 +524,6 @@ document.addEventListener('DOMContentLoaded', function() {
                     if (typeof window.Livewire !== 'undefined') {
                         window.Livewire.emit('refreshComponent');
                         window.Livewire.emit('$refresh');
-                        console.log('Datos actualizados via Livewire');
                     }
                     
                     // Actualizar tabla si existe
@@ -551,7 +539,6 @@ document.addEventListener('DOMContentLoaded', function() {
                                 }
                             }
                         });
-                        console.log('Tablas Filament actualizadas');
                     }
                     
                     // Como último recurso, recargar solo si no hay Livewire
@@ -561,9 +548,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 }, 500);
             });
             
-            console.log('WebSocket listeners registrados para ruta:', rutaId);
-        } else {
-            console.log('No hay ruta seleccionada, no se pueden registrar listeners de WebSocket');
         }
     } else {
         console.error('Echo no está disponible. Verifica la configuración de WebSockets.');

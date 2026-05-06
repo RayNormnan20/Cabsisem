@@ -31,6 +31,7 @@ class EditAbonos extends EditRecord
     {
         parent::mount($record);
 
+        $this->normalizeResponsiveConceptosState();
         $this->metodo_pago = data_get($this->data, 'conceptosabonos.0.tipo_concepto');
         $this->syncMobileComprobantePreviewUrl();
         
@@ -56,6 +57,16 @@ class EditAbonos extends EditRecord
 
     protected function mutateFormDataBeforeFill(array $data): array
     {
+        if (isset($data['conceptosabonos']) && is_array($data['conceptosabonos'])) {
+            $data['conceptosabonos'] = array_values(array_filter(
+                $data['conceptosabonos'],
+                fn (array $concepto): bool => filled($concepto['tipo_concepto'] ?? null)
+                    || filled($concepto['monto'] ?? null)
+                    || filled($concepto['foto_comprobante'] ?? null)
+                    || filled($concepto['referencia'] ?? null)
+            ));
+        }
+
         $credito = Creditos::find($data['id_credito'] ?? null);
 
         if ($credito) {
@@ -71,7 +82,52 @@ class EditAbonos extends EditRecord
             $data['activar_segundo_recorrido'] = $credito->segundo_recorrido ?? false;
         }
 
+        if (isset($data['monto_abono'])) {
+            $data['monto_abono'] = $this->formatMobileAmountForInput((float) $data['monto_abono']);
+        }
+
+        if (isset($data['conceptosabonos'][0]['monto'])) {
+            $data['conceptosabonos'][0]['monto'] = $this->formatMobileAmountForInput((float) $data['conceptosabonos'][0]['monto']);
+        }
+
         return $data;
+    }
+
+    protected function normalizeResponsiveConceptosState(): void
+    {
+        $conceptos = data_get($this->data, 'conceptosabonos', []);
+
+        if (! is_array($conceptos) || $conceptos === []) {
+            $recordConcepto = $this->record?->conceptosabonos()->first();
+
+            if (! $recordConcepto) {
+                return;
+            }
+
+            $conceptos = [[
+                'id_concepto_abono' => $recordConcepto->id_concepto_abono,
+                'tipo_concepto' => $recordConcepto->tipo_concepto,
+                'monto' => $this->formatMobileAmountForInput((float) $recordConcepto->monto),
+                'foto_comprobante' => $recordConcepto->foto_comprobante,
+                'referencia' => $recordConcepto->referencia,
+            ]];
+        } else {
+            $conceptos = array_values(array_filter(
+                $conceptos,
+                fn ($concepto) => is_array($concepto)
+                    && (
+                        filled($concepto['tipo_concepto'] ?? null)
+                        || filled($concepto['monto'] ?? null)
+                        || filled($concepto['foto_comprobante'] ?? null)
+                        || filled($concepto['referencia'] ?? null)
+                        || filled($concepto['id_concepto_abono'] ?? null)
+                    )
+            ));
+        }
+
+        if ($conceptos !== []) {
+            data_set($this->data, 'conceptosabonos', $conceptos);
+        }
     }
 
     public function getView(): string
@@ -89,6 +145,16 @@ class EditAbonos extends EditRecord
         return 'GUARDAR';
     }
 
+    public function shouldShowMobileHeaderActions(): bool
+    {
+        return false;
+    }
+
+    public function shouldShowMobileInnerHeader(): bool
+    {
+        return false;
+    }
+
     public function getResponsiveFormSubmitMethod(): string
     {
         return 'save';
@@ -101,8 +167,7 @@ class EditAbonos extends EditRecord
 
     public function shouldUseResponsiveCloseView(): bool
     {
-        return filled(data_get($this->data, 'id_cliente'))
-            && filled($this->getCurrentMobileTipoConcepto());
+        return true;
     }
 
     public function toggleMobileSummary(): void
@@ -218,7 +283,7 @@ class EditAbonos extends EditRecord
 
     public function shouldShowMobileComprobante(): bool
     {
-        return in_array($this->getCurrentMobileTipoConcepto(), ['Yape', 'Efectivo', 'Abono no Registrado'], true);
+        return true;
     }
 
     public function shouldShowMobileYapeCompletedFilter(): bool
@@ -347,8 +412,8 @@ class EditAbonos extends EditRecord
     {
         $amount = round($amount, 2);
 
-        data_set($this->data, 'monto_abono', number_format($amount, 2, '.', ''));
-        data_set($this->data, 'conceptosabonos.0.monto', number_format($amount, 2, '.', ''));
+        data_set($this->data, 'monto_abono', $this->formatMobileAmountForInput($amount));
+        data_set($this->data, 'conceptosabonos.0.monto', $this->formatMobileAmountForInput($amount));
     }
 
     protected function getMobileAbonoStep(): float
@@ -378,6 +443,12 @@ class EditAbonos extends EditRecord
 
         if (is_string($comprobante) && filled($comprobante)) {
             return asset('storage/' . $comprobante);
+        }
+
+        $recordComprobante = $this->record?->conceptosabonos()->value('foto_comprobante');
+
+        if (is_string($recordComprobante) && filled($recordComprobante)) {
+            return asset('storage/' . $recordComprobante);
         }
 
         return null;
@@ -571,6 +642,7 @@ class EditAbonos extends EditRecord
         $path = $this->mobileComprobanteUpload->store('comprobantes/abonos', 'public');
 
         $conceptoAbono->update(['foto_comprobante' => $path]);
+        data_set($this->data, 'conceptosabonos.0.foto_comprobante', $path);
         $this->mobileComprobantePreviewUrl = asset('storage/' . $path);
 
         $this->mobileComprobanteUpload = null;
@@ -620,6 +692,17 @@ class EditAbonos extends EditRecord
     protected function syncMobileComprobantePreviewUrl(): void
     {
         $this->mobileComprobantePreviewUrl = $this->getMobileComprobanteUrl();
+    }
+
+    protected function formatMobileAmountForInput(float $amount): string
+    {
+        $amount = round($amount, 2);
+
+        if ((float) intval($amount) === $amount) {
+            return (string) intval($amount);
+        }
+
+        return rtrim(rtrim(number_format($amount, 2, '.', ''), '0'), '.');
     }
 
     private function puedeModificarAbono(Abonos $abono): bool

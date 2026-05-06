@@ -5,6 +5,10 @@
         $responsiveFormSubmitMethod = method_exists($this, 'getResponsiveFormSubmitMethod')
             ? $this->getResponsiveFormSubmitMethod()
             : 'create';
+        $showMobileInnerHeader = ! method_exists($this, 'shouldShowMobileInnerHeader')
+            || $this->shouldShowMobileInnerHeader();
+        $showMobileHeaderActions = ! method_exists($this, 'shouldShowMobileHeaderActions')
+            || $this->shouldShowMobileHeaderActions();
     @endphp
 
     <style>
@@ -20,7 +24,7 @@
             display: block;
         }
 
-        @media (max-width: 767px) {
+        @media (max-width: 1024px) {
             .abono-create-mobile.active {
                 display: block;
             }
@@ -35,6 +39,10 @@
             border-radius: 18px;
             overflow: hidden;
             padding-top: 0;
+        }
+
+        .abono-phone-shell--without-header .abono-phone-card:first-of-type {
+            margin-top: 14px;
         }
 
         .abono-phone-header {
@@ -103,6 +111,10 @@
             color: #6b7280;
             font-size: 15px;
             font-weight: 700;
+        }
+
+        .abono-phone-summary__toggle {
+            color: #0ea5e9;
         }
 
         .abono-phone-summary__rows {
@@ -196,28 +208,28 @@
 
         .abono-phone-payment__actions {
             display: grid;
-            gap: 10px;
-            grid-template-columns: 54px 1fr;
+            gap: 8px;
+            grid-template-columns: 52px 1fr;
             margin-bottom: 10px;
         }
 
         .abono-phone-payment__history {
             align-items: center;
-            background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
-            border: 1px solid #dbe3ee;
-            border-radius: 10px;
-            box-shadow: 0 4px 10px rgba(15, 23, 42, 0.14);
-            color: #3b82f6;
+            background: linear-gradient(180deg, #f8fafc 0%, #eef2f7 100%);
+            border: 1px solid #d6dde8;
+            border-radius: 6px;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 1px 3px rgba(15, 23, 42, 0.12);
+            color: #1d9bf0;
             display: inline-flex;
             justify-content: center;
-            min-height: 48px;
+            min-height: 44px;
             text-decoration: none;
             transition: transform 0.18s ease, box-shadow 0.18s ease;
         }
 
         .abono-phone-payment__history svg {
-            height: 19px;
-            width: 19px;
+            height: 18px;
+            width: 18px;
         }
 
         .abono-phone-payment__history:active {
@@ -226,14 +238,19 @@
 
         .abono-phone-payment__pay {
             align-items: center;
-            background: #0ea5e9;
-            border-radius: 8px;
+            background: linear-gradient(180deg, #1da1f2 0%, #1696e8 100%);
+            border: 1px solid #1489d4;
+            border-radius: 4px;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
             color: #fff;
             display: inline-flex;
-            font-size: 15px;
-            font-weight: 600;
+            font-size: 13px;
+            font-weight: 700;
             justify-content: center;
-            min-height: 48px;
+            letter-spacing: 0.28em;
+            min-height: 44px;
+            padding: 0 14px;
+            text-transform: uppercase;
         }
 
         .abono-phone-payment__pay[disabled] {
@@ -585,34 +602,38 @@
             x-on:mobile-comprobante-upload-state.window="isUploadingComprobante = !!$event.detail.uploading"
             class="abono-create-mobile {{ $this->shouldUseResponsiveCloseView() ? 'active' : '' }}"
         >
-            <div class="abono-phone-shell">
-            <div class="abono-phone-header">
-                <div class="abono-phone-header__title">{{ method_exists($this, 'getMobilePageTitle') ? $this->getMobilePageTitle() : 'Crear Abono' }}</div>
-                <div class="abono-phone-header__actions">
-                    <span class="abono-phone-header__action">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5h2l3.6 7.59a1 1 0 00.88.55h5.84a1 1 0 00.88-.55L20 5h2" />
-                        </svg>
-                    </span>
-                    <span class="abono-phone-header__action">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-10h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                        </svg>
-                    </span>
-                    <span class="abono-phone-header__action">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a2 2 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                        </svg>
-                    </span>
+            <div class="abono-phone-shell {{ $showMobileInnerHeader ? '' : 'abono-phone-shell--without-header' }}">
+            @if($showMobileInnerHeader)
+                <div class="abono-phone-header">
+                    <div class="abono-phone-header__title">{{ method_exists($this, 'getMobilePageTitle') ? $this->getMobilePageTitle() : 'Crear Abono' }}</div>
+                    @if($showMobileHeaderActions)
+                        <div class="abono-phone-header__actions">
+                            <span class="abono-phone-header__action">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5h2l3.6 7.59a1 1 0 00.88.55h5.84a1 1 0 00.88-.55L20 5h2" />
+                                </svg>
+                            </span>
+                            <span class="abono-phone-header__action">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-10h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                </svg>
+                            </span>
+                            <span class="abono-phone-header__action">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a2 2 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                                </svg>
+                            </span>
+                        </div>
+                    @endif
                 </div>
-            </div>
+            @endif
 
             @if($summary)
                 <div class="abono-phone-card">
                     <button type="button" wire:click="toggleMobileSummary" class="abono-phone-summary__head">
                         <div class="abono-phone-summary__name">{{ $summary['nombre'] }}</div>
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="abono-phone-summary__toggle h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             @if($this->mobileSummaryExpanded)
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7" />
                             @else
@@ -792,7 +813,8 @@
                     @if($this->shouldShowMobileComprobante())
                         <div
                             class="abono-phone-field"
-                            x-data="{ previewComprobanteUrl: @entangle('mobileComprobantePreviewUrl'), isUploading: false }"
+                            x-data="{ previewComprobanteUrl: @entangle('mobileComprobantePreviewUrl'), initialPreviewComprobanteUrl: @js($this->getMobileComprobanteUrl()), isUploading: false }"
+                            x-init="if (!previewComprobanteUrl && initialPreviewComprobanteUrl) previewComprobanteUrl = initialPreviewComprobanteUrl"
                             x-on:livewire-upload-start="isUploading = true; previewComprobanteUrl = null; $dispatch('mobile-comprobante-upload-state', { uploading: true })"
                             x-on:livewire-upload-finish="isUploading = false; $dispatch('mobile-comprobante-upload-state', { uploading: false })"
                             x-on:livewire-upload-error="isUploading = false; $dispatch('mobile-comprobante-upload-state', { uploading: false })"
