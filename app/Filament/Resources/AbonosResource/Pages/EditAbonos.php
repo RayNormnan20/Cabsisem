@@ -564,9 +564,9 @@ class EditAbonos extends EditRecord
         }
         
         // Si no viene del historial, regresar a la vista normal de abonos con filtro de cliente
-        return $this->getResource()::getUrl('index', [
-            'cliente_id' => $this->record->id_cliente
-        ]);
+        session()->put('abonos_cliente_id', $this->record->id_cliente);
+
+        return $this->getResource()::getUrl('index');
     }
 
     protected function beforeSave(): void

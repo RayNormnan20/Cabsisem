@@ -921,8 +921,8 @@ class CreateAbonos extends CreateRecord
 
     protected function getRedirectUrl(): string
     {
-        return $this->getResource()::getUrl('index', [
-            'cliente_id' => $this->record->id_cliente
-        ]);
+        session()->put('abonos_cliente_id', $this->record->id_cliente);
+
+        return $this->getResource()::getUrl('index');
     }
 }

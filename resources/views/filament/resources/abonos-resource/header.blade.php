@@ -283,53 +283,84 @@
 
     </div>
     <!-- Información del cliente seleccionado -->
-    @if($clienteId ?? null)
+    @if(!empty($clienteId))
     @php
     $rutaId = session('selected_ruta_id');
     $cliente = \App\Models\Clientes::withCount(['creditos', 'abonos'])
-    ->where('id_cliente', $clienteId ?? null)
+    ->where('id_cliente', $clienteId)
     ->when($rutaId, function($query) use ($rutaId) {
     return $query->where('id_ruta', $rutaId);
     })
     ->first();
     @endphp
     @if($cliente)
-    <div class="bg-white dark:bg-gray-700 p-4 rounded-lg shadow border border-gray-200 dark:border-gray-600">
-        <div class="flex justify-between items-center">
-            <div>
-                <h3 class="text-lg font-bold text-gray-800 dark:text-gray-100">{{ $cliente->nombre_completo }}</h3>
-                <p class="text-sm text-gray-600 dark:text-gray-300">DNI: {{ $cliente->numero_documento }}</p>
+    @php
+        $creditoActivo = \App\Models\Creditos::where('id_cliente', $clienteId)
+            ->where('saldo_actual', '>', 0)
+            ->orderByDesc('fecha_credito')
+            ->first();
+    @endphp
+    <div class="bg-white dark:bg-gray-800 p-2.5 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+        <div class="flex flex-col gap-2">
+            <div class="flex justify-between items-center md:hidden">
+                <div class="flex items-center gap-2">
+                    <h3 class="text-sm font-bold text-gray-900 dark:text-white truncate max-w-[150px] sm:max-w-none leading-none">{{ $cliente->nombre_completo }}</h3>
+                    <span class="flex h-2 w-2 rounded-full {{ $cliente->activo ? 'bg-green-500' : 'bg-red-500' }}" title="{{ $cliente->activo ? 'Activo' : 'Inactivo' }}"></span>
+                    <span class="text-[10px] font-bold uppercase tracking-tighter {{ $cliente->activo ? 'text-green-600' : 'text-red-600' }} leading-none">ACTIVO</span>
+                </div>
+                
+                <div class="flex items-center gap-1">
+                    <button type="button"
+                        wire:click="exportExcel"
+                        class="p-1 text-gray-400 hover:text-blue-600 transition-colors"
+                        title="Exportar">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                    </button>
+                    <button type="button"
+                        wire:click="toggleCreditos"
+                        class="flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold uppercase transition-all {{ ($mostrarCreditos ?? false) ? 'bg-blue-600 text-white shadow-sm' : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300 hover:bg-gray-200' }}">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>
+                        <span>{{ ($mostrarCreditos ?? false) ? 'CERRAR' : 'CRÉDITOS' }}</span>
+                    </button>
+                </div>
             </div>
-            <div class="text-right">
-                <p class="text-sm text-gray-900 dark:text-gray-100">
-                    <span class="font-medium">Créditos:</span> {{ $cliente->creditos_count }}
-                </p>
-                <p class="text-sm text-gray-900 dark:text-gray-100">
-                    <span class="font-medium">Abonos:</span> {{ $cliente->abonos_count }}
-                </p>
-                <p class="text-sm text-gray-900 dark:text-gray-100">
-                    <span class="font-medium">Estado:</span>
-                    <span class="{{ $cliente->activo ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400' }}">
-                        {{ $cliente->activo ? 'Activo' : 'Inactivo' }}
-                    </span>
-                </p>
+
+            @if($creditoActivo && !($mostrarCreditos ?? false))
+            <div class="p-2 bg-gray-50 dark:bg-gray-900/40 rounded-lg border border-gray-100 dark:border-gray-700">
+                <div class="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px]">
+                    <div class="flex justify-between items-center border-b border-gray-100 dark:border-gray-800 pb-0.5">
+                        <span class="text-gray-500 dark:text-gray-400 font-medium">Fecha Inicio</span>
+                        <span class="text-gray-900 dark:text-gray-100 font-bold">{{ $creditoActivo->fecha_credito->format('d/m/Y') }}</span>
+                    </div>
+                    <div class="flex justify-between items-center border-b border-gray-100 dark:border-gray-800 pb-0.5">
+                        <span class="text-gray-500 dark:text-gray-400 font-medium">Vencimiento</span>
+                        <span class="text-red-600 font-extrabold">{{ $creditoActivo->fecha_vencimiento->format('d/m/Y') }}</span>
+                    </div>
+                    <div class="flex justify-between items-center border-b border-gray-100 dark:border-gray-800 pb-0.5">
+                        <span class="text-gray-500 dark:text-gray-400 font-medium">Días trans.</span>
+                        <span class="bg-red-50 text-red-700 px-1 py-0.5 rounded font-extrabold">{{ now()->startOfDay()->diffInDays($creditoActivo->fecha_credito->startOfDay()) }}</span>
+                    </div>
+                    <div class="flex justify-between items-center border-b border-gray-100 dark:border-gray-800 pb-0.5">
+                        <span class="text-gray-500 dark:text-gray-400 font-medium">Interés</span>
+                        <span class="text-gray-900 dark:text-gray-100 font-bold">{{ number_format($creditoActivo->porcentaje_interes) }}%</span>
+                    </div>
+                    <div class="flex justify-between items-center border-b border-gray-100 dark:border-gray-800 pb-0.5">
+                        <span class="text-gray-500 dark:text-gray-400 font-medium">Capital</span>
+                        <span class="text-gray-900 dark:text-gray-100 font-bold">S/{{ number_format($creditoActivo->valor_credito, 2) }}</span>
+                    </div>
+                    <div class="flex justify-between items-center border-b border-gray-100 dark:border-gray-800 pb-0.5">
+                        <span class="text-gray-500 dark:text-gray-400 font-medium">Saldo</span>
+                        <span class="text-red-600 font-extrabold">S/{{ number_format($creditoActivo->saldo_actual, 2) }}</span>
+                    </div>
+                    <div class="flex justify-between items-center col-span-2 pt-1">
+                        <span class="text-gray-400 dark:text-gray-500 font-bold uppercase text-[9px] tracking-tight">CUOTA DIARIA</span>
+                        <span class="text-blue-600 dark:text-blue-400 font-black text-sm">
+                            S/{{ number_format($creditoActivo->es_adicional ? $creditoActivo->porcentaje_interes : $creditoActivo->valor_cuota, 2) }}
+                        </span>
+                    </div>
+                </div>
             </div>
-        </div>
-
-        <!-- Acciones rápidas: solo visibles en vista responsive (móvil) -->
-        <div class="mt-3 flex items-center gap-3 md:hidden">
-            <button type="button"
-                wire:click="exportExcel"
-                class="inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md text-sm">
-                Exportar
-            </button>
-
-            <button type="button"
-                wire:click="toggleCreditos"
-                @if(!($clienteId ?? null)) disabled @endif
-                class="inline-flex items-center px-4 py-2 rounded-md text-sm {{ ($clienteId ?? null) ? 'bg-primary-600 hover:bg-primary-700 text-white' : 'bg-gray-300 text-gray-600 cursor-not-allowed' }}">
-                Créditos
-            </button>
+            @endif
         </div>
     </div>
     @else

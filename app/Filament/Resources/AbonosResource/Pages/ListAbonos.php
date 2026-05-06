@@ -103,6 +103,9 @@ class ListAbonos extends ListRecords
                 $this->clienteId = $persistedClienteId;
                 // Uso único: limpiar la sesión después de restaurar
                 session()->forget('abonos_cliente_id');
+                
+                // Forzar el refresco de la tabla para aplicar el filtro
+                $this->emit('refreshAbonosTable');
             }
         }
 
