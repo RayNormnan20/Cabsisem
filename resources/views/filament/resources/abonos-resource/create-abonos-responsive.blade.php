@@ -817,7 +817,7 @@
                         </div>
                         <div class="abono-phone-summary__row abono-phone-summary__row--compact">
                             <span class="abono-phone-summary__label">Abonos</span>
-                            <span class="abono-phone-summary__value">{{ $summary['abonos'] }}</span>
+                            <span class="abono-phone-summary__value">S/ {{ number_format($summary['suma_abonos'], 2) }}</span>
                         </div>
                         <div class="abono-phone-summary__row abono-phone-summary__row--compact">
                             <span class="abono-phone-summary__label">Saldo</span>
@@ -832,11 +832,11 @@
                             <span class="abono-phone-summary__value">{{ $summary['dias_transcurridos'] }}</span>
                         </div>
                         <div class="abono-phone-summary__row abono-phone-summary__row--compact">
-                            <span class="abono-phone-summary__label">Usuario que creó</span>
+                            <span class="abono-phone-summary__label">Usuario</span>
                             <span class="abono-phone-summary__value">{{ $summary['usuario_creador'] }}</span>
                         </div>
                         <div class="abono-phone-summary__row abono-phone-summary__row--compact">
-                            <span class="abono-phone-summary__label">Fecha Préstamo</span>
+                            <span class="abono-phone-summary__label">Fecha</span>
                             <span class="abono-phone-summary__value">{{ $summary['fecha_credito'] }}</span>
                         </div>
                     </div>

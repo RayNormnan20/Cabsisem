@@ -272,6 +272,7 @@ class EditAbonos extends EditRecord
             'pendientes' => $pendientes,
             'atrasadas' => $atrasadas,
             'usuario_creador' => $credito->usuarioCreador?->name ?? '---',
+            'suma_abonos' => $credito->abonos->where('es_devolucion', false)->sum('monto_abono'),
         ];
     }
 
