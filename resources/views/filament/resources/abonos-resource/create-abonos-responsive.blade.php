@@ -34,6 +34,55 @@
             }
         }
 
+        @media (min-width: 430px) and (max-width: 1024px) {
+            .abono-create-mobile.active .abono-phone-header__title {
+                font-size: 15px;
+            }
+
+            .abono-create-mobile.active .abono-phone-card {
+                padding: 14px 16px;
+            }
+
+            .abono-create-mobile.active .abono-phone-summary__name {
+                font-size: 17px;
+            }
+
+            .abono-create-mobile.active .abono-phone-summary__label {
+                font-size: 14px;
+            }
+
+            .abono-create-mobile.active .abono-phone-summary__value {
+                font-size: 16px;
+            }
+
+            .abono-create-mobile.active .abono-phone-payment__label {
+                font-size: 14px;
+            }
+
+            .abono-create-mobile.active .abono-phone-payment__circle {
+                font-size: 22px;
+                height: 42px;
+                width: 42px;
+            }
+
+            .abono-create-mobile.active .abono-phone-payment__value {
+                font-size: 36px;
+            }
+
+            .abono-create-mobile.active .abono-phone-payment__pay {
+                font-size: 14px;
+                min-height: 48px;
+            }
+
+            .abono-create-mobile.active .abono-phone-payment__status-item,
+            .abono-create-mobile.active .abono-phone-switch-button,
+            .abono-create-mobile.active .abono-phone-input,
+            .abono-create-mobile.active .abono-phone-select,
+            .abono-create-mobile.active .abono-phone-textarea {
+                font-size: 15px;
+            }
+        }
+
         .abono-phone-shell {
             background: #f3f4f6;
             border-radius: 18px;
