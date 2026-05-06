@@ -9,18 +9,34 @@ use App\Models\ConceptoAbono;
 use App\Models\Creditos;
 use App\Models\Ruta;
 use App\Models\LogActividad;
+use App\Settings\GeneralSettings;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Session;
+use Livewire\TemporaryUploadedFile;
+use Carbon\Carbon;
 
 class CreateAbonos extends CreateRecord
 {
     protected static string $resource = AbonosResource::class;
+    protected static string $view = 'filament.resources.abonos-resource.create-abonos-responsive';
 
     public ?int $currentRutaId = null;
     public $cliente_id;
     public $clientes;
     public $metodo_pago; // Nueva propiedad para el método de pago
+    public bool $mobileSummaryExpanded = false;
+    public bool $mobileCommentsExpanded = false;
+    public bool $creatingAbono = false;
+    public bool $mobileSubmittingAbono = false;
+    public $mobileComprobanteUpload = null;
+    public bool $mobileComprobanteRemoved = false;
+    public ?string $mobileComprobantePreviewUrl = null;
+
+    public function getView(): string
+    {
+        return static::$view;
+    }
 
     public function mount(): void
     {
@@ -45,6 +61,8 @@ class CreateAbonos extends CreateRecord
         if ($this->cliente_id) {
             $this->cargarDatosCliente($this->cliente_id);
         }
+
+        $this->syncMobileComprobantePreviewUrl();
     }
 
     public function cargarDatosCliente($clienteId = null)
@@ -126,6 +144,473 @@ class CreateAbonos extends CreateRecord
             ]);
         }
     }
+
+    public function shouldUseResponsiveCloseView(): bool
+    {
+        return filled($this->cliente_id)
+            && filled($this->metodo_pago);
+    }
+
+    public function getMobilePageTitle(): string
+    {
+        return 'Crear Abono';
+    }
+
+    public function getMobileSubmitLabel(): string
+    {
+        return 'PAGAR';
+    }
+
+    public function getResponsiveFormSubmitMethod(): string
+    {
+        return 'create';
+    }
+
+    public function shouldShowMobileTipoConceptoSelector(): bool
+    {
+        return false;
+    }
+
+    public function toggleMobileSummary(): void
+    {
+        $this->mobileSummaryExpanded = ! $this->mobileSummaryExpanded;
+    }
+
+    public function toggleMobileComments(): void
+    {
+        $this->mobileCommentsExpanded = ! $this->mobileCommentsExpanded;
+    }
+
+    public function toggleMobileDevolucion(): void
+    {
+        $next = ! (bool) data_get($this->data, 'es_devolucion', false);
+
+        data_set($this->data, 'es_devolucion', $next);
+        $this->syncMobileAbonoState((float) data_get($this->data, 'monto_abono', 0));
+    }
+
+    public function confirmToggleMobileSegundoRecorrido(): void
+    {
+        $next = ! (bool) data_get($this->data, 'activar_segundo_recorrido', false);
+
+        data_set($this->data, 'activar_segundo_recorrido', $next);
+        $this->applyMobileSegundoRecorridoState($next);
+
+        /* ESTE DE ACA DECIDE SI VA A INDEX CUANDO SE ACTIVA EL SEGUNDO RECORRIDO DEL CREDITO 
+        DESDE LA VISTA DE ABONOS 
+        if ($next && $this->shouldUseResponsiveCloseView()) {
+            $this->redirect($this->getResource()::getUrl('index'));
+        }
+            */
+    }
+
+    public function getMobileSelectedClient(): ?Clientes
+    {
+        $clienteId = data_get($this->data, 'id_cliente', $this->cliente_id);
+
+        if (! $clienteId) {
+            return null;
+        }
+
+        return Clientes::find($clienteId);
+    }
+
+    public function getMobileSelectedCredit(): ?Creditos
+    {
+        $creditoId = data_get($this->data, 'id_credito');
+
+        $query = Creditos::query()->with(['abonos' => function ($query) {
+            $query->latest('fecha_pago');
+        }]);
+
+        if ($creditoId) {
+            return $query->find($creditoId);
+        }
+
+        $clienteId = data_get($this->data, 'id_cliente', $this->cliente_id);
+
+        if (! $clienteId) {
+            return null;
+        }
+
+        return $query
+            ->where('id_cliente', $clienteId)
+            ->where('saldo_actual', '>', 0)
+            ->first();
+    }
+
+    public function getMobileClientSummary(): ?array
+    {
+        $cliente = $this->getMobileSelectedClient();
+        $credito = $this->getMobileSelectedCredit();
+
+        if (! $cliente || ! $credito) {
+            return null;
+        }
+
+        $saldo = $this->calculateDisplayedSaldo($credito);
+        $cuota = $credito->es_adicional ? (float) $credito->porcentaje_interes : (float) $credito->valor_cuota;
+        $pagadas = (int) $credito->abonos->where('es_devolucion', false)->count();
+        $pendientes = max(0, (int) ($credito->numero_cuotas ?? 0) - $pagadas);
+        $atrasadas = 0;
+
+        if ($credito->fecha_proximo_pago && Carbon::parse($credito->fecha_proximo_pago)->isPast()) {
+            $atrasadas = Carbon::parse($credito->fecha_proximo_pago)->diffInDays(now());
+        }
+
+        return [
+            'nombre' => $cliente->nombre_completo,
+            'celular' => $cliente->celular ?: ($cliente->telefono ?: '-'),
+            'documento' => $cliente->numero_documento ?: '-',
+            'fecha_credito' => optional($credito->fecha_credito)->format('d M Y') ?: '-',
+            'fecha_vencimiento' => optional($credito->fecha_vencimiento)->format('d M Y') ?: '-',
+            'ultimo_pago' => optional($credito->abonos->first()?->fecha_pago)->format('d M Y') ?: '-',
+            'valor_credito' => (float) $credito->valor_credito,
+            'saldo' => $saldo,
+            'cuota' => $cuota,
+            'pagadas' => $pagadas,
+            'pendientes' => $pendientes,
+            'atrasadas' => $atrasadas,
+        ];
+    }
+
+    public function getMobileHistorialUrl(): ?string
+    {
+        $credito = $this->getMobileSelectedCredit();
+
+        return $credito
+            ? route('filament.resources.creditos.historial-credito', ['credito' => $credito->id_credito])
+            : null;
+    }
+
+    public function shouldShowMobileYapeSelector(): bool
+    {
+        return $this->getCurrentMobileTipoConcepto() === 'Yape';
+    }
+
+    public function shouldShowMobileComprobante(): bool
+    {
+        return in_array($this->getCurrentMobileTipoConcepto(), ['Yape', 'Efectivo', 'Abono no Registrado'], true);
+    }
+
+    public function shouldShowMobileYapeCompletedFilter(): bool
+    {
+        try {
+            $settings = app(GeneralSettings::class);
+
+            return ($settings->enable_yape_filter ?? true)
+                && $this->shouldShowMobileYapeSelector()
+                && ! (bool) data_get($this->data, 'es_devolucion', false);
+        } catch (\Exception $e) {
+            return $this->shouldShowMobileYapeSelector()
+                && ! (bool) data_get($this->data, 'es_devolucion', false);
+        }
+    }
+
+    public function shouldShowMobileDevolucionToggle(): bool
+    {
+        try {
+            $settings = app(GeneralSettings::class);
+
+            return $settings->enable_devolucion_filter ?? false;
+        } catch (\Exception $e) {
+            return false;
+        }
+    }
+
+    public function shouldShowMobileSegundoRecorridoToggle(): bool
+    {
+        try {
+            $settings = app(GeneralSettings::class);
+
+            return $settings->enable_segundo_recorrido_filter ?? false;
+        } catch (\Exception $e) {
+            return false;
+        }
+    }
+
+    public function getMobileTipoConceptoOptions(): array
+    {
+        return [
+            'Efectivo' => 'Efectivo',
+            'Yape' => 'Yape',
+            'Abono completar p.' => 'Abono completar p.',
+            'Abono sin firma Chis' => 'Abono sin firma Chis',
+            'otros egresos' => 'otros egresos',
+            'otro ingresos' => 'otro ingresos',
+            'Abono Sobrante COB' => 'Abono Sobrante COB',
+            'Abono Faltante COB' => 'Abono Faltante COB',
+            'Efectivo CLi. No Regis.' => 'Efectivo CLi. No Regis.',
+            'Entrega Caja COBRADOR' => 'Entrega Caja COBRADOR',
+            'Abono de Descuento' => 'Abono de Descuento',
+            'ENTREGA E.' => 'ENTREGA E.',
+            'Abono no Registrado' => 'Abono no Registrado',
+        ];
+    }
+
+    public function getCurrentMobileTipoConcepto(): ?string
+    {
+        return data_get($this->data, 'conceptosabonos.0.tipo_concepto', $this->metodo_pago);
+    }
+
+    public function getMobileYapeOptions(): array
+    {
+        $options = [];
+        $esDevolucion = (bool) data_get($this->data, 'es_devolucion', false);
+        $mostrarSoloCompletados = (bool) data_get($this->data, 'mostrar_solo_completados', false);
+        $clienteId = data_get($this->data, 'id_cliente', $this->cliente_id);
+
+        $yapeClientes = \App\Models\YapeCliente::query()
+            ->whereNotNull('nombre')
+            ->where('nombre', '!=', '')
+            ->with('abonos')
+            ->when($esDevolucion && $clienteId, fn ($query) => $query->where('id_cliente', $clienteId))
+            ->get();
+
+        foreach ($yapeClientes as $yapeCliente) {
+            $yapeadoReal = 0;
+
+            foreach ($yapeCliente->abonos as $abono) {
+                $yapeadoReal += $abono->es_devolucion ? -$abono->monto_abono : $abono->monto_abono;
+            }
+
+            $montoAjustado = (float) $yapeCliente->monto;
+
+            if ($esDevolucion) {
+                if ($yapeadoReal > $montoAjustado) {
+                    $exceso = $yapeadoReal - $montoAjustado;
+                    $options[$yapeCliente->id] = $yapeCliente->nombre . ' (Exceso: S/' . number_format($exceso, 2) . ')';
+                }
+                continue;
+            }
+
+            if ($mostrarSoloCompletados) {
+                if ($yapeadoReal >= $montoAjustado) {
+                    $options[$yapeCliente->id] = $yapeCliente->nombre;
+                }
+                continue;
+            }
+
+            if ($yapeadoReal < $montoAjustado) {
+                $options[$yapeCliente->id] = $yapeCliente->nombre;
+            }
+        }
+
+        asort($options);
+
+        $selected = data_get($this->data, 'nombres_yape_del_dia');
+        if ($selected && ! isset($options[$selected])) {
+            $yapeCliente = \App\Models\YapeCliente::find($selected);
+            if ($yapeCliente && $yapeCliente->nombre) {
+                $options[$selected] = $yapeCliente->nombre;
+            }
+        }
+
+        return $options;
+    }
+
+    public function decrementMobileAbono(): void
+    {
+        $current = (float) data_get($this->data, 'monto_abono', 0);
+        $step = $this->getMobileAbonoStep();
+        $next = max($step, $current - $step);
+
+        $this->syncMobileAbonoState($next);
+    }
+
+    public function incrementMobileAbono(): void
+    {
+        $current = (float) data_get($this->data, 'monto_abono', 0);
+        $step = $this->getMobileAbonoStep();
+        $max = $this->getMobileMaxAbono();
+        $next = min($max, $current + $step);
+
+        $this->syncMobileAbonoState($next);
+    }
+
+    public function updatedData($value, $key): void
+    {
+        if ($key === 'monto_abono') {
+            $this->syncMobileAbonoState((float) $value);
+            return;
+        }
+
+        if ($key === 'nombres_yape_del_dia') {
+            $yapeCliente = $value ? \App\Models\YapeCliente::find($value) : null;
+
+            data_set($this->data, 'id_yape_cliente', $yapeCliente?->id);
+            data_set($this->data, 'nombre_yape', $yapeCliente?->nombre ?? '');
+            $this->resetErrorBag('data.nombres_yape_del_dia');
+            return;
+        }
+
+        if ($key === 'conceptosabonos.0.tipo_concepto') {
+            $this->metodo_pago = $value;
+
+            if ($value !== 'Yape') {
+                data_set($this->data, 'nombres_yape_del_dia', null);
+                data_set($this->data, 'id_yape_cliente', null);
+                data_set($this->data, 'nombre_yape', '');
+                data_set($this->data, 'mostrar_solo_completados', false);
+                $this->resetErrorBag('data.nombres_yape_del_dia');
+            }
+
+            return;
+        }
+
+        if ($key === 'es_devolucion') {
+            $this->syncMobileAbonoState((float) data_get($this->data, 'monto_abono', 0));
+            return;
+        }
+
+        if ($key === 'activar_segundo_recorrido') {
+            $this->applyMobileSegundoRecorridoState((bool) $value);
+        }
+    }
+
+    protected function getMobileMaxAbono(): float
+    {
+        return max(0.01, (float) data_get($this->data, 'saldo_anterior', 0.01));
+    }
+
+    protected function getMobileAbonoStep(): float
+    {
+        return max(0.01, (float) data_get($this->data, 'valor_cuota', data_get($this->data, 'monto_abono', 0.01)));
+    }
+
+    protected function syncMobileAbonoState(float $amount): void
+    {
+        $amount = round($amount, 2);
+
+        if (! (bool) data_get($this->data, 'es_devolucion', false)) {
+            $amount = min($amount, $this->getMobileMaxAbono());
+        }
+
+        data_set($this->data, 'monto_abono', number_format($amount, 2, '.', ''));
+        data_set($this->data, 'conceptosabonos.0.monto', number_format($amount, 2, '.', ''));
+    }
+
+    public function submitMobileAbono(): void
+    {
+        if ($this->mobileSubmittingAbono) {
+            return;
+        }
+
+        if (! $this->validateResponsiveMobileRequirements()) {
+            $this->dispatchBrowserEvent('mobile-abono-submit-finished');
+            return;
+        }
+
+        $this->syncResponsiveConceptoState();
+        $this->dispatchBrowserEvent('mobile-abono-submit-started');
+        $this->mobileSubmittingAbono = true;
+
+        try {
+            $this->create();
+        } catch (\Throwable $exception) {
+            $this->mobileSubmittingAbono = false;
+            $this->dispatchBrowserEvent('mobile-abono-submit-finished');
+
+            throw $exception;
+        }
+    }
+
+    public function create(bool $another = false): void
+    {
+        if ($this->creatingAbono) {
+            return;
+        }
+
+        $this->creatingAbono = true;
+
+        try {
+            parent::create($another);
+        } catch (\Throwable $exception) {
+            $this->creatingAbono = false;
+            $this->mobileSubmittingAbono = false;
+            $this->dispatchBrowserEvent('mobile-abono-submit-finished');
+
+            throw $exception;
+        }
+    }
+
+    protected function applyMobileSegundoRecorridoState(bool $value): void
+    {
+        $creditoId = data_get($this->data, 'id_credito');
+
+        if ($creditoId) {
+            Creditos::where('id_credito', $creditoId)->update([
+                'segundo_recorrido' => $value,
+            ]);
+
+            \Filament\Notifications\Notification::make()
+                ->title($value ? 'Segundo recorrido activado' : 'Segundo recorrido desactivado')
+                ->body($value
+                    ? 'El crédito ha sido marcado como segundo recorrido automáticamente.'
+                    : 'El crédito ya no está marcado como segundo recorrido.')
+                ->success()
+                ->send();
+        }
+    }
+
+    public function getMobileComprobanteUrl(): ?string
+    {
+        if ($this->mobileComprobanteUpload instanceof TemporaryUploadedFile) {
+            return $this->mobileComprobanteUpload->temporaryUrl();
+        }
+
+        if ($this->mobileComprobanteRemoved) {
+            return null;
+        }
+
+        $comprobante = data_get($this->data, 'conceptosabonos.0.foto_comprobante');
+
+        if (is_array($comprobante)) {
+            $comprobante = reset($comprobante) ?: null;
+        }
+
+        if ($comprobante instanceof TemporaryUploadedFile) {
+            return $comprobante->temporaryUrl();
+        }
+
+        if (is_string($comprobante) && filled($comprobante)) {
+            return asset('storage/' . $comprobante);
+        }
+
+        return null;
+    }
+
+    public function updatedMobileComprobanteUpload(): void
+    {
+        $this->mobileComprobanteRemoved = false;
+        $this->mobileComprobantePreviewUrl = $this->mobileComprobanteUpload instanceof TemporaryUploadedFile
+            ? $this->mobileComprobanteUpload->temporaryUrl()
+            : null;
+    }
+
+    public function clearMobileComprobante(): void
+    {
+        $this->mobileComprobanteUpload = null;
+        $this->mobileComprobanteRemoved = true;
+        $this->mobileComprobantePreviewUrl = null;
+
+        data_set($this->data, 'conceptosabonos.0.foto_comprobante', null);
+    }
+
+    protected function calculateDisplayedSaldo(Creditos $credito): float
+    {
+        if ($credito->es_adicional) {
+            return round((float) $credito->saldo_actual, 2);
+        }
+
+        $montoTotalConIntereses = (float) $credito->valor_credito * (1 + ((float) $credito->porcentaje_interes / 100));
+        $descuentoAplicado = (float) ($credito->descuento_aplicado ?? 0);
+        $totalAbonosNoDevolucion = (float) \App\Models\Abonos::where('id_credito', $credito->id_credito)
+            ->where('es_devolucion', false)
+            ->sum('monto_abono');
+
+        return round($montoTotalConIntereses - $descuentoAplicado - $totalAbonosNoDevolucion, 2);
+    }
     protected function getHeader(): View
     {
         return view('filament.resources.abonos-resource.selector-cliente', [
@@ -136,6 +621,11 @@ class CreateAbonos extends CreateRecord
 
     protected function mutateFormDataBeforeCreate(array $data): array
     {
+        $data['conceptosabonos'] = $this->normalizeConceptosComprobanteUploads(
+            $this->buildResponsiveConceptosPayload($data['conceptosabonos'] ?? [])
+        );
+        data_set($this->data, 'conceptosabonos', $data['conceptosabonos']);
+
         if (empty($data['id_cliente'])) {
             throw new \Exception('No se especificó un cliente para el abono');
         }
@@ -209,8 +699,111 @@ class CreateAbonos extends CreateRecord
         return $data;
     }
 
+    protected function normalizeConceptosComprobanteUploads(array $conceptos): array
+    {
+        if ($this->mobileComprobanteRemoved) {
+            $conceptos[0]['foto_comprobante'] = null;
+
+            return $conceptos;
+        }
+
+        foreach ($conceptos as $index => $concepto) {
+            $comprobante = $concepto['foto_comprobante'] ?? null;
+
+            if (is_array($comprobante)) {
+                $comprobante = reset($comprobante) ?: null;
+            }
+
+            if ($comprobante instanceof TemporaryUploadedFile) {
+                $conceptos[$index]['foto_comprobante'] = $comprobante->store('comprobantes/abonos', 'public');
+            }
+        }
+
+        return $conceptos;
+    }
+
+    protected function buildResponsiveConceptosPayload(array $conceptos): array
+    {
+        $baseConcepto = $conceptos[0] ?? [];
+        $tipoConcepto = data_get($this->data, 'conceptosabonos.0.tipo_concepto', $this->metodo_pago);
+        $monto = data_get($this->data, 'conceptosabonos.0.monto', data_get($this->data, 'monto_abono'));
+        $referencia = data_get($this->data, 'conceptosabonos.0.referencia', '');
+
+        $conceptos[0] = array_merge($baseConcepto, [
+            'tipo_concepto' => $tipoConcepto,
+            'monto' => number_format((float) $monto, 2, '.', ''),
+            'referencia' => $referencia,
+        ]);
+
+        if (! array_key_exists('foto_comprobante', $conceptos[0])) {
+            $conceptos[0]['foto_comprobante'] = data_get($this->data, 'conceptosabonos.0.foto_comprobante');
+        }
+
+        return $conceptos;
+    }
+
+    protected function syncResponsiveConceptoState(): void
+    {
+        $conceptos = $this->buildResponsiveConceptosPayload(data_get($this->data, 'conceptosabonos', []));
+
+        data_set($this->data, 'conceptosabonos', $conceptos);
+    }
+
+    protected function validateResponsiveMobileRequirements(): bool
+    {
+        $this->resetErrorBag('data.nombres_yape_del_dia');
+
+        if ($this->shouldShowMobileYapeSelector() && blank(data_get($this->data, 'nombres_yape_del_dia'))) {
+            $this->addError('data.nombres_yape_del_dia', 'Selecciona un nombre Yape del dia.');
+
+            return false;
+        }
+
+        return true;
+    }
+
+    protected function syncMobileComprobantePreviewUrl(): void
+    {
+        $this->mobileComprobantePreviewUrl = $this->getMobileComprobanteUrl();
+    }
+
+    protected function persistResponsiveComprobante(): void
+    {
+        if (! $this->record) {
+            return;
+        }
+
+        $conceptoAbono = $this->record->conceptosabonos()->first();
+
+        if (! $conceptoAbono) {
+            return;
+        }
+
+        if ($this->mobileComprobanteRemoved) {
+            $conceptoAbono->update(['foto_comprobante' => null]);
+            data_set($this->data, 'conceptosabonos.0.foto_comprobante', null);
+            $this->mobileComprobantePreviewUrl = null;
+
+            return;
+        }
+
+        if (! ($this->mobileComprobanteUpload instanceof TemporaryUploadedFile)) {
+            return;
+        }
+
+        $path = $this->mobileComprobanteUpload->store('comprobantes/abonos', 'public');
+
+        $conceptoAbono->update(['foto_comprobante' => $path]);
+        $this->mobileComprobantePreviewUrl = asset('storage/' . $path);
+
+        $this->mobileComprobanteUpload = null;
+        $this->mobileComprobanteRemoved = false;
+    }
+
     protected function afterCreate(): void
     {
+        $this->persistResponsiveComprobante();
+
         // Confirmar que el crédito se actualizó correctamente
         $credito = Creditos::find($this->record->id_credito);
         if ($credito) {
