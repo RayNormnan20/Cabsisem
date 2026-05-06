@@ -88,7 +88,7 @@
             background: #fff;
             border-radius: 14px;
             box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08);
-            margin: 14px;
+            margin: 5px 0;
             padding: 12px 14px;
         }
 
@@ -205,7 +205,8 @@
             border: none;
             border-bottom: 1px solid #d1d5db;
             color: #0ea5e9;
-            font-size: 24px;
+            font-size: 32px;
+            font-weight: 700;
             padding: 4px 0 8px;
             text-align: center;
             width: 100%;
@@ -329,14 +330,14 @@
         }
 
         .abono-phone-form {
-            margin: 14px;
+            margin: 10px 0;
         }
 
         .abono-phone-fields {
             background: #fff;
             border-radius: 14px;
             box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08);
-            margin: 14px;
+            margin: 10px 0;
             padding: 14px;
         }
 
@@ -430,7 +431,7 @@
         }
 
         .abono-phone-actions {
-            margin: 14px;
+            margin: 10px 0;
         }
 
         .abono-phone-comments-panel {
@@ -662,7 +663,7 @@
                             </div>
                             <div class="abono-phone-summary__row">
                                 <span class="abono-phone-summary__label">Fecha Vencimiento</span>
-                                <span class="abono-phone-summary__value">{{ $summary['fecha_vencimiento'] }}</span>
+                                <span class="abono-phone-summary__value {{ !empty($summary['fecha_vencimiento_vencida']) ? 'abono-phone-summary__value--danger' : '' }}">{{ $summary['fecha_vencimiento'] }}</span>
                             </div>
                             <div class="abono-phone-summary__row">
                                 <span class="abono-phone-summary__label">Ultimo Pago</span>

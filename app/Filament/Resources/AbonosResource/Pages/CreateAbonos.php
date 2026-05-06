@@ -272,6 +272,9 @@ class CreateAbonos extends CreateRecord
         $diasTranscurridos = $credito->fecha_credito
             ? max(0, Carbon::parse($credito->fecha_credito)->startOfDay()->diffInDays(now()->startOfDay()))
             : 0;
+        $fechaVencimientoVencida = $credito->fecha_vencimiento
+            ? Carbon::parse($credito->fecha_vencimiento)->startOfDay()->lt(now()->startOfDay())
+            : false;
         $atrasadas = 0;
 
         if ($credito->fecha_proximo_pago && Carbon::parse($credito->fecha_proximo_pago)->isPast()) {
@@ -287,6 +290,7 @@ class CreateAbonos extends CreateRecord
             'documento' => $cliente->numero_documento ?: '-',
             'fecha_credito' => optional($credito->fecha_credito)->format('d M Y') ?: '-',
             'fecha_vencimiento' => optional($credito->fecha_vencimiento)->format('d M Y') ?: '-',
+            'fecha_vencimiento_vencida' => $fechaVencimientoVencida,
             'ultimo_pago' => optional($credito->abonos->first()?->fecha_pago)->format('d M Y') ?: '-',
             'valor_credito' => (float) $credito->valor_credito,
             'saldo' => $saldo,
