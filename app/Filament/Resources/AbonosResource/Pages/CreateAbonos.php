@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\AbonosResource\Pages;
 
 use App\Filament\Resources\AbonosResource;
+use App\Filament\Resources\AbonosResource\Pages\Concerns\HasResponsiveMobileView;
 use App\Models\Clientes;
 use App\Models\Concepto;
 use App\Models\ConceptoAbono;
@@ -18,6 +19,8 @@ use Carbon\Carbon;
 
 class CreateAbonos extends CreateRecord
 {
+    use HasResponsiveMobileView;
+
     protected static string $resource = AbonosResource::class;
     protected static string $view = 'filament.resources.abonos-resource.create-abonos-responsive';
 
@@ -147,6 +150,10 @@ class CreateAbonos extends CreateRecord
 
     public function shouldUseResponsiveCloseView(): bool
     {
+        if (! $this->shouldEnableResponsiveMobileView()) {
+            return false;
+        }
+
         return filled($this->cliente_id)
             && filled($this->metodo_pago);
     }

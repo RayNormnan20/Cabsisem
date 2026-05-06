@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\AbonosResource\Pages;
 
 use App\Filament\Resources\AbonosResource;
+use App\Filament\Resources\AbonosResource\Pages\Concerns\HasResponsiveMobileView;
 use App\Filament\Resources\CreditosResource;
 use App\Models\Clientes;
 use App\Models\Creditos;
@@ -17,6 +18,8 @@ use Carbon\Carbon;
 
 class EditAbonos extends EditRecord
 {
+    use HasResponsiveMobileView;
+
     protected static string $resource = AbonosResource::class;
     protected static string $view = 'filament.resources.abonos-resource.create-abonos-responsive';
 
@@ -167,7 +170,7 @@ class EditAbonos extends EditRecord
 
     public function shouldUseResponsiveCloseView(): bool
     {
-        return true;
+        return $this->shouldEnableResponsiveMobileView();
     }
 
     public function toggleMobileSummary(): void
