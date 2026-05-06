@@ -286,7 +286,7 @@ class EditAbonos extends EditRecord
 
     public function shouldShowMobileComprobante(): bool
     {
-        return true;
+        return in_array($this->getCurrentMobileTipoConcepto(), ['Yape', 'Efectivo', 'Abono no Registrado'], true);
     }
 
     public function shouldShowMobileYapeCompletedFilter(): bool
@@ -366,7 +366,8 @@ class EditAbonos extends EditRecord
     {
         $current = (float) data_get($this->data, 'monto_abono', 0);
         $step = $this->getMobileAbonoStep();
-        $next = $current + $step;
+        $max = $this->getMobileMaxAbono();
+        $next = min($max, $current + $step);
 
         $this->syncMobileAbonoState($next);
     }
@@ -411,9 +412,18 @@ class EditAbonos extends EditRecord
         }
     }
 
+    protected function getMobileMaxAbono(): float
+    {
+        return max(0.01, (float) data_get($this->data, 'saldo_anterior', 0.01));
+    }
+
     protected function syncMobileAbonoState(float $amount): void
     {
         $amount = round($amount, 2);
+
+        if (! (bool) data_get($this->data, 'es_devolucion', false)) {
+            $amount = min($amount, $this->getMobileMaxAbono());
+        }
 
         data_set($this->data, 'monto_abono', $this->formatMobileAmountForInput($amount));
         data_set($this->data, 'conceptosabonos.0.monto', $this->formatMobileAmountForInput($amount));
