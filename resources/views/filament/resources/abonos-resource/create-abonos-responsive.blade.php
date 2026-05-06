@@ -54,7 +54,7 @@
             display: flex;
             justify-content: flex-start;
             margin: 0;
-            padding: 1px 14px 0;
+            padding: 0 14px 0;
         }
 
         .abono-phone-header__title {
@@ -93,7 +93,7 @@
         }
 
         .abono-phone-card:first-of-type {
-            margin-top: 2px;
+            margin-top: 0;
         }
 
         .abono-phone-summary__head {
@@ -156,6 +156,10 @@
             font-size: 14px;
             font-weight: 700;
             text-align: right;
+        }
+
+        .abono-phone-summary__value--danger {
+            color: #dc2626;
         }
 
         .abono-phone-payment {
@@ -644,8 +648,8 @@
                     </button>
                     <div class="abono-phone-summary__rows">
                         <div class="abono-phone-summary__row abono-phone-summary__row--compact">
-                            <span class="abono-phone-summary__label">Celular</span>
-                            <span class="abono-phone-summary__value">{{ $summary['celular'] }}</span>
+                            <span class="abono-phone-summary__label">Dias transcurridos</span>
+                            <span class="abono-phone-summary__value abono-phone-summary__value--danger">{{ $summary['dias_transcurridos'] }}</span>
                         </div>
                         @if($this->mobileSummaryExpanded)
                             <div class="abono-phone-summary__row">

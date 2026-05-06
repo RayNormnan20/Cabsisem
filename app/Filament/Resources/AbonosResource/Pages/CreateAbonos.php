@@ -269,15 +269,21 @@ class CreateAbonos extends CreateRecord
         $cuota = $credito->es_adicional ? (float) $credito->porcentaje_interes : (float) $credito->valor_cuota;
         $pagadas = (int) $credito->abonos->where('es_devolucion', false)->count();
         $pendientes = max(0, (int) ($credito->numero_cuotas ?? 0) - $pagadas);
+        $diasTranscurridos = $credito->fecha_credito
+            ? max(0, Carbon::parse($credito->fecha_credito)->startOfDay()->diffInDays(now()->startOfDay()))
+            : 0;
         $atrasadas = 0;
 
         if ($credito->fecha_proximo_pago && Carbon::parse($credito->fecha_proximo_pago)->isPast()) {
-            $atrasadas = Carbon::parse($credito->fecha_proximo_pago)->diffInDays(now());
+            $atrasadas = min(
+                $pendientes,
+                Carbon::parse($credito->fecha_proximo_pago)->startOfDay()->diffInDays(now()->startOfDay())
+            );
         }
 
         return [
             'nombre' => $cliente->nombre_completo,
-            'celular' => $cliente->celular ?: ($cliente->telefono ?: '-'),
+            'dias_transcurridos' => $diasTranscurridos,
             'documento' => $cliente->numero_documento ?: '-',
             'fecha_credito' => optional($credito->fecha_credito)->format('d M Y') ?: '-',
             'fecha_vencimiento' => optional($credito->fecha_vencimiento)->format('d M Y') ?: '-',
