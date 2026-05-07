@@ -97,7 +97,7 @@ class CreateAbonos extends CreateRecord
         if ($credito) {
             // Para créditos adicionales, la cuota es el porcentaje_interes (cuota diaria)
             $cuotaAMostrar = $credito->es_adicional ? $credito->porcentaje_interes : $credito->valor_cuota;
-            
+
             // Calcular saldo según tipo de crédito
             if ($credito->es_adicional) {
                 $saldoMostrar = (float) $credito->saldo_actual;
@@ -213,8 +213,8 @@ class CreateAbonos extends CreateRecord
         data_set($this->data, 'activar_segundo_recorrido', $next);
         $this->applyMobileSegundoRecorridoState($next);
 
-        /* ESTE DE ACA DECIDE SI VA A INDEX CUANDO SE ACTIVA EL SEGUNDO RECORRIDO DEL CREDITO 
-        DESDE LA VISTA DE ABONOS 
+        /* ESTE DE ACA DECIDE SI VA A INDEX CUANDO SE ACTIVA EL SEGUNDO RECORRIDO DEL CREDITO
+        DESDE LA VISTA DE ABONOS
         if ($next && $this->shouldUseResponsiveCloseView()) {
             $this->redirect($this->getResource()::getUrl('index'));
         }
@@ -281,7 +281,7 @@ class CreateAbonos extends CreateRecord
         $diasVencidos = $credito->fecha_vencimiento && Carbon::parse($credito->fecha_vencimiento)->startOfDay()->isPast()
             ? Carbon::parse($credito->fecha_vencimiento)->startOfDay()->diffInDays(now()->startOfDay())
             : 0;
-            
+
         $atrasadas = 0;
         if ($credito->fecha_proximo_pago && Carbon::parse($credito->fecha_proximo_pago)->isPast()) {
             $atrasadas = min(
@@ -475,10 +475,11 @@ class CreateAbonos extends CreateRecord
 
     public function updatedData($value, $key): void
     {
-        if ($key === 'monto_abono') {
-            $this->syncMobileAbonoState((float) $value);
-            return;
-        }
+        if (blank($value)) {
+                data_set($this->data, 'monto_abono', null);
+                data_set($this->data, 'conceptosabonos.0.monto', null);
+                return;
+            }
 
         if ($key === 'nombres_yape_del_dia') {
             $yapeCliente = $value ? \App\Models\YapeCliente::find($value) : null;
@@ -504,7 +505,10 @@ class CreateAbonos extends CreateRecord
         }
 
         if ($key === 'es_devolucion') {
-            $this->syncMobileAbonoState((float) data_get($this->data, 'monto_abono', 0));
+            $monto = data_get($this->data, 'monto_abono');
+            if (!blank($monto)) {
+                $this->syncMobileAbonoState((float) $monto);
+            }
             return;
         }
 
@@ -713,7 +717,7 @@ class CreateAbonos extends CreateRecord
             $saldoAnterior = $montoTotalConIntereses - $descuentoAplicado - $totalAbonosNoDevolucion;
         }
         $data['saldo_anterior'] = round($saldoAnterior, 2);
-        
+
         // Si es devolución, no descontar del saldo del crédito
         $esDevolucion = $data['es_devolucion'] ?? false;
         if ($esDevolucion) {
@@ -725,9 +729,9 @@ class CreateAbonos extends CreateRecord
             }
             $data['saldo_posterior'] = round(max(0, $saldoAnterior - $montoAbono), 2);
         }
-        
+
         $data['fecha_pago'] = now();
-        
+
         // Establecer el checkbox activar_segundo_recorrido basado en el estado del crédito
         $data['activar_segundo_recorrido'] = $credito->segundo_recorrido ?? false;
 
@@ -867,18 +871,18 @@ class CreateAbonos extends CreateRecord
             if (!$this->record->es_devolucion) {
                 $credito->saldo_actual = $this->record->saldo_posterior;
             }
-            
+
             // Si el crédito tenía segundo_recorrido = true, cambiarlo a false después del abono
             if ($credito->segundo_recorrido) {
                 $credito->segundo_recorrido = false;
-                
+
                 // Mostrar notificación
                 \Filament\Notifications\Notification::make()
                     ->title('Segundo recorrido completado y desactivado')
                     ->success()
                     ->send();
             }
-            
+
             $credito->save();
         }
 

@@ -402,6 +402,11 @@ class EditAbonos extends EditRecord
     public function updatedData($value, $key): void
     {
         if ($key === 'monto_abono') {
+            if (blank($value)) {
+                data_set($this->data, 'monto_abono', null);
+                data_set($this->data, 'conceptosabonos.0.monto', null);
+                return;
+            }
             $this->syncMobileAbonoState((float) $value);
             return;
         }
@@ -430,7 +435,10 @@ class EditAbonos extends EditRecord
         }
 
         if ($key === 'es_devolucion') {
-            $this->syncMobileAbonoState((float) data_get($this->data, 'monto_abono', 0));
+            $monto = data_get($this->data, 'monto_abono');
+            if (!blank($monto)) {
+                $this->syncMobileAbonoState((float) $monto);
+            }
             return;
         }
 
@@ -734,15 +742,12 @@ class EditAbonos extends EditRecord
         $this->mobileComprobantePreviewUrl = $this->getMobileComprobanteUrl();
     }
 
-    protected function formatMobileAmountForInput(float $amount): string
+    protected function formatMobileAmountForInput(?float $amount): ?string
     {
-        $amount = round($amount, 2);
-
-        if ((float) intval($amount) === $amount) {
-            return (string) intval($amount);
+        if ($amount === null || $amount == 0) {
+            return null;
         }
-
-        return rtrim(rtrim(number_format($amount, 2, '.', ''), '0'), '.');
+        return number_format($amount, 2, '.', '');
     }
 
     private function puedeModificarAbono(Abonos $abono): bool

@@ -25,60 +25,76 @@
         }
 
         @media (max-width: 1024px) {
-            .abono-create-mobile.active {
+            .abono-create-mobile.active,
+            .abono-create-mobile:not(.active) {
                 display: block;
             }
 
-            .abono-create-mobile.active + .abono-create-desktop {
+            .abono-create-mobile.active + .abono-create-desktop,
+            .abono-create-mobile:not(.active) + .abono-create-desktop {
                 display: none;
             }
         }
 
         @media (min-width: 430px) and (max-width: 1024px) {
-            .abono-create-mobile.active .abono-phone-header__title {
+            .abono-create-mobile.active .abono-phone-header__title,
+            .abono-create-mobile:not(.active) .abono-phone-header__title {
                 font-size: 15px;
             }
 
-            .abono-create-mobile.active .abono-phone-card {
+            .abono-create-mobile.active .abono-phone-card,
+            .abono-create-mobile:not(.active) .abono-phone-card {
                 padding: 14px 16px;
             }
 
-            .abono-create-mobile.active .abono-phone-summary__name {
+            .abono-create-mobile.active .abono-phone-summary__name,
+            .abono-create-mobile:not(.active) .abono-phone-summary__name {
                 font-size: 17px;
             }
 
-            .abono-create-mobile.active .abono-phone-summary__label {
+            .abono-create-mobile.active .abono-phone-summary__label,
+            .abono-create-mobile:not(.active) .abono-phone-summary__label {
                 font-size: 14px;
             }
 
-            .abono-create-mobile.active .abono-phone-summary__value {
+            .abono-create-mobile.active .abono-phone-summary__value,
+            .abono-create-mobile:not(.active) .abono-phone-summary__value {
                 font-size: 18px; /* Forzado a grande */
             }
 
-            .abono-create-mobile.active .abono-phone-payment__label {
+            .abono-create-mobile.active .abono-phone-payment__label,
+            .abono-create-mobile:not(.active) .abono-phone-payment__label {
                 font-size: 16px; /* Forzado a grande */
             }
 
-            .abono-create-mobile.active .abono-phone-payment__circle {
+            .abono-create-mobile.active .abono-phone-payment__circle,
+            .abono-create-mobile:not(.active) .abono-phone-payment__circle {
                 font-size: 24px;
                 height: 44px;
                 width: 44px;
             }
 
-            .abono-create-mobile.active .abono-phone-payment__value {
+            .abono-create-mobile.active .abono-phone-payment__value,
+            .abono-create-mobile:not(.active) .abono-phone-payment__value {
                 font-size: 44px !important; /* Restaurado a 84px para pantallas grandes */
             }
 
-            .abono-create-mobile.active .abono-phone-payment__pay {
+            .abono-create-mobile.active .abono-phone-payment__pay,
+            .abono-create-mobile:not(.active) .abono-phone-payment__pay {
                 font-size: 16px;
                 min-height: 52px;
             }
 
             .abono-create-mobile.active .abono-phone-payment__status-item,
+            .abono-create-mobile:not(.active) .abono-phone-payment__status-item,
             .abono-create-mobile.active .abono-phone-switch-button,
+            .abono-create-mobile:not(.active) .abono-phone-switch-button,
             .abono-create-mobile.active .abono-phone-input,
+            .abono-create-mobile:not(.active) .abono-phone-input,
             .abono-create-mobile.active .abono-phone-select,
-            .abono-create-mobile.active .abono-phone-textarea {
+            .abono-create-mobile:not(.active) .abono-phone-select,
+            .abono-create-mobile.active .abono-phone-textarea,
+            .abono-create-mobile:not(.active) .abono-phone-textarea {
                 font-size: 15px;
             }
         }
