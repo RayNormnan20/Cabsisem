@@ -53,7 +53,6 @@ class ListCreditos extends ListRecords
             if (
                 !$user
                 || !$user->can('Ver Creditos Cancelados')
-                || !$user->can('Ver Creditos Vencidos')
             ) {
                 $this->vista = 'actual';
             }
@@ -561,8 +560,7 @@ class ListCreditos extends ListRecords
         ]);
 
         $data['vista'] = $this->vista;
-        $data['puedeVerCreditosCancelados'] = (auth()->user()?->can('Ver Creditos Cancelados') ?? false)
-            && (auth()->user()?->can('Ver Creditos Vencidos') ?? false);
+        $data['puedeVerCreditosCancelados'] = (auth()->user()?->can('Ver Creditos Cancelados') ?? false);
         $data['creditosCanceladosHoyTotal'] = 0;
 
         if ($data['puedeVerCreditosCancelados']) {
@@ -586,8 +584,7 @@ class ListCreditos extends ListRecords
             'cliente_id' => $clienteIdParam,
         ]));
 
-        $puedeVerCreditosCancelados = (auth()->user()?->can('Ver Creditos Cancelados') ?? false)
-            && (auth()->user()?->can('Ver Creditos Vencidos') ?? false);
+        $puedeVerCreditosCancelados = (auth()->user()?->can('Ver Creditos Cancelados') ?? false);
         $canceladosHoyTotal = 0;
         if ($puedeVerCreditosCancelados) {
             $originalVista = $this->vista;
@@ -612,8 +609,7 @@ class ListCreditos extends ListRecords
 
     protected function getFooter(): ?View
     {
-        $puedeVerCreditosCancelados = (auth()->user()?->can('Ver Creditos Cancelados') ?? false)
-            && (auth()->user()?->can('Ver Creditos Vencidos') ?? false);
+        $puedeVerCreditosCancelados = (auth()->user()?->can('Ver Creditos Cancelados') ?? false);
         if (!$puedeVerCreditosCancelados) {
             return null;
         }

@@ -176,7 +176,54 @@
         .fecha-normal {
             color: #28a745;
         }
+
+        /* Estilos para los tabs responsivos */
+        .creditos-tabs-container {
+            display: block;
+            margin-bottom: 1rem;
+            padding: 0 1rem;
+        }
+
+        @media (min-width: 768px) {
+            .creditos-tabs-container {
+                display: none;
+            }
+        }
         </style>
+
+        <!-- Tabs responsivos para móviles -->
+        <div class="creditos-tabs-container">
+            <div class="flex gap-2">
+                @php
+                $clienteIdParam = $this->clienteId ? (int) $this->clienteId : null;
+                $urlCreditos = route('filament.resources.creditos.index', array_filter(['cliente_id' =>
+                $clienteIdParam]));
+                $urlCanceladosHoy = route('filament.resources.creditos.cancelados', array_filter(['cliente_id' =>
+                $clienteIdParam]));
+                $puedeVerCreditosCancelados = auth()->user()?->can('Ver Creditos Cancelados') ?? false;
+                $activeKey = ($this->vista === 'cancelados_hoy') ? 'cancelados_hoy' : 'creditos';
+                @endphp
+
+                <a href="{{ $urlCreditos }}"
+                    class="flex-1 text-center py-2 px-4 rounded-lg text-sm font-bold transition-all {{ $activeKey === 'creditos' ? 'bg-primary-600 text-white shadow-md' : 'bg-white text-gray-600 border border-gray-200' }}">
+                    Créditos
+                </a>
+
+                @if($puedeVerCreditosCancelados)
+                @php
+                // Calcular el total para el badge
+                $originalVista = $this->vista;
+                $this->vista = 'cancelados_hoy';
+                $canceladosHoyTotal = $this->getFilteredTableQuery()->count();
+                $this->vista = $originalVista;
+                @endphp
+                <a href="{{ $urlCanceladosHoy }}"
+                    class="flex-1 text-center py-2 px-4 rounded-lg text-sm font-bold transition-all {{ $activeKey === 'cancelados_hoy' ? 'bg-primary-600 text-white shadow-md' : 'bg-white text-gray-600 border border-gray-200' }}">
+                    Cancelados ({{ (int) $canceladosHoyTotal }})
+                </a>
+                @endif
+            </div>
+        </div>
 
         <!-- Diseño para móviles - Cards -->
         <div class="mobile-creditos-container" x-data="{ showDeleteModal: false, deleteCreditoId: null }">
