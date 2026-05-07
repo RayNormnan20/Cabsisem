@@ -82,7 +82,12 @@
                 <div class="space-y-5">
                     <template x-for="(dept, dIdx) in selectedDetalleDepartamentos" :key="dIdx">
                         <div class="rounded-lg border border-gray-200 dark:border-gray-700">
-                            <div class="px-3 py-2 bg-blue-50 dark:bg-blue-900/30 text-sm font-semibold text-blue-800 dark:text-blue-200 border-l-4 border-blue-500 flex items-center justify-between" x-text="dept.departamento"></div>
+                            <div class="px-3 py-2 bg-blue-50 dark:bg-blue-900/30 text-sm font-semibold text-blue-800 dark:text-blue-200 border-l-4 border-blue-500 flex items-center justify-between">
+                                <span x-text="dept.departamento"></span>
+                                <template x-if="dept.deuda_garantia > 0">
+                                    <span class="text-[10px] bg-orange-100 text-orange-700 px-2 py-0.5 rounded-full border border-orange-200" x-text="'Deuda Garantía: ' + toMoney(dept.deuda_garantia)"></span>
+                                </template>
+                            </div>
                             <div class="p-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
                                 <template x-if="!dept.meses || dept.meses.length === 0">
                                     <p class="text-xs text-gray-500 dark:text-gray-300">Sin meses registrados.</p>

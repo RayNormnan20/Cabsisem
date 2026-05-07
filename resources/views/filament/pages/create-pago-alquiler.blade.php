@@ -137,6 +137,36 @@
                         <div class="resumen-pagos-responsive">
                             <!-- Diseño para móviles - Cards -->
                             <div class="mobile-resumen-container">
+                                @if($garantiaData && $garantiaData['total'] > 0)
+                                    <div class="resumen-item" style="border-left: 4px solid #f1c40f;">
+                                        <div class="resumen-header" style="background: #fef9e7;">
+                                            <div class="resumen-mes">GARANTÍA</div>
+                                            <div class="resumen-estado 
+                                                @if($garantiaData['deuda'] <= 0) bg-green-100 text-green-800
+                                                @else bg-orange-100 text-orange-800
+                                                @endif">
+                                                {{ $garantiaData['deuda'] <= 0 ? 'CANCELADO' : 'PENDIENTE' }}
+                                            </div>
+                                        </div>
+                                        <div class="resumen-body">
+                                            <div class="resumen-info">
+                                                <span class="resumen-label">Total Garantía:</span>
+                                                <span class="resumen-value">S/ {{ number_format($garantiaData['total'], 2) }}</span>
+                                            </div>
+                                            <div class="resumen-info">
+                                                <span class="resumen-label">Pagado:</span>
+                                                <span class="resumen-value" style="color: #27ae60; font-weight: 700;">S/ {{ number_format($garantiaData['pagado'], 2) }}</span>
+                                            </div>
+                                            @if($garantiaData['deuda'] > 0)
+                                            <div class="resumen-info">
+                                                <span class="resumen-label">Deuda:</span>
+                                                <span class="resumen-value" style="color: #e67e22; font-weight: 700;">S/ {{ number_format($garantiaData['deuda'], 2) }}</span>
+                                            </div>
+                                            @endif
+                                        </div>
+                                    </div>
+                                @endif
+
                                 @forelse($pagosMensuales as $pago)
                                     <div class="resumen-item">
                                         <div class="resumen-header">
@@ -206,6 +236,33 @@
                                             </tr>
                                         </thead>
                                         <tbody class="bg-white dark:bg-gray-900 divide-y divide-gray-200 dark:divide-gray-700">
+                                            @if($garantiaData && $garantiaData['total'] > 0)
+                                            <tr class="bg-yellow-50 dark:bg-yellow-900/20">
+                                                <td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white">
+                                                    GARANTÍA
+                                                </td>
+                                                <td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white">
+                                                    {{ $pagosMensuales[0]['cliente'] ?? 'N/A' }}
+                                                </td>
+                                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
+                                                    S/ {{ number_format($garantiaData['total'], 2) }}
+                                                </td>
+                                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white font-bold">
+                                                    S/ {{ number_format($garantiaData['pagado'], 2) }}
+                                                </td>
+                                                <td class="px-6 py-4 whitespace-nowrap">
+                                                    @if($garantiaData['deuda'] <= 0)
+                                                    <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800 dark:bg-green-800 dark:text-green-100">
+                                                        CANCELADO
+                                                    </span>
+                                                    @else
+                                                    <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-orange-100 text-orange-800 dark:bg-orange-800 dark:text-orange-100">
+                                                        PENDIENTE: S/ {{ number_format($garantiaData['deuda'], 2) }}
+                                                    </span>
+                                                    @endif
+                                                </td>
+                                            </tr>
+                                            @endif
                                             @forelse($pagosMensuales as $pago)
                                             <tr>
                                                 <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white">
@@ -487,7 +544,28 @@
                 
                 // Generar HTML para pagos mensuales
                 let pagosMensualesHTML = '';
-                    data.pagosMensuales.forEach(pago => {
+                
+                // Agregar fila de GARANTÍA si existe
+                if (data.garantiaData && data.garantiaData.total > 0) {
+                    const g = data.garantiaData;
+                    const estadoG = g.deuda <= 0 ? 'CANCELADO' : 'PENDIENTE';
+                    const classG = g.deuda <= 0 ? 'bg-green-100 text-green-800' : 'bg-orange-100 text-orange-800';
+                    const labelG = g.deuda <= 0 ? 'CANCELADO' : `PENDIENTE: S/ ${parseFloat(g.deuda).toFixed(2)}`;
+                    
+                    pagosMensualesHTML += `
+                        <tr class="bg-yellow-50 dark:bg-yellow-900/20">
+                            <td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white">GARANTÍA</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white">${data.pagosMensuales[0]?.cliente || 'N/A'}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white font-bold">S/ ${parseFloat(g.total).toFixed(2)}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white font-bold">S/ ${parseFloat(g.pagado).toFixed(2)}</td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full ${classG}">${labelG}</span>
+                            </td>
+                        </tr>
+                    `;
+                }
+
+                data.pagosMensuales.forEach(pago => {
                         
                         const estadoClass = pago.estado === 'CANCELADO' ? 'bg-green-100 text-green-800' :
                                            pago.estado === 'PAGO PARCIAL' ? 'bg-yellow-100 text-yellow-800' :
@@ -596,6 +674,41 @@
                 
                 // Generar HTML para cards móviles de resumen
                 let resumenCardsHTML = '';
+                
+                // Card de GARANTÍA para móvil
+                if (data.garantiaData && data.garantiaData.total > 0) {
+                    const g = data.garantiaData;
+                    const estadoClassG = g.deuda <= 0 ? 'bg-green-100 text-green-800' : 'bg-orange-100 text-orange-800';
+                    const estadoLabelG = g.deuda <= 0 ? 'CANCELADO' : 'PENDIENTE';
+                    
+                    resumenCardsHTML += `
+                        <div class="resumen-item" style="border-left: 4px solid #f1c40f;">
+                            <div class="resumen-header" style="background: #fef9e7;">
+                                <div class="resumen-mes">GARANTÍA</div>
+                                <div class="resumen-estado ${estadoClassG}">
+                                    ${estadoLabelG}
+                                </div>
+                            </div>
+                            <div class="resumen-body">
+                                <div class="resumen-info">
+                                    <span class="resumen-label">Total Garantía:</span>
+                                    <span class="resumen-value">S/ ${parseFloat(g.total).toFixed(2)}</span>
+                                </div>
+                                <div class="resumen-info">
+                                    <span class="resumen-label">Pagado:</span>
+                                    <span class="resumen-value" style="color: #27ae60; font-weight: 700;">S/ ${parseFloat(g.pagado).toFixed(2)}</span>
+                                </div>
+                                ${g.deuda > 0 ? `
+                                <div class="resumen-info">
+                                    <span class="resumen-label">Deuda:</span>
+                                    <span class="resumen-value" style="color: #e67e22; font-weight: 700;">S/ ${parseFloat(g.deuda).toFixed(2)}</span>
+                                </div>
+                                ` : ''}
+                            </div>
+                        </div>
+                    `;
+                }
+
                 if (data.pagosMensuales && data.pagosMensuales.length > 0) {
                     resumenCardsHTML = data.pagosMensuales.map(pago => {
                         let estadoClass = '';

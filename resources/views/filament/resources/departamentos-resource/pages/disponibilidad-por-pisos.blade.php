@@ -109,9 +109,20 @@
                                             @if(isset($departamento['alquileres'][0]))
                                             @php
                                             $alquiler = $departamento['alquileres'][0];
+                                            $garantiaTotal = (float) ($alquiler['deposito_garantia'] ?? 0);
+                                            $deudaGarantia = (float) ($alquiler['deuda_garantia'] ?? 0);
                                             @endphp
                                             <div class="text-left"><span class="font-bold">Garantía:</span> S/
-                                                {{ number_format($alquiler['deposito_garantia'] ?? 0, 2) }}</div>
+                                                {{ number_format($garantiaTotal, 2) }}</div>
+                                            
+                                            <div class="text-left"><span class="font-bold">Garantía Pagada:</span> S/
+                                                {{ number_format((float) ($alquiler['garantia_pagada'] ?? 0), 2) }}</div>
+                                            
+                                            @if($deudaGarantia > 0)
+                                            <div class="text-left text-orange-600 font-bold"><span class="font-bold">Deuda Garantía:</span> S/
+                                                {{ number_format($deudaGarantia, 2) }}</div>
+                                            @endif
+                                            
                                             <div class="text-left text-red-600 font-bold"><span class="font-bold">Deuda Actual:</span> S/
                                                 {{ number_format($alquiler['deuda_total'] ?? 0, 2) }}</div>
                                             @endif

@@ -128,6 +128,25 @@ class PagosAlquilerResource extends Resource
                                 ->label('Es garantía')
                                 ->dehydrated(false)
                                 ->reactive()
+                                ->hint(function (callable $get) {
+                                    $alquilerId = $get('id_alquiler');
+                                    if (!$alquilerId || !$get('es_garantia')) return null;
+                                    
+                                    $alquiler = \App\Models\Alquiler::find($alquilerId);
+                                    if (!$alquiler) return null;
+                                    
+                                    $total = (float) ($alquiler->deposito_garantia ?? 0);
+                                    $pagada = (float) \App\Models\PagoAlquiler::where('id_alquiler', $alquilerId)
+                                        ->where('tipo_pago', 'garantia')
+                                        ->sum('monto_pagado');
+                                    $deuda = max($total - $pagada, 0);
+                                    
+                                    if ($deuda <= 0) return null;
+                                    
+                                    return new \Illuminate\Support\HtmlString(
+                                        '<span class="text-orange-600 font-bold">Deuda Garantía: S/ ' . number_format($deuda, 2) . '</span>'
+                                    );
+                                })
                                 ->afterStateHydrated(function (callable $set, $record): void {
                                     $tipo = $record?->tipo_pago ?? 'alquiler';
                                     $set('tipo_pago', $tipo);

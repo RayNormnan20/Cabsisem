@@ -600,12 +600,24 @@ class ReportesCristian extends Page implements HasForms
                         $cursorMes->addMonth();
                     }
 
+                    // Calcular deuda de garantía
+                    $garantiaTotal = (float) ($alquiler->deposito_garantia ?? 0);
+                    $garantiaPagada = (float) PagoAlquiler::where('id_alquiler', $alquiler->id_alquiler)
+                        ->where('tipo_pago', 'garantia')
+                        ->sum('monto_pagado');
+                    $deudaGarantia = max($garantiaTotal - $garantiaPagada, 0);
+
                     // Agregar entrada del departamento
                     $departamentosDetalle[] = [
                         'departamento_id' => $departamento->id_departamento,
                         'departamento' => 'Depto. ' . ($departamento->numero_departamento ?? ''),
                         'meses' => $detalleMesesDepto,
+                        'garantia_total' => round($garantiaTotal, 2),
+                        'garantia_pagada' => round($garantiaPagada, 2),
+                        'deuda_garantia' => round($deudaGarantia, 2),
                     ];
+                    
+                    $totalDeudaEdificio += $deudaGarantia;
                 }
 
                 ksort($detallePorMes);

@@ -27,6 +27,7 @@ class CreatePagosAlquiler extends CreateRecord
     public ?int $selectedAlquilerId = null;
     public array $pagosMensuales = [];
     public array $detallesPagos = [];
+    public ?array $garantiaData = null;
     public float $totalAbonos = 0;
     public float $totalGenerado = 0;
 
@@ -133,10 +134,23 @@ class CreatePagosAlquiler extends CreateRecord
             $this->selectedAlquilerId = $state;
             $this->loadResumenData($state);
         }
+
+        if (in_array($component, ['data.monto_pagado', 'data.es_garantia', 'data.mes_correspondiente', 'data.ano_correspondiente'])) {
+            if ($this->selectedAlquilerId) {
+                $this->loadResumenData($this->selectedAlquilerId);
+            }
+        }
     }
 
     // Listeners para eventos de Livewire
-    protected $listeners = ['alquilerChanged' => 'handleAlquilerChanged'];
+    protected $listeners = ['alquilerChanged' => 'handleAlquilerChanged', 'refreshResumen' => 'refreshResumen'];
+
+    public function refreshResumen()
+    {
+        if ($this->selectedAlquilerId) {
+            $this->loadResumenData($this->selectedAlquilerId);
+        }
+    }
 
     public function handleAlquilerChanged($alquilerId)
     {
@@ -161,6 +175,7 @@ class CreatePagosAlquiler extends CreateRecord
             $this->selectedAlquilerId = null;
             $this->pagosMensuales = [];
             $this->detallesPagos = [];
+            $this->garantiaData = null;
             $this->totalAbonos = 0;
             Log::info("AlquilerId vacío, limpiando datos");
             return;
@@ -181,6 +196,7 @@ class CreatePagosAlquiler extends CreateRecord
         Log::info("Alquiler encontrado: " . $alquiler->id_alquiler . " - Departamento: " . $alquiler->departamento->numero_departamento);
 
         $this->loadPagosMensuales($alquiler);
+        $this->loadGarantiaData($alquiler);
         $this->loadDetallesPagos($alquiler);
 
         Log::info("Datos cargados - Pagos mensuales: " . count($this->pagosMensuales) . ", Detalles: " . count($this->detallesPagos) . ", Total abonos: " . $this->totalAbonos);
@@ -188,6 +204,30 @@ class CreatePagosAlquiler extends CreateRecord
 
         // Forzar actualización del componente
         $this->emit('refreshComponent');
+    }
+
+    private function loadGarantiaData($alquiler)
+    {
+        $total = (float) ($alquiler->deposito_garantia ?? 0);
+        $pagada = (float) PagoAlquiler::where('id_alquiler', $alquiler->id_alquiler)
+            ->where('tipo_pago', 'garantia')
+            ->sum('monto_pagado');
+        
+        // Sumar el monto actual si el switch "Es garantía" está activo
+        $montoActual = (float) ($this->data['monto_pagado'] ?? 0);
+        $esGarantia = (bool) ($this->data['es_garantia'] ?? false);
+        
+        if ($esGarantia) {
+            $pagada += $montoActual;
+        }
+
+        $deuda = max($total - $pagada, 0);
+
+        $this->garantiaData = [
+            'total' => $total,
+            'pagado' => $pagada,
+            'deuda' => $deuda,
+        ];
     }
 
     private function loadPagosMensuales($alquiler)
@@ -204,6 +244,11 @@ class CreatePagosAlquiler extends CreateRecord
         $fechaInicio = $fechaInicio->copy()->startOfMonth();
         $fechaMes = $fechaInicio->copy();
 
+        $montoActual = (float) ($this->data['monto_pagado'] ?? 0);
+        $esGarantia = (bool) ($this->data['es_garantia'] ?? false);
+        $mesActualForm = (int) ($this->data['mes_correspondiente'] ?? 0);
+        $anoActualForm = (int) ($this->data['ano_correspondiente'] ?? 0);
+
         while ($fechaMes->lte($fechaLimite->startOfMonth())) {
             $mes = $fechaMes->format('Y-m');
             $nombreMes = $fechaMes->locale('es')->isoFormat('MMMM YYYY');
@@ -213,6 +258,11 @@ class CreatePagosAlquiler extends CreateRecord
                 ->where('ano_correspondiente', $fechaMes->year)
                 ->where('tipo_pago', 'alquiler')
                 ->sum('monto_pagado');
+
+            // Sumar monto actual si corresponde a este mes/año y no es garantía
+            if (!$esGarantia && $mesActualForm === (int)$fechaMes->month && $anoActualForm === (int)$fechaMes->year) {
+                $abonosDelMes += $montoActual;
+            }
 
             // Calcular total prorrateado del mes (base 30 días) y tope
             $totalDelMes = (float) $alquiler->precio_mensual;

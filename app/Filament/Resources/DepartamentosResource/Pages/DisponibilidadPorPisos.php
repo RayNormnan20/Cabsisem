@@ -101,6 +101,15 @@ class DisponibilidadPorPisos extends Page
                             }
                             // Agregar deuda_total y deposito_garantia explícitamente si es necesario
                             $alquilerData['deuda_total'] = $alquiler->deuda_total;
+                            
+                            // Calcular deuda de garantía específicamente
+                            $totalGarantia = (float) ($alquiler->deposito_garantia ?? 0);
+                            $pagadaGarantia = (float) \App\Models\PagoAlquiler::where('id_alquiler', $alquiler->id_alquiler)
+                                ->where('tipo_pago', 'garantia')
+                                ->sum('monto_pagado');
+                            $alquilerData['garantia_pagada'] = $pagadaGarantia;
+                            $alquilerData['deuda_garantia'] = max($totalGarantia - $pagadaGarantia, 0);
+                            
                             return $alquilerData;
                         })->toArray();
                     }
