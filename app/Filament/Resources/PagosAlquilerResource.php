@@ -108,7 +108,25 @@ class PagosAlquilerResource extends Resource
                                 ->numeric()
                                 ->step(0.01)
                                 ->minValue(0)
-                                ->required(),
+                                ->required()
+                                ->rules([
+                                    fn ($get): \Closure => function (string $attribute, $value, \Closure $fail) use ($get) {
+                                        if ($get('es_garantia')) {
+                                            if ((float) $value <= 0) {
+                                                $fail('El monto del abono de garantía debe ser mayor a 0.');
+                                                return;
+                                            }
+
+                                            $alquilerId = $get('id_alquiler');
+                                            if ($alquilerId) {
+                                                $alquiler = \App\Models\Alquiler::find($alquilerId);
+                                                if ($alquiler && (float) ($alquiler->deposito_garantia ?? 0) <= 0) {
+                                                    $fail('Este alquiler no tiene un monto de garantía configurado (es 0).');
+                                                }
+                                            }
+                                        }
+                                    },
+                                ]),
                                // ->prefix('$'),
 
                             Select::make('metodo_pago')
