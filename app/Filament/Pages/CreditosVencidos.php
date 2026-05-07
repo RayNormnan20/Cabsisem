@@ -88,12 +88,14 @@ class CreditosVencidos extends Page
 
     protected function applyCategoriaFilter(Builder $query): Builder
     {
+        $formula = 'DATEDIFF(CURRENT_DATE, fecha_vencimiento)';
+        
         return match ($this->categoria) {
-            '7_dias' => $query->whereBetween('dias_atraso', [1, 7]),
-            '15_dias' => $query->whereBetween('dias_atraso', [8, 15]),
-            '1_mes' => $query->whereBetween('dias_atraso', [16, 30]),
-            '3_meses' => $query->whereBetween('dias_atraso', [31, 90]),
-            '3_meses_mas' => $query->where('dias_atraso', '>=', 91),
+            '7_dias' => $query->whereRaw("{$formula} BETWEEN 1 AND 7"),
+            '15_dias' => $query->whereRaw("{$formula} BETWEEN 8 AND 15"),
+            '1_mes' => $query->whereRaw("{$formula} BETWEEN 16 AND 30"),
+            '3_meses' => $query->whereRaw("{$formula} BETWEEN 31 AND 90"),
+            '3_meses_mas' => $query->whereRaw("{$formula} >= 91"),
             default => $query,
         };
     }
@@ -104,11 +106,13 @@ class CreditosVencidos extends Page
         $baseCreditos = (clone $baseQuery)->get();
         $creditos = $this->applyCategoriaFilter(clone $baseQuery)->get();
 
-        $count7 = $baseCreditos->whereBetween('dias_atraso', [1, 7])->count();
-        $count15 = $baseCreditos->whereBetween('dias_atraso', [8, 15])->count();
-        $count1m = $baseCreditos->whereBetween('dias_atraso', [16, 30])->count();
-        $count3m = $baseCreditos->whereBetween('dias_atraso', [31, 90])->count();
-        $count3mMas = $baseCreditos->where('dias_atraso', '>=', 91)->count();
+        $formula = 'DATEDIFF(CURRENT_DATE, fecha_vencimiento)';
+
+        $count7 = (clone $baseQuery)->whereRaw("{$formula} BETWEEN 1 AND 7")->count();
+        $count15 = (clone $baseQuery)->whereRaw("{$formula} BETWEEN 8 AND 15")->count();
+        $count1m = (clone $baseQuery)->whereRaw("{$formula} BETWEEN 16 AND 30")->count();
+        $count3m = (clone $baseQuery)->whereRaw("{$formula} BETWEEN 31 AND 90")->count();
+        $count3mMas = (clone $baseQuery)->whereRaw("{$formula} >= 91")->count();
 
         $contadores = [
             'verde' => $count7,

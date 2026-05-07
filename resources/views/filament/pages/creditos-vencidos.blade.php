@@ -428,23 +428,38 @@
                 <div class="cv-modal-body">
                     <div class="cv-help-row">
                         <div class="cv-dot dot-verde"> </div>
-                        <div class="cv-help-text">7 días</div>
+                        <div class="cv-help-text">
+                            <span class="font-bold block">1 a 7 días</span>
+                            <span class="text-xs text-gray-500">Créditos con retraso de hasta una semana desde su fecha de vencimiento.</span>
+                        </div>
                     </div>
                     <div class="cv-help-row">
                         <div class="cv-dot dot-amarillo"> </div>
-                        <div class="cv-help-text">15 días</div>
+                        <div class="cv-help-text">
+                            <span class="font-bold block">8 a 15 días</span>
+                            <span class="text-xs text-gray-500">Créditos con retraso de más de una semana hasta quince días.</span>
+                        </div>
                     </div>
                     <div class="cv-help-row">
                         <div class="cv-dot dot-rojo"> </div>
-                        <div class="cv-help-text">1 mes</div>
+                        <div class="cv-help-text">
+                            <span class="font-bold block">16 a 30 días</span>
+                            <span class="text-xs text-gray-500">Créditos con retraso de más de quince días hasta un mes.</span>
+                        </div>
                     </div>
                     <div class="cv-help-row">
                         <div class="cv-dot dot-morado"> </div>
-                        <div class="cv-help-text">3 meses</div>
+                        <div class="cv-help-text">
+                            <span class="font-bold block">31 a 90 días</span>
+                            <span class="text-xs text-gray-500">Créditos con retraso de uno a tres meses.</span>
+                        </div>
                     </div>
                     <div class="cv-help-row" style="border-bottom:0;">
                         <div class="cv-dot dot-gris"> </div>
-                        <div class="cv-help-text">Más de 3 meses</div>
+                        <div class="cv-help-text">
+                            <span class="font-bold block">Más de 90 días</span>
+                            <span class="text-xs text-gray-500">Créditos con mora crítica superior a los tres meses.</span>
+                        </div>
                     </div>
                 </div>
             </div>
