@@ -47,4 +47,23 @@ class Handler extends ExceptionHandler
             //
         });
     }
+
+    /**
+     * Render an exception into an HTTP response.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @param  \Throwable  $e
+     * @return \Symfony\Component\HttpFoundation\Response
+     *
+     * @throws \Throwable
+     */
+    public function render($request, Throwable $e)
+    {
+        if ($e instanceof \Illuminate\Session\TokenMismatchException) {
+            return redirect('/login')
+                ->with('error', 'Tu sesión ha expirado por inactividad. Por favor, ingresa de nuevo.');
+        }
+
+        return parent::render($request, $e);
+    }
 }
