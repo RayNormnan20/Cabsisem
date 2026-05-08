@@ -13,6 +13,7 @@ use App\Models\Abonos;
 use App\Models\LogActividad;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
+use Illuminate\Support\Facades\DB;
 use Livewire\TemporaryUploadedFile;
 use Carbon\Carbon;
 
@@ -38,6 +39,9 @@ class EditAbonos extends EditRecord
     public int $viewerIndex = 0;
     public bool $confirmDeleteOpen = false;
     public ?int $confirmDeleteId = null;
+    public float $originalMontoAbono = 0.0;
+    public bool $originalEsDevolucion = false;
+    public ?int $originalCreditoId = null;
 
     public ?string $metodo_pago = null;
     public bool $mobileSummaryExpanded = false;
@@ -52,6 +56,9 @@ class EditAbonos extends EditRecord
 
         $this->currentRutaId = (int) ($this->record?->id_ruta ?: session('selected_ruta_id'));
         $this->cliente_id = $this->record?->id_cliente;
+        $this->originalMontoAbono = (float) ($this->record?->monto_abono ?? 0);
+        $this->originalEsDevolucion = (bool) ($this->record?->es_devolucion ?? false);
+        $this->originalCreditoId = $this->record?->id_credito ? (int) $this->record->id_credito : null;
 
         $this->clientes = Clientes::where('activo', true)
             ->when($this->currentRutaId, function ($query) {
@@ -657,48 +664,56 @@ class EditAbonos extends EditRecord
 
     protected function afterSave(): void
     {
-        $abono = $this->record; // abono actualizado
+        $abono = $this->record;
         $this->persistResponsiveComprobante();
-        $credito = Creditos::find($abono->id_credito);
 
-        if ($credito) {
-            $totalAbonado = Abonos::where('id_credito', $credito->id_credito)
-                ->sum('monto_abono');
-
-            if ($credito->es_adicional) {
-                // Para créditos adicionales, el saldo actual ya incluye las cuotas diarias
-                // Solo necesitamos recalcular basándonos en el valor original + cuotas diarias - abonos
-                // Obtener el saldo base (valor_credito + cuotas diarias acumuladas hasta hoy)
-                $diasTranscurridos = now()->diffInDays($credito->fecha_credito);
-                $cuotasDiariasAcumuladas = $diasTranscurridos * $credito->porcentaje_interes;
-                $credito->saldo_actual = $credito->valor_credito + $cuotasDiariasAcumuladas - $totalAbonado;
-            } else {
-                // Para créditos normales, calcular como siempre
-                $credito->saldo_actual = $credito->monto_total - $totalAbonado;
+        DB::transaction(function () use ($abono) {
+            $credito = $abono->credito()->lockForUpdate()->first();
+            if (! $credito) {
+                throw new \Exception('Crédito asociado no encontrado.');
             }
-            
-            $credito->save();
 
-            // Actualizar el saldo_posterior del abono también
-            $abono->saldo_posterior = $credito->saldo_actual;
+            $oldImpact = $this->originalEsDevolucion ? 0.0 : (float) $this->originalMontoAbono;
+            $newImpact = ((bool) $abono->es_devolucion) ? 0.0 : (float) $abono->monto_abono;
+            $diff = round($newImpact - $oldImpact, 2);
+
+            if ($diff > 0.0001) {
+                if (((float) $credito->saldo_actual) + 0.0001 < $diff) {
+                    throw new \Exception('El abono no puede superar el saldo actual');
+                }
+                $credito->saldo_actual = round(((float) $credito->saldo_actual) - $diff, 2);
+                $credito->save();
+            } elseif ($diff < -0.0001) {
+                $credito->saldo_actual = round(((float) $credito->saldo_actual) + abs($diff), 2);
+                $credito->save();
+            }
+
+            $saldoPosterior = (float) $credito->saldo_actual;
+            $saldoAnterior = ((bool) $abono->es_devolucion) ? $saldoPosterior : round($saldoPosterior + $newImpact, 2);
+
+            $abono->saldo_anterior = $saldoAnterior;
+            $abono->saldo_posterior = $saldoPosterior;
             $abono->save();
+        });
 
-            $clienteNombre = $abono->cliente?->nombre . ' ' . $abono->cliente?->apellido;
-            $rutaNombre = $abono->ruta?->nombre ?? 'Ruta desconocida';
+        $clienteNombre = $abono->cliente?->nombre . ' ' . $abono->cliente?->apellido;
+        $rutaNombre = $abono->ruta?->nombre ?? 'Ruta desconocida';
 
-            LogActividad::registrar(
-                'Abonos',
-                "Actualizó un abono de la ruta {$rutaNombre} para el cliente {$clienteNombre} del día " . $abono->fecha_pago->format('d M Y') . " por S/" . number_format($abono->monto_abono, 2),
-                [
-                    'abono_id' => $abono->id_abono,
-                    'cliente_id' => $abono->id_cliente,
-                    'ruta_id' => $abono->id_ruta,
-                    'fecha_pago' => $abono->fecha_pago->format('Y-m-d'),
-                    'monto_abono' => $abono->monto_abono
-                ]
-            );
-            
-        }
+        LogActividad::registrar(
+            'Abonos',
+            "Actualizó un abono de la ruta {$rutaNombre} para el cliente {$clienteNombre} del día " . $abono->fecha_pago->format('d M Y') . " por S/" . number_format($abono->monto_abono, 2),
+            [
+                'abono_id' => $abono->id_abono,
+                'cliente_id' => $abono->id_cliente,
+                'ruta_id' => $abono->id_ruta,
+                'fecha_pago' => $abono->fecha_pago->format('Y-m-d'),
+                'monto_abono' => $abono->monto_abono,
+            ]
+        );
+
+        $this->originalMontoAbono = (float) ($abono->monto_abono ?? 0);
+        $this->originalEsDevolucion = (bool) ($abono->es_devolucion ?? false);
+        $this->originalCreditoId = $abono->id_credito ? (int) $abono->id_credito : null;
     }
 
     protected function normalizeConceptosComprobanteUploads(array $conceptos): array

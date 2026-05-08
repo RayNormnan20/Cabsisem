@@ -233,6 +233,10 @@
             text-decoration: none;
         }
 
+        .cv-btn-pay {
+            background: #16a34a;
+        }
+
         .cv-empty {
             text-align: center;
             padding: 2rem 1rem;
@@ -402,6 +406,12 @@
                         </div>
 
                         <div class="cv-actions">
+                            @can('create', \App\Models\Abonos::class)
+                                @if(((float) ($record->saldo_actual ?? 0)) > 0)
+                                    <a class="cv-btn cv-btn-pay"
+                                        href="{{ \App\Filament\Resources\AbonosResource::getUrl('create') . '?cliente_id=' . $record->id_cliente . '&credito_id=' . $record->id_credito }}">Pagar</a>
+                                @endif
+                            @endcan
                             <a class="cv-btn"
                                 href="{{ route('filament.resources.creditos.historial-credito', ['credito' => $record->id_credito]) }}">Ver
                                 historial</a>

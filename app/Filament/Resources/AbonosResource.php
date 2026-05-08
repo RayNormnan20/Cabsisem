@@ -974,8 +974,10 @@ public static function table(Table $table): Table
                                 if (! $credito) {
                                     throw new \Exception('Crédito asociado no encontrado.');
                                 }
-                                $credito->saldo_actual += $record->monto_abono;
-                                $credito->save();
+                                if (! (bool) $record->es_devolucion) {
+                                    $credito->saldo_actual = round(((float) $credito->saldo_actual) + (float) $record->monto_abono, 2);
+                                    $credito->save();
+                                }
 
                                 // Registrar log de actividad antes de eliminar
                                 LogActividad::registrar(

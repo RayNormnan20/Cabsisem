@@ -374,8 +374,10 @@ class HistorialAbonosWidget extends BaseWidget
                         }
 
                         // Aplicar la misma lógica del listado de Abonos
-                        $credito->saldo_actual += $abono->monto_abono;
-                        $credito->save();
+                        if (! (bool) $abono->es_devolucion) {
+                            $credito->saldo_actual = round(((float) $credito->saldo_actual) + (float) $abono->monto_abono, 2);
+                            $credito->save();
+                        }
 
                         // Registrar log de actividad antes de eliminar
                         LogActividad::registrar(

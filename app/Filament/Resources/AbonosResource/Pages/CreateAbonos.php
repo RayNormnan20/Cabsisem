@@ -46,6 +46,7 @@ class CreateAbonos extends CreateRecord
     public $tipoConceptoFiltro = '';
     public $clientesActivos = [];
     public array $clientesDiasVencidos = [];
+    public ?int $prefillCreditoId = null;
     public bool $mobileConceptoAbonoMode = false;
     public array $mobileConceptoAbonoForm = [
         'referencia' => '',
@@ -137,6 +138,7 @@ class CreateAbonos extends CreateRecord
 
         // Precargar datos si viene con cliente_id
         $this->cliente_id = request()->query('cliente_id');
+        $this->prefillCreditoId = request()->query('credito_id') ? (int) request()->query('credito_id') : null;
         if ($this->cliente_id) {
             $this->cargarDatosCliente($this->cliente_id);
         } else {
@@ -275,9 +277,9 @@ class CreateAbonos extends CreateRecord
             }
             
             // Revertir el saldo del crédito
-            $credito = $abono->credito;
-            if ($credito) {
-                $credito->saldo_actual = ($credito->saldo_actual ?? 0) + ($abono->monto_abono ?? 0);
+            $credito = $abono->credito()->lockForUpdate()->first();
+            if ($credito && ! (bool) $abono->es_devolucion) {
+                $credito->saldo_actual = round(((float) ($credito->saldo_actual ?? 0)) + (float) ($abono->monto_abono ?? 0), 2);
                 $credito->save();
             }
 
@@ -373,9 +375,11 @@ class CreateAbonos extends CreateRecord
         }
 
         $this->cliente_id = $clienteId;
-        $credito = Creditos::where('id_cliente', $clienteId)
-            ->where('saldo_actual', '>', 0)
-            ->first();
+        $creditoQuery = Creditos::where('id_cliente', $clienteId)->where('saldo_actual', '>', 0);
+        if ($this->prefillCreditoId) {
+            $creditoQuery->where('id_credito', $this->prefillCreditoId);
+        }
+        $credito = $creditoQuery->first();
 
         // NO establecer automáticamente el nombre del cliente como nombre Yape
         // El usuario debe seleccionar manualmente un nombre Yape del día
@@ -1040,7 +1044,9 @@ class CreateAbonos extends CreateRecord
         $this->creatingAbono = true;
 
         try {
-            parent::create($another);
+            DB::transaction(function () use ($another) {
+                parent::create($another);
+            });
         } catch (\Throwable $exception) {
             $this->creatingAbono = false;
             $this->mobileSubmittingAbono = false;
@@ -1150,9 +1156,10 @@ class CreateAbonos extends CreateRecord
             throw new \Exception('No se especificó un cliente para el abono');
         }
 
-        // Buscar el crédito activo del cliente
+        // Buscar el crédito activo del cliente (bloquear para evitar desfaces de saldo)
         $credito = Creditos::where('id_cliente', $data['id_cliente'])
             ->where('saldo_actual', '>', 0)
+            ->lockForUpdate()
             ->first();
 
         if (!$credito) {
@@ -1206,10 +1213,15 @@ class CreateAbonos extends CreateRecord
         // Establecer el checkbox activar_segundo_recorrido basado en el estado del crédito
         $data['activar_segundo_recorrido'] = $credito->segundo_recorrido ?? false;
 
-        // Actualizar el crédito con el nuevo saldo y ruta solo si NO es devolución
-        if (!$esDevolucion) {
+        // Actualizar el crédito con el nuevo saldo solo si NO es devolución
+        if (! $esDevolucion) {
             $credito->saldo_actual = $data['saldo_posterior'];
             $credito->save();
+
+            $credito->refresh();
+            if (abs(((float) $credito->saldo_actual) - ((float) $data['saldo_posterior'])) > 0.01) {
+                throw new \Exception('Error al actualizar el saldo del crédito. No se registró el abono.');
+            }
         }
 
         // SOLO guardar el id_yape_cliente si existe, sin crear/actualizar YapeCliente

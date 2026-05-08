@@ -853,9 +853,9 @@ public function updated($name)
             }
 
             DB::transaction(function () use ($abono) {
-                $credito = $abono->credito;
-                if ($credito) {
-                    $credito->saldo_actual = ($credito->saldo_actual ?? 0) + ($abono->monto_abono ?? 0);
+                $credito = $abono->credito()->lockForUpdate()->first();
+                if ($credito && ! (bool) $abono->es_devolucion) {
+                    $credito->saldo_actual = round(((float) ($credito->saldo_actual ?? 0)) + (float) ($abono->monto_abono ?? 0), 2);
                     $credito->save();
                 }
 
