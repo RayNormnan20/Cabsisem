@@ -4,6 +4,7 @@ namespace App\Filament\Resources\CreditosResource\Pages;
 
 use App\Filament\Resources\CreditosResource;
 use App\Models\ConceptoCredito;
+use App\Models\Abonos;
 use App\Models\LogActividad;
 use App\Events\CreditoDeleted;
 use Filament\Pages\Actions;
@@ -146,7 +147,21 @@ class EditCreditos extends EditRecord
 
     protected function mutateFormDataBeforeSave(array $data): array
     {
-        // La validación se movió al método beforeSave()
+        if (!($data['es_adicional'] ?? false) && $this->record) {
+            $valorCredito = (float) ($data['valor_credito'] ?? $this->record->valor_credito ?? 0);
+            $porcentajeInteres = (float) ($data['porcentaje_interes'] ?? $this->record->porcentaje_interes ?? 0);
+            $descuentoAplicado = (float) ($data['descuento_aplicado'] ?? $this->record->descuento_aplicado ?? 0);
+
+            $totalAbonos = (float) Abonos::where('id_credito', $this->record->id_credito)
+                ->where('es_devolucion', false)
+                ->sum('monto_abono');
+
+            $montoTotalConIntereses = ($valorCredito * (1 + ($porcentajeInteres / 100))) - $descuentoAplicado;
+            $saldoActual = max(0, round($montoTotalConIntereses - $totalAbonos, 2));
+
+            $data['saldo_actual'] = number_format($saldoActual, 2, '.', '');
+        }
+
         return $data;
     }
 

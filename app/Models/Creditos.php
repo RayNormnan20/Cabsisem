@@ -245,8 +245,15 @@ class Creditos extends Model
             // Solo necesitamos asegurar que los abonos se resten correctamente
             // No modificamos el saldo aquí para créditos adicionales
         } else {
-            // Para créditos normales, calcular como siempre
-            $this->saldo_actual = $this->valor_credito - $this->abonos()->sum('monto_abono');
+            $montoTotalConIntereses = (float) $this->valor_credito * (1 + ((float) $this->porcentaje_interes / 100));
+            $descuentoAplicado = (float) ($this->descuento_aplicado ?? 0);
+
+            $totalAbonosNoDevolucion = (float) $this->abonos()
+                ->where('es_devolucion', false)
+                ->sum('monto_abono');
+
+            $saldo = max(0, round($montoTotalConIntereses - $descuentoAplicado - $totalAbonosNoDevolucion, 2));
+            $this->saldo_actual = $saldo;
             $this->save();
         }
     }
