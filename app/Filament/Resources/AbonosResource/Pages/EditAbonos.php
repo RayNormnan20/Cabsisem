@@ -820,10 +820,17 @@ class EditAbonos extends EditRecord
 
     protected function formatMobileAmountForInput(?float $amount): ?string
     {
-        if ($amount === null || $amount == 0) {
+        if ($amount === null) {
             return null;
         }
-        return number_format($amount, 2, '.', '');
+
+        $amount = round($amount, 2);
+
+        if ((float) intval($amount) === $amount) {
+            return (string) intval($amount);
+        }
+
+        return rtrim(rtrim(number_format($amount, 2, '.', ''), '0'), '.');
     }
 
     private function puedeModificarAbono(Abonos $abono): bool

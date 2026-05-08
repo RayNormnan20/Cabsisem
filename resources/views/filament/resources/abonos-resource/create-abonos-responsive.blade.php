@@ -1534,6 +1534,15 @@
                             $conceptos = $record->conceptosabonos ?? collect();
                             $primerConcepto = $conceptos->first();
                             $credito = $record->credito ?? null;
+                            $fmtMoney = function ($value) {
+                                if ($this instanceof \App\Filament\Resources\AbonosResource\Pages\EditAbonos) {
+                                    $formatted = number_format((float) $value, 2, '.', ',');
+                                    $formatted = rtrim(rtrim($formatted, '0'), '.');
+                                    return $formatted === '' ? '0' : $formatted;
+                                }
+
+                                return number_format((float) $value, 2);
+                            };
                             
                             // Obtener nombre de la forma de pago
                             $formaPagoId = $credito?->forma_pago;
@@ -1565,7 +1574,7 @@
                                 </div>
                                 <div class="flex flex-col text-right">
                                     <span class="text-[8px] font-bold text-slate-400 uppercase tracking-widest leading-none">CANTIDAD</span>
-                                    <div class="text-[11px] font-black text-slate-800 leading-tight">S/ {{ number_format($record->monto_abono, 2) }}</div>
+                                    <div class="text-[11px] font-black text-slate-800 leading-tight">S/ {{ $fmtMoney($record->monto_abono) }}</div>
                                 </div>
 
                                 <div class="flex flex-col">
@@ -1574,7 +1583,7 @@
                                 </div>
                                 <div class="flex flex-col text-right">
                                     <span class="text-[8px] font-bold text-slate-400 uppercase tracking-widest leading-none">MONTO</span>
-                                    <div class="text-[11px] font-black text-slate-800 leading-tight">S/ {{ number_format($record->monto_abono, 2) }}</div>
+                                    <div class="text-[11px] font-black text-slate-800 leading-tight">S/ {{ $fmtMoney($record->monto_abono) }}</div>
                                 </div>
                             </div>
 
