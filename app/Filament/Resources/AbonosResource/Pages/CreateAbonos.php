@@ -165,6 +165,33 @@ class CreateAbonos extends CreateRecord
         $this->syncMobileComprobantePreviewUrl();
     }
 
+    protected function sanitizeReturnUrl(?string $value): ?string
+    {
+        $value = trim((string) $value);
+        if ($value === '') {
+            return null;
+        }
+
+        if (str_starts_with($value, '/')) {
+            return url($value);
+        }
+
+        $parts = parse_url($value);
+        if (! is_array($parts)) {
+            return null;
+        }
+
+        $host = $parts['host'] ?? null;
+        if (! $host || $host !== request()->getHost()) {
+            return null;
+        }
+
+        $path = $parts['path'] ?? '/';
+        $query = $parts['query'] ?? '';
+
+        return url($path) . ($query ? ('?' . $query) : '');
+    }
+
     public function isMobileConceptoAbonoMode(): bool
     {
         $tipo = $this->getCurrentMobileTipoConcepto();

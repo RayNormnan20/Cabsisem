@@ -409,7 +409,7 @@
                             @can('create', \App\Models\Abonos::class)
                                 @if(((float) ($record->saldo_actual ?? 0)) > 0)
                                     <a class="cv-btn cv-btn-pay"
-                                        href="{{ \App\Filament\Resources\AbonosResource::getUrl('create') . '?cliente_id=' . $record->id_cliente . '&credito_id=' . $record->id_credito }}">Pagar</a>
+                                        href="{{ \App\Filament\Resources\AbonosResource::getUrl('create') . '?' . http_build_query(['cliente_id' => $record->id_cliente, 'credito_id' => $record->id_credito, 'return_url' => url('/creditos-vencidos')]) }}">Pagar</a>
                                 @endif
                             @endcan
                             <a class="cv-btn"
