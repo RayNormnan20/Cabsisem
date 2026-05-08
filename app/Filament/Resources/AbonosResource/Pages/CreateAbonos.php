@@ -139,6 +139,13 @@ class CreateAbonos extends CreateRecord
         // Precargar datos si viene con cliente_id
         $this->cliente_id = request()->query('cliente_id');
         $this->prefillCreditoId = request()->query('credito_id') ? (int) request()->query('credito_id') : null;
+        $this->returnUrl = $this->sanitizeReturnUrl(request()->query('return_url'));
+        if (! $this->cliente_id) {
+            $clienteFromSession = Session::get('abonos_cliente_id');
+            if (is_numeric($clienteFromSession)) {
+                $this->cliente_id = (int) $clienteFromSession;
+            }
+        }
         if ($this->cliente_id) {
             $this->cargarDatosCliente($this->cliente_id);
         } else {
@@ -375,6 +382,13 @@ class CreateAbonos extends CreateRecord
         }
 
         $this->cliente_id = $clienteId;
+        Session::put('abonos_cliente_id', (int) $clienteId);
+
+        // Si el usuario cambia de cliente manualmente, no debemos seguir "amarrados"
+        // a un crédito preseleccionado anterior (vencidos u otro flujo).
+        $this->prefillCreditoId = null;
+        Session::forget('abonos_vencidos_cliente_id');
+        Session::forget('abonos_vencidos_credito_id');
         $creditoQuery = Creditos::where('id_cliente', $clienteId)->where('saldo_actual', '>', 0);
         if ($this->prefillCreditoId) {
             $creditoQuery->where('id_credito', $this->prefillCreditoId);
@@ -432,7 +446,19 @@ class CreateAbonos extends CreateRecord
             $this->notify('warning', 'El cliente no tiene créditos activos');
             $this->form->fill([
                 'id_cliente' => $clienteId,
+                'id_credito' => null,
                 'cliente_nombre' => $cliente->nombre,
+                'saldo_anterior' => number_format(0, 2, '.', ''),
+                'monto_abono' => 0,
+                'valor_cuota' => 0,
+                'conceptosabonos' => [
+                    [
+                        'tipo_concepto' => $this->metodo_pago ?: 'Efectivo',
+                        'monto' => 0,
+                        'referencia' => '',
+                        'foto_comprobante' => null,
+                    ],
+                ],
                 'nombre_yape' => $nombreYape,
                 'id_yape_cliente' => null, // Asegurar que no hay YapeCliente seleccionado por defecto
             ]);
@@ -1395,6 +1421,12 @@ class CreateAbonos extends CreateRecord
 
         // Limpiar la selección de cliente en Abonos tras crear
         Session::forget('abonos_cliente_id');
+
+        // Estos limpian la session del abono vencido tras crear
+        Session::forget('abonos_vencidos_cliente_id');
+        Session::forget('abonos_vencidos_credito_id');
+        Session::forget('abonos_return_url');
+        Session::forget('abonos_from_vencidos');
         session()->flash('mobile_success', $this->getCreatedNotificationTitle());
     }
 
@@ -1410,7 +1442,11 @@ class CreateAbonos extends CreateRecord
 
     protected function getRedirectUrl(): string
     {
-        session()->put('abonos_cliente_id', $this->record->id_cliente);
+        // Session de retornar a la página anterior al crear abono
+        //session()->put('abonos_cliente_id', $this->record->id_cliente);
+        if ($this->returnUrl) {
+            return $this->returnUrl;
+        }
 
         if (session('is_mobile_device')) {
             return $this->getResource()::getUrl('create');
