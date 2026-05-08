@@ -1,4 +1,5 @@
-<div class="flex flex-col space-y-4 bg-white dark:bg-gray-800 p-4 rounded-lg">
+@if(!session('is_mobile_device'))
+<div class="flex flex-col space-y-4 bg-white dark:bg-gray-800 p-4 rounded-lg hidden md:flex">
     <!-- Layout responsive: una fila en desktop, dos filas en móvil -->
     <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <!-- Primera fila en móvil: selectores -->
@@ -585,3 +586,4 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 });
 </script>
+@endif

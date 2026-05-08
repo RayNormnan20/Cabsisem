@@ -11,8 +11,10 @@ use App\Models\Creditos;
 use App\Models\Ruta;
 use App\Models\LogActividad;
 use App\Settings\GeneralSettings;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
 use Livewire\TemporaryUploadedFile;
 use Carbon\Carbon;
@@ -36,6 +38,37 @@ class CreateAbonos extends CreateRecord
     public bool $mobileComprobanteRemoved = false;
     public ?string $mobileComprobantePreviewUrl = null;
 
+    // Propiedades para el listado de abonos en la vista responsive
+    public $fechaDesde;
+    public $fechaHasta;
+    public string $periodoSeleccionado = 'hoy';
+    public bool $showListadoMobile = false;
+    public $tipoConceptoFiltro = '';
+    public $clientesActivos = [];
+    public array $clientesDiasVencidos = [];
+    public bool $mobileConceptoAbonoMode = false;
+    public array $mobileConceptoAbonoForm = [
+        'referencia' => '',
+        'fecha_concepto' => null,
+        'monto' => null,
+    ];
+
+    public bool $viewerOpen = false;
+    public array $viewerItems = [];
+    public int $viewerIndex = 0;
+    public bool $confirmDeleteOpen = false;
+    public ?int $confirmDeleteId = null;
+
+    public function getHeading(): string
+    {
+        return session('is_mobile_device') ? '' : parent::getHeading();
+    }
+
+    public function getTitle(): string
+    {
+        return session('is_mobile_device') ? '' : parent::getTitle();
+    }
+
     public function getView(): string
     {
         return static::$view;
@@ -46,8 +79,16 @@ class CreateAbonos extends CreateRecord
         parent::mount();
             $this->currentRutaId = Session::get('selected_ruta_id');
 
-        // Obtener lista de clientes con créditos activos
-        $this->clientes = Clientes::whereHas('creditos', fn($q) => $q->where('saldo_actual', '>', 0))
+        // Inicializar fechas
+        $this->aplicarPeriodo();
+
+        // Si es móvil, expandir el listado por defecto
+        if (session('is_mobile_device')) {
+            $this->showListadoMobile = true;
+        }
+
+        // Obtener lista de todos los clientes de la ruta (para poder mostrar los que no tienen crédito en rojo)
+        $this->clientes = Clientes::where('activo', true)
             ->when($this->currentRutaId, function($query) {
                 $query->where('id_ruta', $this->currentRutaId);
             })
@@ -56,16 +97,262 @@ class CreateAbonos extends CreateRecord
             ->pluck('nombre_completo', 'id_cliente')
             ->toArray();
 
-        // Obtener método de pago de la URL si existe
-        $this->metodo_pago = request()->query('metodo_pago');
+        // Identificar cuáles SÍ tienen créditos activos
+        $this->clientesActivos = Clientes::whereHas('creditos', fn($q) => $q->where('saldo_actual', '>', 0))
+            ->when($this->currentRutaId, function($query) {
+                $query->where('id_ruta', $this->currentRutaId);
+            })
+            ->pluck('id_cliente', 'id_cliente')
+            ->toArray();
+
+        $this->clientesDiasVencidos = [];
+        $creditosActivos = Creditos::query()
+            ->select(['id_cliente', 'fecha_vencimiento'])
+            ->where('saldo_actual', '>', 0)
+            ->when($this->currentRutaId, function ($query) {
+                $query->whereHas('cliente', function ($q) {
+                    $q->where('id_ruta', $this->currentRutaId);
+                });
+            })
+            ->get();
+
+        foreach ($creditosActivos as $credito) {
+            $clienteId = (int) ($credito->id_cliente ?? 0);
+            if ($clienteId <= 0) {
+                continue;
+            }
+
+            $dias = 0;
+            if (!empty($credito->fecha_vencimiento)) {
+                $fv = Carbon::parse($credito->fecha_vencimiento)->startOfDay();
+                $dias = $fv->isPast() ? $fv->diffInDays(now()->startOfDay()) : 0;
+            }
+
+            $this->clientesDiasVencidos[$clienteId] = max((int) ($this->clientesDiasVencidos[$clienteId] ?? 0), (int) $dias);
+        }
+
+        // Obtener método de pago de la URL si existe, sino por defecto Efectivo
+        $this->metodo_pago = request()->query('metodo_pago') ?? 'Efectivo';
+        $this->mobileConceptoAbonoForm['fecha_concepto'] = Carbon::today()->format('Y-m-d');
 
         // Precargar datos si viene con cliente_id
         $this->cliente_id = request()->query('cliente_id');
         if ($this->cliente_id) {
             $this->cargarDatosCliente($this->cliente_id);
+        } else {
+            // Inicializar datos vacíos para que no falle la vista responsive
+            $this->data['id_cliente'] = null;
+            $this->data['monto_abono'] = 0;
+            $this->data['conceptosabonos'] = [
+                [
+                    'tipo_concepto' => $this->metodo_pago,
+                    'monto' => 0,
+                    'referencia' => '',
+                    'foto_comprobante' => null
+                ]
+            ];
         }
 
         $this->syncMobileComprobantePreviewUrl();
+    }
+
+    public function isMobileConceptoAbonoMode(): bool
+    {
+        $tipo = $this->getCurrentMobileTipoConcepto();
+
+        return $tipo !== null && in_array($tipo, $this->getMobileConceptoAbonoTipos(), true);
+    }
+
+    public function getMobileTiposRequiereCliente(): array
+    {
+        return [
+            'Yape',
+            'Efectivo',
+            'Abono completar p.',
+            'Abono sin firma Chis',
+            'Abono no Registrado',
+        ];
+    }
+
+    public function getMobileConceptoAbonoTipos(): array
+    {
+        return [
+            'Otros egresos',
+            'Otros ingresos',
+            'Abono sobrante cob',
+            'Abono faltante cob',
+            'Sueldo cobrador',
+            'Efectivo CLi. No Regis.',
+            'Entrega caja COBRADOR',
+            'Abono de Descuento',
+            'Entrega E.',
+        ];
+    }
+
+    public function aplicarPeriodo(): void
+    {
+        $hoy = Carbon::today();
+
+        switch ($this->periodoSeleccionado) {
+            case 'hoy':
+                $this->fechaDesde = $hoy->format('Y-m-d');
+                $this->fechaHasta = $hoy->format('Y-m-d');
+                break;
+            case 'ayer':
+                $ayer = $hoy->copy()->subDay();
+                $this->fechaDesde = $ayer->format('Y-m-d');
+                $this->fechaHasta = $ayer->format('Y-m-d');
+                break;
+            case 'semana_actual':
+                $this->fechaDesde = $hoy->copy()->startOfWeek()->format('Y-m-d');
+                $this->fechaHasta = $hoy->copy()->endOfWeek()->format('Y-m-d');
+                break;
+            case 'semana_anterior':
+                $this->fechaDesde = $hoy->copy()->subWeek()->startOfWeek()->format('Y-m-d');
+                $this->fechaHasta = $hoy->copy()->subWeek()->endOfWeek()->format('Y-m-d');
+                break;
+            case 'ultimas_2_semanas':
+                $this->fechaDesde = $hoy->copy()->subWeeks(2)->startOfWeek()->format('Y-m-d');
+                $this->fechaHasta = $hoy->copy()->endOfWeek()->format('Y-m-d');
+                break;
+            case 'mes_actual':
+                $this->fechaDesde = $hoy->copy()->startOfMonth()->format('Y-m-d');
+                $this->fechaHasta = $hoy->copy()->endOfMonth()->format('Y-m-d');
+                break;
+            case 'mes_anterior':
+                $this->fechaDesde = $hoy->copy()->subMonth()->startOfMonth()->format('Y-m-d');
+                $this->fechaHasta = $hoy->copy()->subMonth()->endOfMonth()->format('Y-m-d');
+                break;
+        }
+    }
+
+    public function getMobileAbonosList()
+    {
+        if (!$this->currentRutaId) {
+            return collect();
+        }
+
+        return \App\Models\Abonos::query()
+            ->with(['cliente', 'usuario', 'conceptosabonos', 'credito'])
+            ->where('id_ruta', $this->currentRutaId)
+            ->when($this->cliente_id, fn($q) => $q->where('id_cliente', $this->cliente_id))
+            ->when($this->tipoConceptoFiltro, function($q) {
+                $q->whereHas('conceptosabonos', fn($sq) => $sq->where('tipo_concepto', $this->tipoConceptoFiltro));
+            })
+            ->when($this->fechaDesde, fn($q) => $q->whereDate('fecha_pago', '>=', $this->fechaDesde))
+            ->when($this->fechaHasta, fn($q) => $q->whereDate('fecha_pago', '<=', $this->fechaHasta))
+            ->orderBy('fecha_pago', 'desc')
+            ->get();
+    }
+
+    public function editMobileAbono($id)
+    {
+        $abono = \App\Models\Abonos::findOrFail((int) $id);
+        if (!auth()->user()?->can('update', $abono)) {
+            Notification::make()
+                ->title('No tienes permiso para editar')
+                ->danger()
+                ->send();
+            return;
+        }
+
+        return $this->redirect(AbonosResource::getUrl('edit', ['record' => $id]));
+    }
+
+    public function deleteMobileAbono($id)
+    {
+        try {
+            DB::beginTransaction();
+            $abono = \App\Models\Abonos::with(['credito'])->findOrFail((int) $id);
+
+            if (!auth()->user()?->can('delete', $abono)) {
+                DB::rollBack();
+                Notification::make()
+                    ->title('No tienes permiso para eliminar')
+                    ->danger()
+                    ->send();
+                return;
+            }
+            
+            // Revertir el saldo del crédito
+            $credito = $abono->credito;
+            if ($credito) {
+                $credito->saldo_actual = ($credito->saldo_actual ?? 0) + ($abono->monto_abono ?? 0);
+                $credito->save();
+            }
+
+            // Registrar log
+            if (class_exists(\App\Models\LogActividad::class)) {
+                $clienteNombre = ($abono->cliente?->nombre . ' ' . $abono->cliente?->apellido) ?: 'Cliente desconocido';
+                \App\Models\LogActividad::registrar(
+                    'Abonos',
+                    "Eliminó un abono (móvil) para el cliente {$clienteNombre} por S/" . number_format($abono->monto_abono, 2),
+                    ['abono_id' => $abono->id_abono]
+                );
+            }
+
+            $abono->delete();
+            DB::commit();
+
+            Notification::make()
+                ->title('Abono eliminado')
+                ->success()
+                ->send();
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Notification::make()
+                ->title('Error al eliminar')
+                ->body($e->getMessage())
+                ->danger()
+                ->send();
+        }
+    }
+
+    public function openDeleteModal(int $id): void
+    {
+        $this->confirmDeleteId = $id;
+        $this->confirmDeleteOpen = true;
+    }
+
+    public function closeDeleteModal(): void
+    {
+        $this->confirmDeleteOpen = false;
+        $this->confirmDeleteId = null;
+    }
+
+    public function confirmDelete(): void
+    {
+        $id = $this->confirmDeleteId;
+        $this->closeDeleteModal();
+        if ($id !== null) {
+            $this->deleteMobileAbono($id);
+        }
+    }
+
+    public function getMobileAbonoMetodos(): array
+    {
+        return [
+            'Yape',
+            'Efectivo',
+            'Abono completar p.',
+            'Abono sin firma Chis',
+            'Abono no Registrado',
+            'Abono sobrante cob',
+            'Abono faltante cob',
+            'Sueldo cobrador',
+            'Efectivo CLi. No Regis.',
+            'Entrega caja COBRADOR',
+            'Abono de Descuento',
+            'ENTREGA E.',
+        ];
+    }
+
+    public function updated($name)
+    {
+        if ($name === 'periodoSeleccionado') {
+            $this->aplicarPeriodo();
+        }
     }
 
     public function cargarDatosCliente($clienteId = null)
@@ -262,7 +549,28 @@ class CreateAbonos extends CreateRecord
         $credito = $this->getMobileSelectedCredit();
 
         if (! $cliente || ! $credito) {
-            return null;
+            return [
+                'nombre' => '---',
+                'dias_transcurridos' => '0',
+                'dias_vencidos' => '0',
+                'documento' => '---',
+                'fecha_credito' => '---',
+                'fecha_vencimiento' => '---',
+                'fecha_vencimiento_vencida' => false,
+                'ultimo_pago' => '---',
+                'valor_credito' => 0,
+                'porcentaje' => 0,
+                'dias' => 0,
+                'saldo' => 0,
+                'abonos' => 0,
+                'total_abonado' => 0,
+                'cuota' => 0,
+                'pagadas' => 0,
+                'pendientes' => 0,
+                'atrasadas' => 0,
+                'usuario_creador' => '---',
+                'suma_abonos' => 0,
+            ];
         }
 
         $saldo = $this->calculateDisplayedSaldo($credito);
@@ -316,10 +624,10 @@ class CreateAbonos extends CreateRecord
 
     public function getMobileHistorialUrl(): ?string
     {
-        $credito = $this->getMobileSelectedCredit();
+        $clienteId = (int) (data_get($this->data, 'id_cliente') ?: ($this->cliente_id ?: 0));
 
-        return $credito
-            ? route('filament.resources.creditos.historial-credito', ['credito' => $credito->id_credito])
+        return $clienteId > 0
+            ? route('filament.resources.creditos.historial-cliente', ['cliente' => $clienteId])
             : null;
     }
 
@@ -377,19 +685,20 @@ class CreateAbonos extends CreateRecord
     public function getMobileTipoConceptoOptions(): array
     {
         return [
-            'Efectivo' => 'Efectivo',
             'Yape' => 'Yape',
+            'Efectivo' => 'Efectivo',
             'Abono completar p.' => 'Abono completar p.',
             'Abono sin firma Chis' => 'Abono sin firma Chis',
-            'otros egresos' => 'otros egresos',
-            'otro ingresos' => 'otro ingresos',
-            'Abono Sobrante COB' => 'Abono Sobrante COB',
-            'Abono Faltante COB' => 'Abono Faltante COB',
-            'Efectivo CLi. No Regis.' => 'Efectivo CLi. No Regis.',
-            'Entrega Caja COBRADOR' => 'Entrega Caja COBRADOR',
-            'Abono de Descuento' => 'Abono de Descuento',
-            'ENTREGA E.' => 'ENTREGA E.',
             'Abono no Registrado' => 'Abono no Registrado',
+            'Otros egresos' => 'Otros egresos',
+            'Otros ingresos' => 'Otros ingresos',
+            'Abono sobrante cob' => 'Abono sobrante cob',
+            'Abono faltante cob' => 'Abono faltante cob',
+            'Sueldo cobrador' => 'Sueldo cobrador',
+            'Efectivo CLi. No Regis.' => 'Efectivo CLi. No Regis.',
+            'Entrega caja COBRADOR' => 'Entrega caja COBRADOR',
+            'Abono de Descuento' => 'Abono de Descuento',
+            'Entrega E.' => 'Entrega E.',
         ];
     }
 
@@ -491,7 +800,21 @@ class CreateAbonos extends CreateRecord
         }
 
         if ($key === 'conceptosabonos.0.tipo_concepto') {
+            $clienteId = data_get($this->data, 'id_cliente', $this->cliente_id);
+            if (blank($clienteId) && in_array($value, $this->getMobileTiposRequiereCliente(), true)) {
+                data_set($this->data, 'conceptosabonos.0.tipo_concepto', $this->metodo_pago ?? 'Efectivo');
+                $this->mobileConceptoAbonoMode = false;
+
+                Notification::make()
+                    ->title('Selecciona un cliente para usar ese método')
+                    ->warning()
+                    ->send();
+
+                return;
+            }
+
             $this->metodo_pago = $value;
+            $this->mobileConceptoAbonoMode = $this->isMobileConceptoAbonoMode();
 
             if ($value !== 'Yape') {
                 data_set($this->data, 'nombres_yape_del_dia', null);
@@ -562,6 +885,150 @@ class CreateAbonos extends CreateRecord
 
             throw $exception;
         }
+    }
+
+    public function submitMobileConceptoAbono(): void
+    {
+        if ($this->mobileSubmittingAbono) {
+            return;
+        }
+
+        $this->dispatchBrowserEvent('mobile-abono-submit-started');
+        $this->mobileSubmittingAbono = true;
+
+        if (! $this->isMobileConceptoAbonoMode()) {
+            $this->mobileSubmittingAbono = false;
+            $this->dispatchBrowserEvent('mobile-abono-submit-finished');
+            return;
+        }
+
+        $tipoSeleccionado = (string) $this->getCurrentMobileTipoConcepto();
+
+        $this->resetErrorBag('mobileConceptoAbonoForm');
+
+        $monto = (float) ($this->mobileConceptoAbonoForm['monto'] ?? 0);
+        if ($monto <= 0) {
+            $this->addError('mobileConceptoAbonoForm.monto', 'El monto debe ser mayor a 0.');
+            $this->mobileSubmittingAbono = false;
+            $this->dispatchBrowserEvent('mobile-abono-submit-finished');
+            return;
+        }
+
+        $fecha = $this->mobileConceptoAbonoForm['fecha_concepto'] ?? null;
+        $fechaConcepto = $fecha ? Carbon::parse($fecha)->setTimeFrom(now()) : now();
+
+        DB::transaction(function () use ($monto, $fechaConcepto) {
+            ConceptoAbono::create([
+                'id_usuario' => auth()->id(),
+                'id_ruta' => $this->currentRutaId,
+                'tipo_concepto' => $this->getCurrentMobileTipoConcepto(),
+                'referencia' => (string) ($this->mobileConceptoAbonoForm['referencia'] ?? ''),
+                'fecha_concepto' => $fechaConcepto,
+                'monto' => number_format($monto, 2, '.', ''),
+                'id_caja' => 1,
+            ]);
+        });
+
+        $this->mobileConceptoAbonoForm['referencia'] = '';
+        $this->mobileConceptoAbonoForm['fecha_concepto'] = Carbon::today()->format('Y-m-d');
+        $this->mobileConceptoAbonoForm['monto'] = null;
+
+        $message = 'Abono ' . ($tipoSeleccionado !== '' ? $tipoSeleccionado : '') . ' Creado Exitosamente';
+        session()->flash('mobile_success', $message);
+        $this->dispatchBrowserEvent('mobile-success', ['message' => $message]);
+
+        $this->metodo_pago = 'Efectivo';
+        data_set($this->data, 'conceptosabonos.0.tipo_concepto', 'Efectivo');
+        $this->mobileConceptoAbonoMode = false;
+
+        $this->mobileSubmittingAbono = false;
+        $this->dispatchBrowserEvent('mobile-abono-submit-finished');
+    }
+
+    protected function getCreatedNotificationTitle(): ?string
+    {
+        $metodo = data_get($this->record?->conceptosabonos?->first(), 'tipo_concepto')
+            ?? data_get($this->data, 'conceptosabonos.0.tipo_concepto')
+            ?? '';
+
+        return 'Abono ' . $metodo . ' Creado Exitosamente';
+    }
+
+    public function showMobileMetodoBloqueadoWarning(): void
+    {
+        Notification::make()
+            ->title('Selecciona un cliente para usar este método')
+            ->warning()
+            ->send();
+    }
+
+    public function openComprobanteModal(int $recordId): void
+    {
+        $abonosQuery = \App\Models\Abonos::query()
+            ->with(['cliente', 'usuario', 'conceptosabonos', 'yapeCliente'])
+            ->where('id_ruta', $this->currentRutaId)
+            ->whereHas('conceptosabonos', function ($q) {
+                $q->where('foto_comprobante', '!=', null);
+            });
+
+        if (!empty($this->cliente_id)) {
+            $abonosQuery->where('id_cliente', $this->cliente_id);
+        }
+        if (!empty($this->fechaDesde)) {
+            $abonosQuery->whereDate('fecha_pago', '>=', $this->fechaDesde);
+        }
+        if (!empty($this->fechaHasta)) {
+            $abonosQuery->whereDate('fecha_pago', '<=', $this->fechaHasta);
+        }
+        if (!empty($this->tipoConceptoFiltro)) {
+            $abonosQuery->whereHas('conceptosabonos', function ($q) {
+                $q->where('tipo_concepto', $this->tipoConceptoFiltro);
+            });
+        }
+
+        $abonosQuery->orderBy('fecha_pago', 'desc');
+
+        $abonos = $abonosQuery->get()
+            ->filter(fn ($abono) => auth()->user()?->can('view', $abono))
+            ->map(function ($abono) {
+                $yapeNombre = null;
+                if ($abono->id_yape_cliente) {
+                    $yapeNombre = optional($abono->yapeCliente)->nombre;
+                }
+                if (!$yapeNombre && $abono->nombre_yape) {
+                    $yapeNombre = $abono->nombre_yape;
+                }
+                if (!$yapeNombre) {
+                    $yapeNombre = 'Sin nombre Yape';
+                }
+
+                $first = $abono->conceptosabonos->firstWhere('foto_comprobante', '!=', null);
+                $url = $first ? asset('storage/' . $first->foto_comprobante) : null;
+
+                return [
+                    'id' => $abono->id_abono,
+                    'cliente' => optional($abono->cliente)->nombre_completo,
+                    'yape_nombre' => $yapeNombre,
+                    'fecha' => optional($abono->fecha_pago)->format('d/m/Y H:i'),
+                    'monto' => $abono->monto_abono,
+                    'usuario' => optional($abono->usuario)->name,
+                    'metodos' => $abono->conceptosabonos->pluck('tipo_concepto')->implode(', '),
+                    'url' => $url,
+                ];
+            })->values()->toArray();
+
+        $this->viewerItems = $abonos;
+        $this->viewerIndex = collect($abonos)->search(fn ($a) => $a['id'] === $recordId) ?? 0;
+        if ($this->viewerIndex < 0) {
+            $this->viewerIndex = 0;
+        }
+
+        $this->viewerOpen = true;
+    }
+
+    public function closeComprobanteModal(): void
+    {
+        $this->viewerOpen = false;
     }
 
     public function create(bool $another = false): void
@@ -660,8 +1127,12 @@ class CreateAbonos extends CreateRecord
 
         return round($montoTotalConIntereses - $descuentoAplicado - $totalAbonosNoDevolucion, 2);
     }
-    protected function getHeader(): View
+    protected function getHeader(): ?View
     {
+        if (session('is_mobile_device')) {
+            return null;
+        }
+
         return view('filament.resources.abonos-resource.selector-cliente', [
             'clientes' => $this->clientes,
             'cliente_id' => $this->cliente_id,
@@ -912,6 +1383,7 @@ class CreateAbonos extends CreateRecord
 
         // Limpiar la selección de cliente en Abonos tras crear
         Session::forget('abonos_cliente_id');
+        session()->flash('mobile_success', $this->getCreatedNotificationTitle());
     }
 
 
@@ -927,6 +1399,10 @@ class CreateAbonos extends CreateRecord
     protected function getRedirectUrl(): string
     {
         session()->put('abonos_cliente_id', $this->record->id_cliente);
+
+        if (session('is_mobile_device')) {
+            return $this->getResource()::getUrl('create');
+        }
 
         return $this->getResource()::getUrl('index');
     }

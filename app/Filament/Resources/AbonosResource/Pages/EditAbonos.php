@@ -23,6 +23,22 @@ class EditAbonos extends EditRecord
     protected static string $resource = AbonosResource::class;
     protected static string $view = 'filament.resources.abonos-resource.create-abonos-responsive';
 
+    public ?int $currentRutaId = null;
+    public $cliente_id = null;
+    public array $clientes = [];
+    public array $clientesActivos = [];
+    public array $clientesDiasVencidos = [];
+    public bool $showListadoMobile = false;
+    public ?string $fechaDesde = null;
+    public ?string $fechaHasta = null;
+    public string $periodoSeleccionado = 'hoy';
+    public string $tipoConceptoFiltro = '';
+    public bool $viewerOpen = false;
+    public array $viewerItems = [];
+    public int $viewerIndex = 0;
+    public bool $confirmDeleteOpen = false;
+    public ?int $confirmDeleteId = null;
+
     public ?string $metodo_pago = null;
     public bool $mobileSummaryExpanded = false;
     public bool $mobileCommentsExpanded = false;
@@ -33,6 +49,51 @@ class EditAbonos extends EditRecord
     public function mount($record): void
     {
         parent::mount($record);
+
+        $this->currentRutaId = (int) ($this->record?->id_ruta ?: session('selected_ruta_id'));
+        $this->cliente_id = $this->record?->id_cliente;
+
+        $this->clientes = Clientes::where('activo', true)
+            ->when($this->currentRutaId, function ($query) {
+                $query->where('id_ruta', $this->currentRutaId);
+            })
+            ->orderBy('nombre')
+            ->get()
+            ->pluck('nombre_completo', 'id_cliente')
+            ->toArray();
+
+        $this->clientesActivos = Clientes::whereHas('creditos', fn ($q) => $q->where('saldo_actual', '>', 0))
+            ->when($this->currentRutaId, function ($query) {
+                $query->where('id_ruta', $this->currentRutaId);
+            })
+            ->pluck('id_cliente', 'id_cliente')
+            ->toArray();
+
+        $this->clientesDiasVencidos = [];
+        $creditosActivos = Creditos::query()
+            ->select(['id_cliente', 'fecha_vencimiento'])
+            ->where('saldo_actual', '>', 0)
+            ->when($this->currentRutaId, function ($query) {
+                $query->whereHas('cliente', function ($q) {
+                    $q->where('id_ruta', $this->currentRutaId);
+                });
+            })
+            ->get();
+
+        foreach ($creditosActivos as $credito) {
+            $clienteId = (int) ($credito->id_cliente ?? 0);
+            if ($clienteId <= 0) {
+                continue;
+            }
+
+            $dias = 0;
+            if (!empty($credito->fecha_vencimiento)) {
+                $fv = Carbon::parse($credito->fecha_vencimiento)->startOfDay();
+                $dias = $fv->isPast() ? $fv->diffInDays(now()->startOfDay()) : 0;
+            }
+
+            $this->clientesDiasVencidos[$clienteId] = max((int) ($this->clientesDiasVencidos[$clienteId] ?? 0), (int) $dias);
+        }
 
         $this->normalizeResponsiveConceptosState();
         $this->metodo_pago = data_get($this->data, 'conceptosabonos.0.tipo_concepto');

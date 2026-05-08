@@ -1,4 +1,20 @@
 <x-filament::page>
+    <script>
+        // Redirigir a 'Crear Abono' inmediatamente si la pantalla es de tamaño móvil
+        function checkResponsiveRedirect() {
+            if (window.innerWidth < 768) {
+                window.location.href = "{{ \App\Filament\Resources\AbonosResource::getUrl('create') }}";
+            }
+        }
+        
+        // Ejecutar al cargar
+        checkResponsiveRedirect();
+        
+        // También detectar si el usuario redimensiona la ventana en PC a un tamaño pequeño
+        window.addEventListener('resize', function() {
+            checkResponsiveRedirect();
+        });
+    </script>
     <style>
         /* Contenedor de tabla para escritorio */
         .desktop-abonos-table { display: none; }

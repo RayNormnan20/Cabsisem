@@ -1,4 +1,4 @@
-<div class="mb-6 bg-white p-4 rounded-lg shadow">
+<div class="mb-6 bg-white p-4 rounded-lg shadow hidden md:block">
     <label for="cliente-selector" class="block text-sm font-medium text-gray-700 mb-2">
         Seleccionar Cliente
     </label>

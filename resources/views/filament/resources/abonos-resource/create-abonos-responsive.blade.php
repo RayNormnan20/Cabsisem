@@ -25,6 +25,61 @@
         }
 
         @media (max-width: 1024px) {
+            .fi-header, 
+            .fi-header-ctn, 
+            .fi-page-header, 
+            .fi-header-heading, 
+            .fi-header-heading-ctn, 
+            .fi-breadcrumbs, 
+            .fi-main-ctn::before,
+            .fi-page-sub-header,
+            header.fi-header {
+                display: none !important;
+                visibility: hidden !important;
+                opacity: 0 !important;
+                height: 0 !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                pointer-events: none !important;
+                position: absolute !important;
+                top: -9999px !important;
+            }
+            .fi-main-ctn, .fi-main, .fi-content {
+                padding-top: 0 !important;
+                margin-top: 0 !important;
+            }
+            .fi-section {
+                margin-top: 0 !important;
+            }
+            .abono-phone-shell--without-header .abono-phone-card:first-of-type {
+                margin-top: 0 !important;
+            }
+            .abono-phone-shell {
+                margin-top: -30px !important; /* Ajustado para subir más el filtro */
+                width: 100% !important;
+                max-width: 100% !important;
+                padding-left: 0 !important;
+                padding-right: 0 !important;
+            }
+
+            .abono-phone-container {
+                padding-left: 0 !important;
+                padding-right: 0 !important;
+                width: 100% !important;
+            }
+
+            .abono-phone-card {
+                margin-left: 0 !important;
+                margin-right: 0 !important;
+                border-radius: 0 !important; /* Ocupar todo el ancho sin bordes redondeados en los lados si se prefiere */
+                width: 100% !important;
+            }
+
+            .px-4 {
+                padding-left: 0.5rem !important;
+                padding-right: 0.5rem !important;
+            }
+
             .abono-create-mobile.active,
             .abono-create-mobile:not(.active) {
                 display: block;
@@ -294,6 +349,118 @@
         .label-yape { background: #a855f7; color: #ffffff; border: none; }
         .label-abono { background: #0ea5e9; color: #ffffff; border: none; }
 
+        .abono-phone-success {
+            position: sticky;
+            top: 0;
+            z-index: 80;
+            margin: 0 0 8px;
+            padding: 10px 12px;
+            border-radius: 12px;
+            background: linear-gradient(180deg, #22c55e 0%, #16a34a 100%);
+            color: #ffffff;
+            font-size: 12px;
+            font-weight: 900;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+            box-shadow: 0 10px 20px rgba(2, 6, 23, 0.15);
+        }
+
+        .abono-phone-method-btn {
+            cursor: pointer;
+            gap: 10px;
+        }
+
+        .abono-phone-method-btn svg {
+            height: 14px;
+            width: 14px;
+            opacity: 0.9;
+        }
+
+        .abono-phone-method-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 70;
+            background: rgba(2, 6, 23, 0.45);
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            padding: 14px;
+        }
+
+        .abono-phone-method-sheet {
+            width: 100%;
+            max-width: 560px;
+            background: #ffffff;
+            border-radius: 18px;
+            box-shadow: 0 30px 60px rgba(2, 6, 23, 0.35);
+            overflow: hidden;
+        }
+
+        .abono-phone-method-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 14px;
+            border-bottom: 1px solid #eef2f7;
+            background: #f8fafc;
+        }
+
+        .abono-phone-method-title {
+            font-size: 11px;
+            font-weight: 900;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+            color: #64748b;
+        }
+
+        .abono-phone-method-close {
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #0f172a;
+            border-radius: 10px;
+            padding: 6px 10px;
+            font-size: 11px;
+            font-weight: 800;
+        }
+
+        .abono-phone-method-list {
+            max-height: 58vh;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            padding: 8px;
+        }
+
+        .abono-phone-method-item {
+            width: 100%;
+            text-align: left;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 12px 12px;
+            border-radius: 12px;
+            border: 1px solid transparent;
+            font-size: 12px;
+            font-weight: 900;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: #0f172a;
+            background: #ffffff;
+        }
+
+        .abono-phone-method-item.is-active {
+            border-color: #0ea5e9;
+            background: #e0f2fe;
+            color: #0369a1;
+        }
+
+        .abono-phone-method-item.is-disabled {
+            opacity: 0.55;
+            color: #64748b;
+            background: #f8fafc;
+            cursor: not-allowed;
+        }
+
         .abono-phone-payment-container {
             display: flex;
             flex-direction: column;
@@ -360,11 +527,22 @@
             min-height: 44px;
             text-decoration: none;
             transition: transform 0.18s ease, box-shadow 0.18s ease;
+            flex-direction: column;
+            gap: 2px;
+            padding: 6px 0;
         }
 
         .abono-phone-payment__history svg {
             height: 18px;
             width: 18px;
+        }
+
+        .abono-phone-payment__history span {
+            font-size: 9px;
+            font-weight: 900;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+            line-height: 1;
         }
 
         .abono-phone-payment__history:active {
@@ -719,7 +897,7 @@
         }
 
         .abono-phone-modal__button--confirm {
-            background: #0ea5e9;
+            background: #dc2626;
             color: #fff;
         }
         @media (max-width: 430px) {
@@ -738,44 +916,116 @@
         x-on:submit="if (isDesktopSubmitting) { $event.preventDefault(); return; } isDesktopSubmitting = true"
         x-on:mobile-abono-submit-finished.window="isDesktopSubmitting = false"
     >
+    <!--
+        <script>
+            // Redirigir al 'Listado' si la pantalla es grande (PC)
+            function checkPCStoreRedirect() {
+                if (window.innerWidth >= 768) {
+                    window.location.href = "{{ \App\Filament\Resources\AbonosResource::getUrl('index') }}";
+                }
+            }
+            
+            // Ejecutar al cargar
+            checkPCStoreRedirect();
+            
+            // Detectar si el usuario agranda la ventana en PC
+            window.addEventListener('resize', function() {
+                checkPCStoreRedirect();
+            });
+        </script>
+        -->
         <div
-            x-data="{ showSegundoRecorridoModal: false, isSubmittingAbono: false, isUploadingComprobante: false }"
+            x-data="{
+                showSegundoRecorridoModal: false,
+                isSubmittingAbono: false,
+                isUploadingComprobante: false,
+                successOpen: @js(session()->has('mobile_success')),
+                successMessage: @js(session('mobile_success')),
+            }"
+            x-init="if (successOpen) { setTimeout(() => successOpen = false, 2400) }"
             x-on:mobile-abono-submit-started.window="isSubmittingAbono = true"
             x-on:mobile-abono-submit-finished.window="isSubmittingAbono = false"
             x-on:mobile-comprobante-upload-state.window="isUploadingComprobante = !!$event.detail.uploading"
+            x-on:mobile-success.window="successMessage = ($event.detail && $event.detail.message) ? $event.detail.message : 'Registrado con Exito'; successOpen = true; setTimeout(() => successOpen = false, 2400)"
             class="abono-create-mobile {{ $this->shouldUseResponsiveCloseView() ? 'active' : '' }}"
         >
-            <div class="abono-phone-shell {{ $showMobileInnerHeader ? '' : 'abono-phone-shell--without-header' }}">
-            @if($showMobileInnerHeader)
-                <div class="abono-phone-header">
-                    <div class="abono-phone-header__title">{{ method_exists($this, 'getMobilePageTitle') ? $this->getMobilePageTitle() : 'Crear Abono' }}</div>
-                    @if($showMobileHeaderActions)
-                        <div class="abono-phone-header__actions">
-                            <span class="abono-phone-header__action">
-                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5h2l3.6 7.59a1 1 0 00.88.55h5.84a1 1 0 00.88-.55L20 5h2" />
-                                </svg>
-                            </span>
-                            <span class="abono-phone-header__action">
-                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-10h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                                </svg>
-                            </span>
-                            <span class="abono-phone-header__action">
-                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a2 2 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                                </svg>
-                            </span>
+            <div class="abono-phone-shell abono-phone-shell--without-header">
+
+            <div class="px-2 pt-0 space-y-2">
+                <div x-cloak x-show="successOpen" class="abono-phone-success" x-text="successMessage"></div>
+                <!-- Selector de cliente searchable (Tradicional) -->
+                <div class="px-0 relative" x-data="{
+                    open: false,
+                    search: '',
+                    canSelect: @js(method_exists($this, 'cargarDatosCliente')),
+                    selectedClienteId: @entangle('cliente_id'),
+                    clientesActivos: @js($this->clientesActivos ?? []),
+                    get filteredClientes() {
+                        const clientes = @js($this->clientes);
+                        if (!this.search) return clientes;
+                        const filtered = {};
+                        Object.keys(clientes).forEach(id => {
+                            if (clientes[id].toLowerCase().includes(this.search.toLowerCase())) {
+                                filtered[id] = clientes[id];
+                            }
+                        });
+                        return filtered;
+                    },
+                    get selectedClienteName() {
+                        const clientes = @js($this->clientes);
+                        if (!this.selectedClienteId) return 'Todos los clientes';
+                        return clientes[this.selectedClienteId] || 'Cliente no encontrado';
+                    },
+                    selectCliente(id) {
+                        if (!this.canSelect) return;
+                        this.selectedClienteId = id === '' ? null : parseInt(id);
+                        this.open = false;
+                        this.search = '';
+                        $wire.cargarDatosCliente(this.selectedClienteId);
+                    }
+                }">
+                    <button
+                        @click="if (!canSelect) return; open = !open"
+                        type="button"
+                        :disabled="!canSelect"
+                        class="w-full flex items-center justify-between px-3 py-2 border border-gray-300 rounded-lg shadow-sm bg-white text-gray-900 text-sm text-left focus:ring-1 focus:ring-primary-500 transition-all active:bg-gray-50"
+                        :style="!canSelect ? 'opacity:.65; cursor:not-allowed;' : ''"
+                    >
+                        <span x-text="selectedClienteName" class="block truncate"
+                            :class="selectedClienteId && !clientesActivos[selectedClienteId] ? 'text-red-600 font-bold' : 'font-medium'"></span>
+                        <svg class="w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                        </svg>
+                    </button>
+
+                    <div x-show="open" @click.away="open = false" x-cloak
+                        class="absolute z-[60] mt-1 w-full left-0 bg-white border border-gray-300 rounded-lg shadow-xl max-h-80 overflow-hidden">
+                        <div class="p-2 border-b border-gray-200">
+                            <input x-model="search" type="text" placeholder="Buscar cliente..."
+                                class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:ring-1 focus:ring-primary-500">
                         </div>
-                    @endif
+                        <div class="max-h-60 overflow-y-auto">
+                            <button @click="selectCliente('')" type="button"
+                                class="w-full px-3 py-2 text-left text-sm hover:bg-gray-100"
+                                :class="{ 'bg-primary-50 text-primary-600 font-bold': selectedClienteId === null }">
+                                Todos los clientes
+                            </button>
+                                <template x-for="[id, nombre] in Object.entries(filteredClientes)" :key="id">
+                                    <button @click="selectCliente(id)" type="button"
+                                        class="w-full px-3 py-2 text-left text-sm hover:bg-gray-100"
+                                        :class="{ 'bg-primary-50 text-primary-600 font-bold': selectedClienteId == id }">
+                                        <span x-text="nombre" :class="!clientesActivos[id] ? 'text-red-500 font-medium' : ''"></span>
+                                    </button>
+                                </template>
+                        </div>
+                    </div>
                 </div>
-            @endif
+            </div>
 
             @if($summary)
                 <div class="abono-phone-card">
                     <button type="button" wire:click="toggleMobileSummary" class="abono-phone-summary__head">
-                        <div class="abono-phone-summary__name">{{ $summary['nombre'] }}</div>
+                        <div class="abono-phone-summary__name {{ (($summary['dias_vencidos'] ?? 0) <= 0) ? 'text-emerald-600' : ((($summary['dias_vencidos'] ?? 0) <= 5) ? 'text-orange-600' : 'text-red-600') }}">{{ $summary['nombre'] }}</div>
                         <svg xmlns="http://www.w3.org/2000/svg" class="abono-phone-summary__toggle h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             @if($this->mobileSummaryExpanded)
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7" />
@@ -859,73 +1109,184 @@
                 </div>
 
                 <div class="abono-phone-card abono-phone-payment">
-                    {{-- Selector de tipo de pago restaurado a select --}}
-                    @if($this->shouldShowMobileTipoConceptoSelector())
-                        <div class="abono-phone-field">
-                            <label for="mobile-tipo-concepto" class="abono-phone-payment__label">Cambiar Método de Pago</label>
-                            <select
-                                id="mobile-tipo-concepto"
-                                wire:model.live="data.conceptosabonos.0.tipo_concepto"
-                                class="abono-phone-select"
-                            >
-                                @foreach($this->getMobileTipoConceptoOptions() as $optionValue => $optionLabel)
-                                    <option value="{{ $optionValue }}">{{ $optionLabel }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                    @endif
                     <div class="abono-phone-payment-container">
                         @php
-                            $montoLabel = method_exists($this, 'getMobileMontoLabel') ? $this->getMobileMontoLabel() : 'Abono';
+                            $montoLabel = $this->getCurrentMobileTipoConcepto() ?: 'Abono';
                             $labelClass = '';
                             if (str_contains(strtolower($montoLabel), 'efectivo')) $labelClass = 'label-efectivo';
                             elseif (str_contains(strtolower($montoLabel), 'yape')) $labelClass = 'label-yape';
                             else $labelClass = 'label-abono';
                         @endphp
-                        <div class="abono-phone-payment__label {{ $labelClass }}">{{ $montoLabel }}</div>
-                    </div>
-                    <div class="abono-phone-payment__amount">
-                        <button type="button" wire:click="decrementMobileAbono" class="abono-phone-payment__circle">-</button>
-                        <input
-                            type="number"
-                            step="0.01"
-                            min="0.01"
-                            wire:model="data.monto_abono"
-                            class="abono-phone-payment__value"
-                        />
-                        <button type="button" wire:click="incrementMobileAbono" class="abono-phone-payment__circle">+</button>
-                    </div>
-                    @error('data.monto_abono')
-                        <p class="text-sm text-red-600">{{ $message }}</p>
-                    @enderror
-                    <div class="abono-phone-payment__actions">
-                        @if($historialUrl)
-                            <a href="{{ $historialUrl }}" wire:navigate class="abono-phone-payment__history" title="Ver historial">
-                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 6h11M8 12h11M8 18h11M4 6h.01M4 12h.01M4 18h.01" />
-                                </svg>
-                            </a>
-                        @else
-                            <span class="abono-phone-payment__history">
-                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 6h11M8 12h11M8 18h11M4 6h.01M4 12h.01M4 18h.01" />
-                                </svg>
-                            </span>
-                        @endif
-                        <button
-                            type="button"
-                            class="abono-phone-payment__pay"
-                            x-bind:disabled="isSubmittingAbono || isUploadingComprobante"
-                            x-on:click.prevent="if (isSubmittingAbono || isUploadingComprobante) return; $wire.submitMobileAbono()"
-                            wire:loading.attr="disabled"
-                            wire:target="submitMobileAbono,mobileComprobanteUpload"
-                        >
-                            <span x-show="!isSubmittingAbono">{{ method_exists($this, 'getMobileSubmitLabel') ? $this->getMobileSubmitLabel() : 'PAGAR' }}</span>
-                            <span x-cloak x-show="isSubmittingAbono">PROCESANDO...</span>
-                        </button>
-                    </div>
+                        
+                        @php
+                            $esModoConcepto = method_exists($this, 'isMobileConceptoAbonoMode') && $this->isMobileConceptoAbonoMode();
+                            $clienteSeleccionado = filled(data_get($this->data, 'id_cliente', $this->cliente_id));
+                            $tiposRequiereCliente = method_exists($this, 'getMobileTiposRequiereCliente') ? $this->getMobileTiposRequiereCliente() : [];
+                        @endphp
+                        <div class="relative w-full flex justify-center mb-1">
+                            <div
+                                x-data="{
+                                    open: false,
+                                    selected: @entangle('data.conceptosabonos.0.tipo_concepto'),
+                                    clienteId: @entangle('data.id_cliente'),
+                                    opciones: @js($this->getMobileTipoConceptoOptions()),
+                                    requiere: @js($tiposRequiereCliente),
+                                    get hasCliente() { return !!this.clienteId; },
+                                    select(value) {
+                                        if (!this.hasCliente && this.requiere.includes(value)) {
+                                            $wire.showMobileMetodoBloqueadoWarning();
+                                            return;
+                                        }
+                                        this.selected = value;
+                                        this.open = false;
+                                    }
+                                }"
+                                class="w-full flex justify-center"
+                            >
+                                <button
+                                    type="button"
+                                    class="abono-phone-payment__label {{ $labelClass }} abono-phone-method-btn border-none focus:ring-0"
+                                    style="min-width: 160px;"
+                                    @click="open = true"
+                                >
+                                    <span x-text="opciones[selected] ?? selected ?? 'Efectivo'"></span>
+                                    <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                                        <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 10.94l3.71-3.71a.75.75 0 111.06 1.06l-4.24 4.25a.75.75 0 01-1.06 0L5.21 8.29a.75.75 0 01.02-1.08z" clip-rule="evenodd" />
+                                    </svg>
+                                </button>
 
-                    @if($this->shouldShowMobileDevolucionToggle() || $this->shouldShowMobileSegundoRecorridoToggle())
+                                <div x-cloak x-show="open" class="abono-phone-method-overlay" @click.self="open = false">
+                                    <div class="abono-phone-method-sheet">
+                                        <div class="abono-phone-method-head">
+                                            <div class="abono-phone-method-title">Métodos de pago</div>
+                                            <button type="button" class="abono-phone-method-close" @click="open = false">Cerrar</button>
+                                        </div>
+                                        <div class="abono-phone-method-list">
+                                            <template x-for="(label, value) in opciones" :key="value">
+                                                <button
+                                                    type="button"
+                                                    class="abono-phone-method-item"
+                                                    :class="(!hasCliente && requiere.includes(value)) ? 'is-disabled' : (value === selected ? 'is-active' : '')"
+                                                    @click="select(value)"
+                                                >
+                                                    <span x-text="label"></span>
+                                                </button>
+                                            </template>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    @if($esModoConcepto)
+                        <div class="mt-2 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
+                            <div class="grid grid-cols-1 gap-3">
+                                <div>
+                                    <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Monto</label>
+                                    <input
+                                        type="number"
+                                        step="0.01"
+                                        min="0.01"
+                                        wire:model.defer="mobileConceptoAbonoForm.monto"
+                                        class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm font-black text-slate-900 focus:border-primary-500 focus:ring-primary-500"
+                                        placeholder="0.00"
+                                    />
+                                    @error('mobileConceptoAbonoForm.monto')
+                                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                                    @enderror
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Fecha</label>
+                                    <input
+                                        type="date"
+                                        wire:model.live="mobileConceptoAbonoForm.fecha_concepto"
+                                        class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm font-medium text-slate-800 focus:border-primary-500 focus:ring-primary-500"
+                                    />
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Observación</label>
+                                    <input
+                                        type="text"
+                                        wire:model.defer="mobileConceptoAbonoForm.referencia"
+                                        class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm font-medium text-slate-800 focus:border-primary-500 focus:ring-primary-500"
+                                        placeholder="Observación"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+                        <div class="abono-phone-payment__actions flex flex-col gap-2">
+                            <button
+                                type="button"
+                                class="abono-phone-payment__pay w-full"
+                                x-bind:disabled="isSubmittingAbono"
+                                x-on:click.prevent="if (isSubmittingAbono) return; $wire.submitMobileConceptoAbono()"
+                                wire:loading.attr="disabled"
+                                wire:target="submitMobileConceptoAbono"
+                            >
+                                <span x-show="!isSubmittingAbono">REGISTRAR</span>
+                                <span x-cloak x-show="isSubmittingAbono">PROCESANDO...</span>
+                            </button>
+                        </div>
+                    @else
+                        <div class="abono-phone-payment__amount">
+                            <button type="button" wire:click="decrementMobileAbono" class="abono-phone-payment__circle">-</button>
+                            <input
+                                type="number"
+                                step="0.01"
+                                min="0.01"
+                                wire:model="data.monto_abono"
+                                class="abono-phone-payment__value"
+                            />
+                            <button type="button" wire:click="incrementMobileAbono" class="abono-phone-payment__circle">+</button>
+                        </div>
+                        @error('data.monto_abono')
+                            <p class="text-sm text-red-600">{{ $message }}</p>
+                        @enderror
+                        <div class="abono-phone-payment__actions">
+                            @php
+                                $mobileHistorialUrl = method_exists($this, 'getMobileHistorialUrl') ? $this->getMobileHistorialUrl() : null;
+                            @endphp
+                            @if($mobileHistorialUrl)
+                                <a
+                                    href="{{ $mobileHistorialUrl }}"
+                                    class="abono-phone-payment__history"
+                                    title="Historial"
+                                    wire:navigate
+                                >
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+                                    </svg>
+                                    <span></span>
+                                </a>
+                            @else
+                                <button
+                                    type="button"
+                                    class="abono-phone-payment__history"
+                                    title="Selecciona un cliente"
+                                    disabled
+                                    style="opacity: .55; cursor: not-allowed; pointer-events: none;"
+                                >
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+                                    </svg>
+                                    <span></span>
+                                </button>
+                            @endif
+                            <button
+                                type="button"
+                                class="abono-phone-payment__pay"
+                                x-bind:disabled="isSubmittingAbono || isUploadingComprobante"
+                                x-on:click.prevent="if (isSubmittingAbono || isUploadingComprobante) return; $wire.submitMobileAbono()"
+                                wire:loading.attr="disabled"
+                                wire:target="submitMobileAbono,mobileComprobanteUpload"
+                            >
+                                <span x-show="!isSubmittingAbono">{{ method_exists($this, 'getMobileSubmitLabel') ? $this->getMobileSubmitLabel() : 'PAGAR' }}</span>
+                                <span x-cloak x-show="isSubmittingAbono">PROCESANDO...</span>
+                            </button>
+                        </div>
+                    @endif
+
+                    @if(! $esModoConcepto && ($this->shouldShowMobileDevolucionToggle() || $this->shouldShowMobileSegundoRecorridoToggle()))
                         <div class="abono-phone-switches {{ $this->shouldShowMobileDevolucionToggle() && $this->shouldShowMobileSegundoRecorridoToggle() ? 'abono-phone-switches--double' : '' }}">
                             @if($this->shouldShowMobileDevolucionToggle())
                                 <button
@@ -963,7 +1324,7 @@
                         </div>
                     @endif
 
-                    @if($this->shouldShowMobileYapeCompletedFilter())
+                    @if(! $esModoConcepto && $this->shouldShowMobileYapeCompletedFilter())
                         <div class="abono-phone-field">
                             <label class="abono-phone-switch">
                                 <input type="checkbox" wire:model.live="data.mostrar_solo_completados">
@@ -972,7 +1333,7 @@
                         </div>
                     @endif
 
-                    @if($this->shouldShowMobileYapeSelector())
+                    @if(! $esModoConcepto && $this->shouldShowMobileYapeSelector())
                         <div class="abono-phone-field">
                             <label for="mobile-yape-name">Nombre Yape del Dia</label>
                             <select id="mobile-yape-name" wire:model.live="data.nombres_yape_del_dia" class="abono-phone-select">
@@ -987,7 +1348,7 @@
                         </div>
                     @endif
 
-                    @if($this->shouldShowMobileComprobante())
+                    @if(! $esModoConcepto && $this->shouldShowMobileComprobante())
                         <div
                             class="abono-phone-field"
                             x-data="{ previewComprobanteUrl: @entangle('mobileComprobantePreviewUrl'), initialPreviewComprobanteUrl: @js($this->getMobileComprobanteUrl()), isUploading: false }"
@@ -1052,22 +1413,24 @@
                     @endif
                 </div>
 
-                <div class="abono-phone-card">
-                    <div class="abono-phone-comments">Comentarios</div>
-                    <div class="abono-phone-comments-panel">
-                        <div class="abono-phone-field">
-                            <textarea
-                                id="mobile-observaciones"
-                                wire:model.defer="data.conceptosabonos.0.referencia"
-                                class="abono-phone-textarea"
-                                placeholder="Escribe un comentario u observacion"
-                            ></textarea>
-                            @error('data.conceptosabonos.0.referencia')
-                                <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                            @enderror
+                @if(! $esModoConcepto)
+                    <div class="abono-phone-card">
+                        <div class="abono-phone-comments">Comentarios</div>
+                        <div class="abono-phone-comments-panel">
+                            <div class="abono-phone-field">
+                                <textarea
+                                    id="mobile-observaciones"
+                                    wire:model.defer="data.conceptosabonos.0.referencia"
+                                    class="abono-phone-textarea"
+                                    placeholder="Escribe un comentario u observacion"
+                                ></textarea>
+                                @error('data.conceptosabonos.0.referencia')
+                                    <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                                @enderror
+                            </div>
                         </div>
                     </div>
-                </div>
+                @endif
             @endif
 
             <div
@@ -1109,7 +1472,226 @@
                 />
             </div>
             </div>
-        </div>
+
+            {{-- Listado de Abonos al final de la vista responsive --}}
+            @if($this->showListadoMobile)
+            @php
+                $abonosRecords = $this->getMobileAbonosList();
+            @endphp
+
+            <div class="mt-4 px-4 pb-24" x-transition>
+                <!-- Filtro de fecha antes del listado (Tradicional) -->
+                <div class="mb-6">
+                    <div class="relative w-full" x-data="{ open: false }">
+                        <button @click="open = !open" type="button"
+                            class="w-full flex items-center justify-center gap-2 px-3 py-3 border border-gray-300 rounded-lg bg-white shadow-sm text-sm text-gray-900 hover:bg-gray-50 transition-all active:scale-95">
+                            <svg class="w-4 h-4 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                            </svg>
+                            <span class="text-[12px] font-black uppercase tracking-widest text-slate-600">
+                                {{ $fechaDesde ? \Carbon\Carbon::parse($fechaDesde)->format('d M Y') : 'Inicio' }} - {{ $fechaHasta ? \Carbon\Carbon::parse($fechaHasta)->format('d M Y') : 'Fin' }}
+                            </span>
+                        </button>
+
+                        <div x-show="open" @click.away="open = false" x-cloak
+                            class="absolute top-full left-0 z-[60] mt-2 w-full rounded-2xl shadow-2xl bg-white ring-1 ring-black ring-opacity-5 p-5 space-y-4 border border-gray-100">
+                            <div>
+                                <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">Seleccionar Período:</label>
+                                <select wire:model.live="periodoSeleccionado"
+                                    class="w-full border-gray-300 rounded-xl shadow-sm bg-white text-gray-900 text-sm focus:ring-primary-500 focus:border-primary-500">
+                                    <option value="hoy">Hoy</option>
+                                    <option value="ayer">Ayer</option>
+                                    <option value="semana_actual">Esta semana</option>
+                                    <option value="semana_anterior">Semana pasada</option>
+                                    <option value="ultimas_2_semanas">Últimas 2 semanas</option>
+                                    <option value="mes_actual">Este mes</option>
+                                    <option value="mes_anterior">Mes pasado</option>
+                                    <option value="personalizado">Personalizado</option>
+                                </select>
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div class="space-y-1">
+                                    <span class="text-[9px] font-bold text-gray-400 uppercase ml-1">Desde</span>
+                                    <input type="date" wire:model.live="fechaDesde" class="w-full border-gray-300 rounded-xl text-xs focus:ring-primary-500" />
+                                </div>
+                                <div class="space-y-1">
+                                    <span class="text-[9px] font-bold text-gray-400 uppercase ml-1">Hasta</span>
+                                    <input type="date" wire:model.live="fechaHasta" class="w-full border-gray-300 rounded-xl text-xs focus:ring-primary-500" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-[13px] font-black text-slate-400 uppercase tracking-widest">Listado de Abonos</h2>
+                </div>
+
+                <div class="space-y-4">
+                    @forelse($abonosRecords as $record)
+                        @php
+                            $esDevolucion = (bool) $record->es_devolucion;
+                            $conceptos = $record->conceptosabonos ?? collect();
+                            $primerConcepto = $conceptos->first();
+                            $credito = $record->credito ?? null;
+                            
+                            // Obtener nombre de la forma de pago
+                            $formaPagoId = $credito?->forma_pago;
+                            $formaPago = $formaPagoId ? \App\Models\TipoPago::find($formaPagoId)?->nombre : '---';
+                        @endphp
+                        <div class="bg-white rounded-xl shadow-md border border-gray-200 overflow-hidden transition-all active:scale-[0.99]">
+                            <!-- Cabecera de la tarjeta -->
+                            <div class="px-4 py-2.5 border-b border-gray-100 flex justify-between items-center">
+                                <div class="text-[14px] font-black text-slate-800 tracking-tight">{{ $record->cliente->nombre_completo ?? 'Cliente' }}</div>
+                                <span class="text-[9px] font-black px-2 py-0.5 rounded bg-emerald-500 text-white uppercase tracking-widest">
+                                    {{ $esDevolucion ? 'DEVOLUCIÓN' : 'ABONO' }}
+                                </span>
+                            </div>
+                            
+                            <!-- Cuerpo con cuadrícula de datos (Ultra Compacto) -->
+                            <div class="p-2 grid grid-cols-2 gap-y-1 gap-x-4">
+                                <div class="flex flex-col">
+                                    <span class="text-[8px] font-bold text-slate-400 uppercase tracking-widest leading-none">FECHA</span>
+                                    <div class="text-[11px] font-black text-slate-800 leading-tight">{{ $record->fecha_pago->format('d/m/Y H:i') }}</div>
+                                </div>
+                                <div class="flex flex-col text-right">
+                                    <span class="text-[8px] font-bold text-slate-400 uppercase tracking-widest leading-none">USUARIO</span>
+                                    <div class="text-[11px] font-black text-slate-800 leading-tight">{{ $record->usuario->name ?? '---' }}</div>
+                                </div>
+
+                                <div class="flex flex-col">
+                                    <span class="text-[8px] font-bold text-slate-400 uppercase tracking-widest leading-none">FORMA DE PAGO</span>
+                                    <div class="text-[11px] font-black text-slate-800 leading-tight">{{ $formaPago }}</div>
+                                </div>
+                                <div class="flex flex-col text-right">
+                                    <span class="text-[8px] font-bold text-slate-400 uppercase tracking-widest leading-none">CANTIDAD</span>
+                                    <div class="text-[11px] font-black text-slate-800 leading-tight">S/ {{ number_format($record->monto_abono, 2) }}</div>
+                                </div>
+
+                                <div class="flex flex-col">
+                                    <span class="text-[8px] font-bold text-slate-400 uppercase tracking-widest leading-none">DETALLE</span>
+                                    <div class="text-[11px] font-black text-slate-800 leading-tight">{{ $primerConcepto?->tipo_concepto ?? 'Efectivo' }}</div>
+                                </div>
+                                <div class="flex flex-col text-right">
+                                    <span class="text-[8px] font-bold text-slate-400 uppercase tracking-widest leading-none">MONTO</span>
+                                    <div class="text-[11px] font-black text-slate-800 leading-tight">S/ {{ number_format($record->monto_abono, 2) }}</div>
+                                </div>
+                            </div>
+
+                            <!-- Botones de acción -->
+                            <div class="px-2 pb-2 flex gap-1">
+                                @if($record->id_credito)
+                                    <a href="{{ route('filament.resources.creditos.historial-credito', ['credito' => $record->id_credito]) }}" 
+                                       class="flex-1 py-1.5 bg-slate-500 text-white text-[9px] font-black rounded-md text-center uppercase tracking-widest shadow-sm active:bg-slate-600 transition-all">
+                                        HISTORIAL
+                                    </a>
+                                @endif
+                                @can('view', $record)
+                                    @php
+                                        $comprobante = null;
+                                        if($conceptos && $conceptos->count()) {
+                                            $comprobante = $conceptos->first(function($c){ return !empty($c->foto_comprobante); });
+                                        }
+                                    @endphp
+                                    @if($comprobante)
+                                        <button
+                                            type="button"
+                                            wire:click="openComprobanteModal({{ $record->id_abono }})"
+                                            class="flex-1 py-1.5 bg-sky-500 text-white text-[9px] font-black rounded-md text-center uppercase tracking-widest shadow-sm active:bg-sky-600 transition-all"
+                                        >
+                                            FOTOS
+                                        </button>
+                                    @endif
+                                @endcan
+                                @can('update', $record)
+                                    <button type="button"
+                                        wire:click="editMobileAbono({{ $record->id_abono }})"
+                                        class="flex-1 py-1.5 bg-blue-600 text-white text-[9px] font-black rounded-md text-center uppercase tracking-widest shadow-sm active:bg-blue-700 transition-all">
+                                        EDITAR
+                                    </button>
+                                @endcan
+                                @can('delete', $record)
+                                    <button type="button" 
+                                        wire:click="openDeleteModal({{ $record->id_abono }})"
+                                        class="flex-1 py-1.5 bg-rose-600 text-white text-[9px] font-black rounded-md text-center uppercase tracking-widest shadow-sm active:bg-rose-700 transition-all">
+                                        ELIMINAR
+                                    </button>
+                                @endcan
+                            </div>
+                        </div>
+                    @empty
+                        <div class="flex flex-col items-center justify-center py-12 bg-white rounded-3xl border-2 border-dashed border-slate-100">
+                            <div class="text-4xl mb-2 opacity-20">💸</div>
+                            <div class="text-[11px] font-black text-slate-400 uppercase tracking-widest">Sin registros</div>
+                        </div>
+                    @endforelse
+                </div>
+            </div>
+            @endif
+
+            @if($this->viewerOpen)
+            <div class="fixed inset-0 z-[80] flex items-center justify-center bg-black bg-opacity-50" wire:ignore>
+                <div class="bg-white rounded-lg shadow-xl w-full max-w-3xl p-4">
+                    <div x-data="{
+                        items: @js($this->viewerItems),
+                        index: {{ $this->viewerIndex }},
+                        prev() { if (this.index > 0) this.index--; },
+                        next() { if (this.index < this.items.length - 1) this.index++; }
+                    }" class="space-y-4">
+                        <div class="flex justify-between items-center mb-2">
+                            <button type="button" @click="prev" :disabled="index === 0" class="px-3 py-2 bg-blue-600 text-white text-sm rounded disabled:bg-gray-300">Anterior</button>
+                            <span class="text-sm font-semibold">Comprobante <span x-text="index+1"></span> de <span x-text="items.length"></span></span>
+                            <button type="button" @click="next" :disabled="index === items.length - 1" class="px-3 py-2 bg-blue-600 text-white text-sm rounded disabled:bg-gray-300">Siguiente</button>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2 text-xs p-2 bg-gray-50 rounded">
+                            <div>
+                                <p class="font-medium text-gray-500">Usuario</p>
+                                <p x-text="items[index].usuario"></p>
+                                <p class="font-medium text-gray-500 mt-2">Cliente</p>
+                                <p x-text="items[index].cliente"></p>
+                            </div>
+                            <div>
+                                <p class="font-medium text-gray-500">Fecha</p>
+                                <p x-text="items[index].fecha"></p>
+                                <p class="font-medium text-gray-500 mt-2">Nombre Yape</p>
+                                <p x-text="items[index].yape_nombre" class="text-red-600 font-bold"></p>
+                            </div>
+                            <div>
+                                <p class="font-medium text-gray-500">Métodos de pago</p>
+                                <p x-text="items[index].metodos"></p>
+                                <p class="font-medium text-gray-500">Monto</p>
+                                <p>S/ <span x-text="items[index].monto"></span></p>
+                            </div>
+                        </div>
+                        <template x-if="items[index].url">
+                            <div class="flex justify-center">
+                                <img :src="items[index].url" class="rounded max-h-[290px] object-contain cursor-pointer" @click="window.open(items[index].url, '_blank')">
+                            </div>
+                        </template>
+                        <template x-if="!items[index].url">
+                            <p class="text-center text-gray-400">No hay comprobante disponible</p>
+                        </template>
+                    </div>
+                    <div class="mt-4 flex justify-end gap-2">
+                        <button class="px-3 py-2 bg-gray-200 rounded" wire:click="closeComprobanteModal">Cerrar</button>
+                    </div>
+                </div>
+            </div>
+            @endif
+
+            @if($this->confirmDeleteOpen)
+            <div class="abono-phone-modal" wire:ignore.self>
+                <div class="abono-phone-modal__card">
+                    <div class="abono-phone-modal__title">Confirmar eliminación</div>
+                    <div class="abono-phone-modal__text">¿Seguro que deseas eliminar este abono? Esta acción no se puede deshacer.</div>
+                    <div class="abono-phone-modal__actions">
+                        <button type="button" class="abono-phone-modal__button abono-phone-modal__button--cancel" wire:click="closeDeleteModal">Cancelar</button>
+                        <button type="button" class="abono-phone-modal__button abono-phone-modal__button--confirm" wire:click="confirmDelete">Eliminar</button>
+                    </div>
+                </div>
+            </div>
+            @endif
+         </div>
 
         <div class="abono-create-desktop">
             <div>
