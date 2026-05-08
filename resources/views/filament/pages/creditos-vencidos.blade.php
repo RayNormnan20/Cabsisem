@@ -331,25 +331,18 @@
             <div class="cv-list">
                 @forelse($creditos as $record)
                 @php
-                $cuota = (float) ($record->cuota_real ?? $record->valor_cuota ?? 0);
-                $numeroCuotas = (int) ($record->numero_cuotas ?? 0);
                 $totalAbonos = (float) ($record->total_abonos ?? 0);
-                $pagadas = $cuota > 0 ? (int) floor($totalAbonos / $cuota) : 0;
-                if ($numeroCuotas > 0) {
-                $pagadas = min($pagadas, $numeroCuotas);
-                }
-                $restoPagado = max($totalAbonos - ($pagadas * $cuota), 0);
-                $pendientes = $numeroCuotas > 0 ? max($numeroCuotas - $pagadas, 0) : null;
-                $faltanteCuota = ($cuota > 0 && $restoPagado > 0) ? max($cuota - $restoPagado, 0) : 0;
-                $ultimaFechaPago = $record->ultima_fecha_pago ?
-                \Carbon\Carbon::parse($record->ultima_fecha_pago)->format('d M Y') : 'Nunca';
                 $diasAtraso = (int) ($record->dias_atraso ?? 0);
                 $fechaInicio = $record->fecha_credito ? \Carbon\Carbon::parse($record->fecha_credito) : null;
-                $fechaVenc = $record->fecha_vencimiento ? \Carbon\Carbon::parse($record->fecha_vencimiento) : null;
-                $fechaInicioFmt = $fechaInicio ? $fechaInicio->format('d/m/Y') : '-';
-                $fechaVencFmt = $fechaVenc ? $fechaVenc->format('d/m/Y') : '-';
                 $diasTranscurridos = $fechaInicio ? $fechaInicio->diffInDays(now()) : 0;
-                $estaVencido = $fechaVenc ? now()->gt($fechaVenc) : false;
+                $fechaCreditoFmt = $fechaInicio ? $fechaInicio->format('d M Y') : '---';
+                $usuarioFmt = trim((string) ($record->usuario_creador ?? ''));
+                $usuarioFmt = $usuarioFmt !== '' ? $usuarioFmt : '---';
+                $interes = (float) ($record->porcentaje_interes ?? 0);
+                $interesFmt = rtrim(rtrim(number_format($interes, 2, '.', ''), '0'), '.');
+                if ($interesFmt === '') {
+                    $interesFmt = '0';
+                }
                 @endphp
 
                 <div class="cv-card">
@@ -360,48 +353,36 @@
                     <div class="cv-card-body">
                         <div class="cv-grid">
                             <div class="cv-item cv-item-full">
-                                <span class="cv-label">Días transcurridos:</span>
-                                <span class="cv-value cv-value-red">{{ $diasTranscurridos }}</span>
+                                <span class="cv-label">Dias vencidos</span>
+                                <span class="cv-value {{ $diasAtraso > 0 ? 'cv-value-red' : '' }}">{{ $diasAtraso }}</span>
                             </div>
                             <div class="cv-item cv-item-full">
-                                <span class="cv-label">Ult. Abono:</span>
-                                <span class="cv-value">{{ $ultimaFechaPago }}</span>
-                            </div>
-                            <div class="cv-item">
-                                <span class="cv-label">Valor:</span>
-                                <span class="cv-value">S/
-                                    {{ number_format((float) ($record->valor_credito ?? 0), 2) }}</span>
-                            </div>
-                            <div class="cv-item">
-                                <span class="cv-label">Saldo:</span>
-                                <span class="cv-value">S/
-                                    {{ number_format((float) ($record->saldo_actual ?? 0), 2) }}</span>
-                            </div>
-                            <div class="cv-item">
-                                <span class="cv-label">Cuota:</span>
-                                <span class="cv-value">S/ {{ number_format($cuota, 2) }}</span>
-                            </div>
-                            <div class="cv-item">
-                                <span class="cv-label">Atrasadas:</span>
-                                <span class="cv-value">{{ $diasAtraso }}</span>
+                                <span class="cv-label">Capital</span>
+                                <span class="cv-value">S/ {{ number_format((float) ($record->valor_credito ?? 0), 2) }}</span>
                             </div>
                             <div class="cv-item cv-item-full">
-                                <span class="cv-label">Pendientes:</span>
-                                <span class="cv-value">
-                                    {{ $pendientes === null ? '-' : $pendientes }}
-                                    @if($faltanteCuota > 0)
-                                    + S/ {{ number_format($faltanteCuota, 2) }}
-                                    @endif
-                                </span>
+                                <span class="cv-label">Abonos</span>
+                                <span class="cv-value">S/ {{ number_format($totalAbonos, 2) }}</span>
                             </div>
                             <div class="cv-item cv-item-full">
-                                <span class="cv-label">Pagadas:</span>
-                                <span class="cv-value">
-                                    {{ $pagadas }}
-                                    @if($restoPagado > 0)
-                                    + S/ {{ number_format($restoPagado, 2) }}
-                                    @endif
-                                </span>
+                                <span class="cv-label">Saldo</span>
+                                <span class="cv-value">S/ {{ number_format((float) ($record->saldo_actual ?? 0), 2) }}</span>
+                            </div>
+                            <div class="cv-item cv-item-full">
+                                <span class="cv-label">Interes %</span>
+                                <span class="cv-value">{{ $interesFmt }}%</span>
+                            </div>
+                            <div class="cv-item cv-item-full">
+                                <span class="cv-label">Dias Transcurridos</span>
+                                <span class="cv-value">{{ $diasTranscurridos }}</span>
+                            </div>
+                            <div class="cv-item cv-item-full">
+                                <span class="cv-label">Usuario</span>
+                                <span class="cv-value">{{ $usuarioFmt }}</span>
+                            </div>
+                            <div class="cv-item cv-item-full">
+                                <span class="cv-label">Fecha</span>
+                                <span class="cv-value">{{ $fechaCreditoFmt }}</span>
                             </div>
                         </div>
 

@@ -64,31 +64,34 @@ class CreditosVencidos extends Page
     protected function buildBaseQuery(): Builder
     {
         $query = PlanillaRecaudador::query()
-            ->where('saldo_actual', '>', 0)
-            ->whereNotNull('fecha_vencimiento')
-            ->whereDate('fecha_vencimiento', '<', Carbon::now()->endOfDay());
+            ->leftJoin('creditos as creditos_src', 'creditos_src.id_credito', '=', 'vista_planillas_recaudador.id_credito')
+            ->leftJoin('users as users_creador', 'users_creador.id', '=', 'creditos_src.id_usuario_creador')
+            ->select('vista_planillas_recaudador.*', 'users_creador.name as usuario_creador')
+            ->where('vista_planillas_recaudador.saldo_actual', '>', 0)
+            ->whereNotNull('vista_planillas_recaudador.fecha_vencimiento')
+            ->whereDate('vista_planillas_recaudador.fecha_vencimiento', '<', Carbon::now()->endOfDay());
 
         $rutaId = Session::get('selected_ruta_id');
         if (!$rutaId) {
             return $query->whereRaw('1 = 0');
         }
 
-        $query->where('id_ruta', $rutaId);
+        $query->where('vista_planillas_recaudador.id_ruta', $rutaId);
 
         $search = trim($this->search);
         if ($search !== '') {
             $query->where(function ($q) use ($search) {
-                $q->where('cliente_completo', 'like', '%' . $search . '%')
-                    ->orWhere('telefono', 'like', '%' . $search . '%');
+                $q->where('vista_planillas_recaudador.cliente_completo', 'like', '%' . $search . '%')
+                    ->orWhere('vista_planillas_recaudador.telefono', 'like', '%' . $search . '%');
             });
         }
 
-        return $query->orderByDesc('dias_atraso')->orderBy('cliente_completo');
+        return $query->orderByDesc('vista_planillas_recaudador.dias_atraso')->orderBy('vista_planillas_recaudador.cliente_completo');
     }
 
     protected function applyCategoriaFilter(Builder $query): Builder
     {
-        $formula = 'DATEDIFF(CURRENT_DATE, fecha_vencimiento)';
+        $formula = 'DATEDIFF(CURRENT_DATE, vista_planillas_recaudador.fecha_vencimiento)';
         
         return match ($this->categoria) {
             '7_dias' => $query->whereRaw("{$formula} BETWEEN 1 AND 7"),
@@ -103,10 +106,9 @@ class CreditosVencidos extends Page
     protected function getViewData(): array
     {
         $baseQuery = $this->buildBaseQuery();
-        $baseCreditos = (clone $baseQuery)->get();
         $creditos = $this->applyCategoriaFilter(clone $baseQuery)->get();
 
-        $formula = 'DATEDIFF(CURRENT_DATE, fecha_vencimiento)';
+        $formula = 'DATEDIFF(CURRENT_DATE, vista_planillas_recaudador.fecha_vencimiento)';
 
         $count7 = (clone $baseQuery)->whereRaw("{$formula} BETWEEN 1 AND 7")->count();
         $count15 = (clone $baseQuery)->whereRaw("{$formula} BETWEEN 8 AND 15")->count();
