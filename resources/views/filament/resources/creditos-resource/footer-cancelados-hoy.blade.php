@@ -16,17 +16,7 @@
                         @foreach($items as $creditoCancelado)
                             @php
                                 $abonoCierre = $creditoCancelado->relationLoaded('abonos')
-                                    ? $creditoCancelado->abonos
-                                        ->filter(function ($a) {
-                                            $fechaPago = $a->fecha_pago ? \Carbon\Carbon::parse($a->fecha_pago)->toDateString() : null;
-                                            return $fechaPago === now()->toDateString()
-                                                && (bool) ($a->estado ?? false)
-                                                && !(bool) ($a->es_devolucion ?? false)
-                                                && (float) ($a->saldo_anterior ?? 0) > 0
-                                                && (float) ($a->saldo_posterior ?? 0) <= 0;
-                                        })
-                                        ->sortByDesc('fecha_pago')
-                                        ->first()
+                                    ? $creditoCancelado->abonos->sortByDesc('fecha_pago')->first()
                                     : null;
                                 $cuotaMostrada = $creditoCancelado->es_adicional ? $creditoCancelado->porcentaje_interes : $creditoCancelado->valor_cuota;
                             @endphp
@@ -41,6 +31,9 @@
                                     </div>
                                     <div class="text-xs text-gray-500">
                                         Pagó última cuota hoy: S/ {{ number_format((float) ($abonoCierre->monto_abono ?? 0), 2) }} · Saldo final: S/ {{ number_format((float) ($abonoCierre->saldo_posterior ?? 0), 2) }}
+                                    </div>
+                                    <div class="text-xs text-gray-500">
+                                        Usuario: {{ $creditoCancelado?->usuarioCreador?->name ?? '---' }}
                                     </div>
                                 </div>
                                 <a

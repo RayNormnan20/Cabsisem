@@ -622,7 +622,25 @@ class ListCreditos extends ListRecords
         $this->vista = 'cancelados_hoy';
 
         $query = $this->getFilteredTableQuery();
-        $items = (clone $query)->orderBy('creditos.fecha_credito', 'desc')->limit(25)->get();
+        $fechaDesde = $this->fechaDesde ?: now()->toDateString();
+        $fechaHasta = $this->fechaHasta ?: $fechaDesde;
+        $items = (clone $query)
+            ->with([
+                'cliente',
+                'usuarioCreador',
+                'abonos' => function ($q) use ($fechaDesde, $fechaHasta) {
+                    $q->whereDate('fecha_pago', '>=', $fechaDesde)
+                        ->whereDate('fecha_pago', '<=', $fechaHasta)
+                        ->where('estado', true)
+                        ->where('es_devolucion', false)
+                        ->where('saldo_anterior', '>', 0)
+                        ->where('saldo_posterior', '<=', 0)
+                        ->orderByDesc('fecha_pago');
+                },
+            ])
+            ->orderBy('creditos.fecha_credito', 'desc')
+            ->limit(25)
+            ->get();
         $total = (clone $query)->count();
 
         $this->vista = $originalVista;
