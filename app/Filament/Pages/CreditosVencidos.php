@@ -13,6 +13,8 @@ class CreditosVencidos extends Page
 {
     use RouteValidation;
 
+    protected const CATEGORIAS = ['7_dias', '15_dias', '1_mes', '3_meses', '3_meses_mas'];
+
     protected static ?string $navigationIcon = 'heroicon-o-exclamation-circle';
     protected static ?string $navigationLabel = 'Créditos vencidos';
     protected static ?string $title = 'Créditos vencidos';
@@ -29,6 +31,11 @@ class CreditosVencidos extends Page
         if (!auth()->check() || !auth()->user()->can('Ver Creditos Vencidos')) {
             abort(403);
         }
+
+        $categoriaSession = (string) Session::get('creditos_vencidos_categoria', $this->categoria);
+        $this->categoria = in_array($categoriaSession, self::CATEGORIAS, true) ? $categoriaSession : '7_dias';
+        $this->search = (string) Session::get('creditos_vencidos_search', $this->search);
+
         $this->validateAndCorrectSelectedRoute();
     }
 
@@ -54,11 +61,17 @@ class CreditosVencidos extends Page
 
     public function setCategoria(string $categoria): void
     {
-        $categoria = in_array($categoria, ['7_dias', '15_dias', '1_mes', '3_meses', '3_meses_mas'], true)
+        $categoria = in_array($categoria, self::CATEGORIAS, true)
             ? $categoria
             : '7_dias';
 
         $this->categoria = $this->categoria === $categoria ? '7_dias' : $categoria;
+        Session::put('creditos_vencidos_categoria', $this->categoria);
+    }
+
+    public function updatedSearch(): void
+    {
+        Session::put('creditos_vencidos_search', (string) $this->search);
     }
 
     protected function buildBaseQuery(): Builder
