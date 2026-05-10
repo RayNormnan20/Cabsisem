@@ -6,7 +6,9 @@ use App\Filament\Resources\CreditosResource\Pages;
 use App\Models\Clientes;
 use App\Events\CreditoDeleted;
 use App\Models\Creditos;
+use App\Models\Oficina;
 use App\Models\OrdenCobro;
+use App\Models\Ruta;
 use App\Models\TipoPago;
 use App\Models\YapeCliente;
 use App\Settings\GeneralSettings;
@@ -127,6 +129,78 @@ class CreditosResource extends Resource
         $set('fecha_proximo_pago', $nextPago->format('Y-m-d'));
     }
 
+    protected static function parseFirstPercentage(?string $value): ?float
+    {
+        $value = trim((string) $value);
+        if ($value === '') {
+            return null;
+        }
+
+        $parts = array_values(array_filter(array_map('trim', explode(',', $value)), fn ($p) => $p !== ''));
+        if (empty($parts)) {
+            return null;
+        }
+
+        $first = str_replace('%', '', (string) $parts[0]);
+        if (!is_numeric($first)) {
+            return null;
+        }
+
+        $num = (float) $first;
+        if ($num < 0 || $num > 100) {
+            return null;
+        }
+
+        return $num;
+    }
+
+    protected static function resolveDefaultInteresFromOficina(?int $clienteId): ?float
+    {
+        $rutaId = null;
+
+        if ($clienteId) {
+            $rutaId = Clientes::where('id_cliente', $clienteId)->value('id_ruta');
+        }
+
+        if (!$rutaId) {
+            $rutaId = session('selected_ruta_id');
+        }
+
+        if (!$rutaId) {
+            return null;
+        }
+
+        $oficinaId = Ruta::where('id_ruta', $rutaId)->value('id_oficina');
+        if (!$oficinaId) {
+            return null;
+        }
+
+        $porcentajes = Oficina::where('id_oficina', $oficinaId)->value('porcentajes_credito');
+
+        return static::parseFirstPercentage(is_string($porcentajes) ? $porcentajes : null);
+    }
+
+    protected static function rutaPermiteEditarInteres(?int $clienteId, ?int $rutaIdFallback): bool
+    {
+        $rutaId = null;
+
+        if ($clienteId) {
+            $rutaId = Clientes::where('id_cliente', $clienteId)->value('id_ruta');
+        }
+
+        if (!$rutaId) {
+            $rutaId = $rutaIdFallback;
+        }
+
+        if (!$rutaId) {
+            return true;
+        }
+
+        $permite = Ruta::where('id_ruta', $rutaId)->value('editar_interes_credito');
+
+        return (bool) $permite;
+    }
+
     public static function form(Form $form): Form
     {
 
@@ -202,6 +276,23 @@ class CreditosResource extends Resource
                                             })
                                             ->required()
                                             ->searchable()
+                                            ->reactive()
+                                            ->afterStateUpdated(function ($state, callable $get, callable $set) {
+                                                if ($get('es_adicional')) {
+                                                    return;
+                                                }
+
+                                                $current = $get('porcentaje_interes');
+                                                $currentFloat = is_numeric($current) ? (float) $current : null;
+                                                if ($currentFloat !== null && abs($currentFloat - 20.0) > 0.0001) {
+                                                    return;
+                                                }
+
+                                                $default = static::resolveDefaultInteresFromOficina(is_numeric($state) ? (int) $state : null);
+                                                if ($default !== null) {
+                                                    $set('porcentaje_interes', $default);
+                                                }
+                                            })
                                             ->columnSpanFull(),
 
                                         DatePicker::make('fecha_credito')
@@ -248,11 +339,21 @@ class CreditosResource extends Resource
                                             ->label(fn (callable $get) => $get('es_adicional') ? 'Cuota Diaria' : 'Porcentaje')
                                             ->numeric()
                                             ->required()
-                                            ->default(20) // Valor por defecto: 20%
+                                            ->default(fn (callable $get) => static::resolveDefaultInteresFromOficina(is_numeric($get('id_cliente')) ? (int) $get('id_cliente') : null) ?? 20)
                                             ->minValue(0)
                                             ->maxValue(100)
                                             ->columnSpanFull()
                                             ->helperText(fn (callable $get) => $get('es_adicional') ? 'Ingresa el monto fijo por cuota diaria' : null)
+                                            ->disabled(function (callable $get) {
+                                                if ($get('es_adicional')) {
+                                                    return false;
+                                                }
+
+                                                $clienteId = is_numeric($get('id_cliente')) ? (int) $get('id_cliente') : null;
+                                                $rutaIdFallback = is_numeric(session('selected_ruta_id')) ? (int) session('selected_ruta_id') : null;
+
+                                                return ! static::rutaPermiteEditarInteres($clienteId, $rutaIdFallback);
+                                            })
                                             ->reactive()
                                             ->afterStateUpdated(function ($state, callable $get, callable $set) use ($isAdicional) {
                                                 if (!$get('es_adicional')) {

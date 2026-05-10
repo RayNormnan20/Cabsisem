@@ -46,6 +46,10 @@ class AbonosSaldoLogicTest extends TestCase
         Schema::create('ruta', function (Blueprint $table) {
             $table->integer('id_ruta')->primary();
             $table->string('nombre')->nullable();
+            $table->boolean('activa')->default(true);
+            $table->boolean('cierre_horario_activo')->default(false);
+            $table->integer('cierre_hora_desde')->nullable();
+            $table->integer('cierre_hora_hasta')->nullable();
             $table->timestamps();
         });
 

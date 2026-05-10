@@ -958,29 +958,37 @@
                     open: false,
                     search: '',
                     canSelect: @js(method_exists($this, 'cargarDatosCliente')),
+                    rutaCerrada: @js((bool) ($this->rutaCerrada ?? false)),
                     selectedClienteId: @entangle('cliente_id'),
                     clientesActivos: @js($this->clientesActivos ?? []),
+                    clientes: @js($this->clientes),
                     get filteredClientes() {
-                        const clientes = @js($this->clientes);
+                        const clientes = this.clientes || {};
                         if (!this.search) return clientes;
+                        const term = String(this.search || '').toLowerCase();
                         const filtered = {};
                         Object.keys(clientes).forEach(id => {
-                            if (clientes[id].toLowerCase().includes(this.search.toLowerCase())) {
+                            const name = String(clientes[id] ?? '').toLowerCase();
+                            if (name.includes(term)) {
                                 filtered[id] = clientes[id];
                             }
                         });
                         return filtered;
                     },
                     get selectedClienteName() {
-                        const clientes = @js($this->clientes);
+                        const clientes = this.clientes || {};
                         if (!this.selectedClienteId) return 'Todos los clientes';
-                        return clientes[this.selectedClienteId] || 'Cliente no encontrado';
+                        return String(clientes[this.selectedClienteId] ?? 'Cliente no encontrado');
                     },
                     selectCliente(id) {
                         if (!this.canSelect) return;
                         this.selectedClienteId = id === '' ? null : parseInt(id);
                         this.open = false;
                         this.search = '';
+                        if (this.rutaCerrada) {
+                            $wire.setClienteFiltroMobile(this.selectedClienteId);
+                            return;
+                        }
                         $wire.cargarDatosCliente(this.selectedClienteId);
                     }
                 }">
@@ -1022,6 +1030,7 @@
                 </div>
             </div>
 
+            @if(!($this->rutaCerrada ?? false))
             @if($summary)
                 <div class="abono-phone-card">
                     <button type="button" wire:click="toggleMobileSummary" class="abono-phone-summary__head">
@@ -1471,6 +1480,7 @@
                     :full-width="$this->hasFullWidthFormActions()"
                 />
             </div>
+            @endif
             </div>
 
             {{-- Listado de Abonos al final de la vista responsive --}}

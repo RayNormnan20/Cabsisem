@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 
 class Ruta extends Model
 {
@@ -22,13 +23,27 @@ class Ruta extends Model
         'id_tipo_documento',
         'id_tipo_cobro',
         'agregar_ceros_cantidades',
-        'porcentajes_credito'
+        'porcentajes_credito',
+        'editar_interes_credito',
+        'considerar_domingos_pago',
+        'enrutamiento_automatico',
+        'cobradores_agregan_gastos',
+        'cierre_horario_activo',
+        'cierre_hora_desde',
+        'cierre_hora_hasta',
     ];
 
     protected $casts = [
         'activa' => 'boolean',
         'agregar_ceros_cantidades' => 'boolean',
-        'creada_en' => 'date'
+        'creada_en' => 'date',
+        'editar_interes_credito' => 'boolean',
+        'considerar_domingos_pago' => 'boolean',
+        'enrutamiento_automatico' => 'boolean',
+        'cobradores_agregan_gastos' => 'boolean',
+        'cierre_horario_activo' => 'boolean',
+        'cierre_hora_desde' => 'integer',
+        'cierre_hora_hasta' => 'integer',
     ];
 
     // Relación con Oficina
@@ -144,5 +159,42 @@ public function usuarios()
     public function getUsuarioAttribute()
     {
         return $this->usuarioPrincipal;
+    }
+
+    public function estaCerradaParaRegistrar(?Carbon $now = null): bool
+    {
+        if (! (bool) ($this->activa ?? false)) {
+            return true;
+        }
+
+        if (! (bool) ($this->cierre_horario_activo ?? false)) {
+            return false;
+        }
+
+        $desde = $this->cierre_hora_desde;
+        $hasta = $this->cierre_hora_hasta;
+
+        if ($desde === null || $hasta === null) {
+            return false;
+        }
+
+        $desde = (int) $desde;
+        $hasta = (int) $hasta;
+
+        if ($desde < 0 || $desde > 23 || $hasta < 0 || $hasta > 23) {
+            return false;
+        }
+
+        $hour = ($now ?? now())->hour;
+
+        if ($desde === $hasta) {
+            return false;
+        }
+
+        if ($desde < $hasta) {
+            return $hour >= $desde && $hour < $hasta;
+        }
+
+        return $hour >= $desde || $hour < $hasta;
     }
 }

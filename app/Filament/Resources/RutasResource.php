@@ -87,7 +87,6 @@ class RutasResource extends Resource
                             ->inline(false),
                     ])->columns(2),
 
-                // Sección 3: Configuración de créditos
                 Section::make('Configuración de Créditos')
                     ->schema([
                         TextInput::make('porcentajes_credito')
@@ -96,12 +95,55 @@ class RutasResource extends Resource
                             ->regex('/^[\d,]+$/')
                             ->maxLength(255),
 
-                             Toggle::make('activa')
+                        Toggle::make('editar_interes_credito')
+                            ->label('Editar interés de Crédito')
+                            ->default(false)
+                            ->inline(false),
+
+                        Toggle::make('activa')
                             ->label('Ruta activa')
                             ->default(true)
                             ->inline(false),
-
                     ])->columns(2),
+
+                Section::make('Configuración App')
+                    ->schema([
+                        Toggle::make('cobradores_agregan_gastos')
+                            ->label('Los cobradores agregan gastos en el App')
+                            ->default(true)
+                            ->inline(false),
+                        Toggle::make('considerar_domingos_pago')
+                            ->label('Considerar domingos como día de pago')
+                            ->default(false)
+                            ->inline(false),
+                        Toggle::make('enrutamiento_automatico')
+                            ->label('Enrutamiento automático')
+                            ->default(false)
+                            ->inline(false),
+                    ])->columns(2),
+
+                Section::make('Cierre Automático')
+                    ->schema([
+                        Toggle::make('cierre_horario_activo')
+                            ->label('Cerrar ruta por horario')
+                            ->default(false)
+                            ->inline(false)
+                            ->reactive(),
+
+                        Select::make('cierre_hora_desde')
+                            ->label('Desde')
+                            ->options(collect(range(0, 23))->mapWithKeys(fn ($h) => [$h => sprintf('%02d:00', $h)])->all())
+                            ->placeholder('—')
+                            ->required(fn (callable $get) => (bool) $get('cierre_horario_activo'))
+                            ->visible(fn (callable $get) => (bool) $get('cierre_horario_activo')),
+
+                        Select::make('cierre_hora_hasta')
+                            ->label('Hasta')
+                            ->options(collect(range(0, 23))->mapWithKeys(fn ($h) => [$h => sprintf('%02d:00', $h)])->all())
+                            ->placeholder('—')
+                            ->required(fn (callable $get) => (bool) $get('cierre_horario_activo'))
+                            ->visible(fn (callable $get) => (bool) $get('cierre_horario_activo')),
+                    ])->columns(3),
 
                 // En el formulario
                 // En App\Filament\Resources\RutasResource

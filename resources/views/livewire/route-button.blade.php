@@ -13,6 +13,22 @@
     >
         <span>{{ $buttonText ?? 'Ingressos y Gastos' }}</span>
     </button>
+
+    @if(($buttonText ?? 'Ruta') !== 'Ruta')
+        <button
+            type="button"
+            wire:click="toggleRutaActiva"
+            class="
+                inline-flex items-center justify-center
+                rounded-lg px-4 py-2 text-sm font-semibold
+                {{ ($rutaActiva ?? true) ? 'bg-red-600 hover:bg-red-700 focus:ring-red-500' : 'bg-emerald-600 hover:bg-emerald-700 focus:ring-emerald-500' }} text-white
+                focus:outline-none focus:ring-2 focus:ring-offset-2
+                transition-all duration-200 shadow-md
+            "
+        >
+            <span>{{ ($rutaActiva ?? true) ? 'Cerrar Ruta' : 'Abrir Ruta' }}</span>
+        </button>
+    @endif
     
     <!-- Dropdown de configuración -->
     <div class="relative" x-data="{ open: false }">
@@ -155,5 +171,13 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     
     updateThemeIcons();
+
+    const setResponsiveCookie = () => {
+        const isResponsive = window.matchMedia('(max-width: 767px)').matches;
+        document.cookie = 'responsive_view=' + (isResponsive ? '1' : '0') + '; path=/; samesite=lax';
+    };
+
+    setResponsiveCookie();
+    window.addEventListener('resize', setResponsiveCookie);
 });
 </script>

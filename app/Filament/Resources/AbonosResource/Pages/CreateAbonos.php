@@ -16,11 +16,14 @@ use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Validation\ValidationException;
 use Livewire\TemporaryUploadedFile;
 use Carbon\Carbon;
 
 class CreateAbonos extends CreateRecord
 {
+    public bool $rutaCerrada = false;
+
     use HasResponsiveMobileView;
 
     protected static string $resource = AbonosResource::class;
@@ -84,7 +87,7 @@ class CreateAbonos extends CreateRecord
         $this->aplicarPeriodo();
 
         // Si es móvil, expandir el listado por defecto
-        if (session('is_mobile_device')) {
+        if ($this->isResponsiveRequest()) {
             $this->showListadoMobile = true;
         }
 
@@ -140,6 +143,33 @@ class CreateAbonos extends CreateRecord
         $this->cliente_id = request()->query('cliente_id');
         $this->prefillCreditoId = request()->query('credito_id') ? (int) request()->query('credito_id') : null;
         $this->returnUrl = $this->sanitizeReturnUrl(request()->query('return_url'));
+
+        $rutaIdToCheck = $this->currentRutaId ? (int) $this->currentRutaId : null;
+        if (! $rutaIdToCheck && $this->cliente_id) {
+            $rutaIdToCheck = Clientes::where('id_cliente', (int) $this->cliente_id)->value('id_ruta');
+            $rutaIdToCheck = is_numeric($rutaIdToCheck) ? (int) $rutaIdToCheck : null;
+        }
+
+        if ($rutaIdToCheck) {
+            $ruta = Ruta::find($rutaIdToCheck);
+            if ($ruta && $ruta->estaCerradaParaRegistrar()) {
+                $this->rutaCerrada = true;
+
+                Notification::make()
+                    ->title('Ruta cerrada')
+                    ->body('No se pueden registrar abonos en este horario.')
+                    ->danger()
+                    ->send();
+
+                if (! $this->isResponsiveRequest()) {
+                    $this->redirect($this->returnUrl ?: $this->getResource()::getUrl('index'));
+                    return;
+                }
+
+                $this->showListadoMobile = true;
+            }
+        }
+
         if (! $this->cliente_id) {
             $clienteFromSession = Session::get('abonos_cliente_id');
             if (is_numeric($clienteFromSession)) {
@@ -163,6 +193,25 @@ class CreateAbonos extends CreateRecord
         }
 
         $this->syncMobileComprobantePreviewUrl();
+    }
+
+    protected function shouldEnableResponsiveMobileView(): bool
+    {
+        return $this->isResponsiveRequest();
+    }
+
+    protected function isResponsiveRequest(): bool
+    {
+        if ((bool) session('is_mobile_device', false)) {
+            return true;
+        }
+
+        $cookie = (string) request()->cookie('responsive_view', '');
+        if ($cookie === '1') {
+            return true;
+        }
+
+        return request()->boolean('responsive', false);
     }
 
     protected function sanitizeReturnUrl(?string $value): ?string
@@ -264,13 +313,19 @@ class CreateAbonos extends CreateRecord
 
     public function getMobileAbonosList()
     {
-        if (!$this->currentRutaId) {
+        $rutaId = $this->currentRutaId ?: (Session::get('selected_ruta_id') ? (int) Session::get('selected_ruta_id') : null);
+        if (! $rutaId && $this->cliente_id) {
+            $rutaIdFromCliente = Clientes::where('id_cliente', (int) $this->cliente_id)->value('id_ruta');
+            $rutaId = is_numeric($rutaIdFromCliente) ? (int) $rutaIdFromCliente : null;
+        }
+
+        if (! $rutaId) {
             return collect();
         }
 
         return \App\Models\Abonos::query()
             ->with(['cliente', 'usuario', 'conceptosabonos', 'credito'])
-            ->where('id_ruta', $this->currentRutaId)
+            ->where('id_ruta', $rutaId)
             ->when($this->cliente_id, fn($q) => $q->where('id_cliente', $this->cliente_id))
             ->when($this->tipoConceptoFiltro, function($q) {
                 $q->whereHas('conceptosabonos', fn($sq) => $sq->where('tipo_concepto', $this->tipoConceptoFiltro));
@@ -489,6 +544,19 @@ class CreateAbonos extends CreateRecord
                 'nombre_yape' => $nombreYape,
                 'id_yape_cliente' => null, // Asegurar que no hay YapeCliente seleccionado por defecto
             ]);
+        }
+    }
+
+    public function setClienteFiltroMobile($clienteId = null): void
+    {
+        $clienteId = is_numeric($clienteId) ? (int) $clienteId : null;
+
+        $this->cliente_id = $clienteId;
+
+        if ($clienteId) {
+            Session::put('abonos_cliente_id', $clienteId);
+        } else {
+            Session::forget('abonos_cliente_id');
         }
     }
 
@@ -961,6 +1029,16 @@ class CreateAbonos extends CreateRecord
 
         $tipoSeleccionado = (string) $this->getCurrentMobileTipoConcepto();
 
+        if ($this->currentRutaId) {
+            $ruta = Ruta::find((int) $this->currentRutaId);
+            if ($ruta && $ruta->estaCerradaParaRegistrar()) {
+                $this->mobileSubmittingAbono = false;
+                $this->dispatchBrowserEvent('mobile-abono-submit-finished');
+                $this->notify('danger', 'Ruta cerrada. No se pueden registrar abonos en este horario.');
+                return;
+            }
+        }
+
         $this->resetErrorBag('mobileConceptoAbonoForm');
 
         $monto = (float) ($this->mobileConceptoAbonoForm['monto'] ?? 0);
@@ -1100,12 +1178,24 @@ class CreateAbonos extends CreateRecord
             DB::transaction(function () use ($another) {
                 parent::create($another);
             });
-        } catch (\Throwable $exception) {
+        } catch (ValidationException $exception) {
             $this->creatingAbono = false;
             $this->mobileSubmittingAbono = false;
             $this->dispatchBrowserEvent('mobile-abono-submit-finished');
 
             throw $exception;
+        } catch (\Throwable $exception) {
+            $this->creatingAbono = false;
+            $this->mobileSubmittingAbono = false;
+            $this->dispatchBrowserEvent('mobile-abono-submit-finished');
+
+            Notification::make()
+                ->title('No se pudo registrar')
+                ->body($exception->getMessage())
+                ->danger()
+                ->send();
+
+            return;
         }
     }
 
@@ -1217,6 +1307,16 @@ class CreateAbonos extends CreateRecord
 
         if (!$credito) {
             throw new \Exception('El cliente no tiene créditos activos');
+        }
+
+        $rutaIdToCheck = $credito->id_ruta ? (int) $credito->id_ruta : ($this->currentRutaId ? (int) $this->currentRutaId : null);
+        if ($rutaIdToCheck) {
+            $ruta = Ruta::find($rutaIdToCheck);
+            if ($ruta && $ruta->estaCerradaParaRegistrar()) {
+                throw ValidationException::withMessages([
+                    'monto_abono' => 'Ruta cerrada. No se pueden registrar abonos en este horario.',
+                ]);
+            }
         }
 
        // $id_ruta = $this->obtenerIdRutaUsuario();
