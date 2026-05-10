@@ -364,7 +364,7 @@ class CreateAbonos extends CreateRecord
                     ->send();
                 return;
             }
-            
+
             // Revertir el saldo del crédito
             $credito = $abono->credito()->lockForUpdate()->first();
             if ($credito && ! (bool) $abono->es_devolucion) {
@@ -843,7 +843,6 @@ class CreateAbonos extends CreateRecord
             ->whereNotNull('nombre')
             ->where('nombre', '!=', '')
             ->with('abonos')
-            ->when($esDevolucion && $clienteId, fn ($query) => $query->where('id_cliente', $clienteId))
             ->get();
 
         foreach ($yapeClientes as $yapeCliente) {
@@ -853,12 +852,11 @@ class CreateAbonos extends CreateRecord
                 $yapeadoReal += $abono->es_devolucion ? -$abono->monto_abono : $abono->monto_abono;
             }
 
-            $montoAjustado = (float) $yapeCliente->monto;
+            $montoAjustado = (float) ($yapeCliente->monto ?? 0);
 
             if ($esDevolucion) {
-                if ($yapeadoReal > $montoAjustado) {
-                    $exceso = $yapeadoReal - $montoAjustado;
-                    $options[$yapeCliente->id] = $yapeCliente->nombre . ' (Exceso: S/' . number_format($exceso, 2) . ')';
+                if ($yapeadoReal < $montoAjustado - 0.0001) {
+                    $options[$yapeCliente->id] = $yapeCliente->nombre;
                 }
                 continue;
             }

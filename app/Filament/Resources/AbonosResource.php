@@ -110,33 +110,24 @@ class AbonosResource extends Resource
                                          // Si es devolución, solo mostrar YapeClientes de este cliente que tengan exceso
                                          $clienteId = $get('id_cliente');
 
-                                         if ($clienteId) {
-                                             // Buscar YapeClientes del mismo cliente
-                                             $yapeClientes = \App\Models\YapeCliente::whereNotNull('nombre')
-                                                 ->where('nombre', '!=', '')
-                                                 ->where('id_cliente', $clienteId)
-                                                 ->with('abonos')
-                                                 ->get();
+                                         $yapeClientes = \App\Models\YapeCliente::whereNotNull('nombre')
+                                             ->where('nombre', '!=', '')
+                                             ->with('abonos')
+                                             ->get();
 
-                                            foreach ($yapeClientes as $yapeCliente) {
-                                                // Calcular el yapeado real (abonos - devoluciones)
-                                                $yapeadoReal = 0;
-                                                foreach ($yapeCliente->abonos as $abono) {
-                                                    if ($abono->es_devolucion) {
-                                                        $yapeadoReal -= $abono->monto_abono;
-                                                    } else {
-                                                        $yapeadoReal += $abono->monto_abono;
-                                                    }
-                                                }
-                                                $montoAjustado = $yapeCliente->monto;
+                                         foreach ($yapeClientes as $yapeCliente) {
+                                             $yapeadoReal = 0.0;
 
-                                                // Solo mostrar si tiene exceso
-                                                if ($yapeadoReal > $montoAjustado) {
-                                                    $exceso = $yapeadoReal - $montoAjustado;
-                                                    $options[$yapeCliente->id] = $yapeCliente->nombre . ' (Exceso: S/' . number_format($exceso, 2) . ')';
-                                                }
-                                            }
-                                        }
+                                             foreach ($yapeCliente->abonos as $abono) {
+                                                 $yapeadoReal += $abono->es_devolucion ? -(float) $abono->monto_abono : (float) $abono->monto_abono;
+                                             }
+
+                                             $montoAjustado = (float) ($yapeCliente->monto ?? 0);
+
+                                             if ($yapeadoReal < $montoAjustado - 0.0001) {
+                                                 $options[$yapeCliente->id] = $yapeCliente->nombre;
+                                             }
+                                         }
                                     } else {
                                         // Lógica para pagos regulares
                                         $yapeClientes = \App\Models\YapeCliente::whereNotNull('nombre')
@@ -145,16 +136,13 @@ class AbonosResource extends Resource
                                             ->get();
 
                                         foreach ($yapeClientes as $yapeCliente) {
-                                            // Calcular el yapeado real (abonos - devoluciones)
-                                            $yapeadoReal = 0;
+                                            $yapeadoReal = 0.0;
+
                                             foreach ($yapeCliente->abonos as $abono) {
-                                                if ($abono->es_devolucion) {
-                                                    $yapeadoReal -= $abono->monto_abono;
-                                                } else {
-                                                    $yapeadoReal += $abono->monto_abono;
-                                                }
+                                                $yapeadoReal += $abono->es_devolucion ? -(float) $abono->monto_abono : (float) $abono->monto_abono;
                                             }
-                                            $montoAjustado = $yapeCliente->monto;
+
+                                            $montoAjustado = (float) ($yapeCliente->monto ?? 0);
 
                                             if ($mostrarSoloCompletados) {
                                                 // Si el checkbox está activo, mostrar solo completados o en exceso
@@ -199,7 +187,6 @@ class AbonosResource extends Resource
                                 ->reactive()
                                 ->placeholder('Seleccionar nombre Yape')
                                 ->dehydrated(false)
-                                ->reactive()
                                 ->afterStateUpdated(function ($state, callable $set, callable $get) {
                                     if ($state) {
                                         // Solo manejar YapeClientes
