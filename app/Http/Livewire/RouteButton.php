@@ -2,6 +2,7 @@
 
 namespace App\Http\Livewire;
 
+use App\Models\Permission;
 use App\Models\Ruta;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Auth;
@@ -13,6 +14,8 @@ class RouteButton extends Component
     public $buttonText = 'Ruta';
     public ?int $selectedRutaId = null;
     public ?bool $rutaActiva = null;
+    public bool $canToggleRuta = false;
+    public bool $confirmToggleOpen = false;
 
     protected $listeners = [
         'optionSelectedInModal' => 'updateButtonText',
@@ -21,6 +24,11 @@ class RouteButton extends Component
 
     public function mount() 
     {
+        try {
+            Permission::firstOrCreate(['name' => 'Cerrar Rutas']);
+        } catch (\Throwable $e) {
+        }
+
         $this->updateFromSession();
     }
 
@@ -34,9 +42,14 @@ class RouteButton extends Component
         $this->buttonText = session('selected_ruta_name', 'Ruta');
         $this->selectedRutaId = session('selected_ruta_id') ? (int) session('selected_ruta_id') : null;
         $this->rutaActiva = null;
+        $this->canToggleRuta = false;
         if ($this->selectedRutaId) {
             $ruta = Ruta::find($this->selectedRutaId);
             $this->rutaActiva = $ruta ? (bool) $ruta->activa : null;
+            $user = Auth::user();
+            $this->canToggleRuta = $ruta && $user
+                ? $user->can('Cerrar Rutas')
+                : false;
         }
     }
 
@@ -44,6 +57,35 @@ class RouteButton extends Component
     {
         $this->updateFromSession();
         return view('livewire.route-button');
+    }
+
+    public function openToggleConfirm(): void
+    {
+        $rutaId = session('selected_ruta_id') ? (int) session('selected_ruta_id') : null;
+        if (! $rutaId) {
+            Notification::make()
+                ->title('Selecciona una ruta')
+                ->warning()
+                ->send();
+            return;
+        }
+
+        $ruta = Ruta::find($rutaId);
+        $user = Auth::user();
+        if (! $ruta || ! $user || ! $user->can('Cerrar Rutas')) {
+            Notification::make()
+                ->title('No tienes permiso para cerrar/abrir la ruta')
+                ->danger()
+                ->send();
+            return;
+        }
+
+        $this->confirmToggleOpen = true;
+    }
+
+    public function closeToggleConfirm(): void
+    {
+        $this->confirmToggleOpen = false;
     }
 
     public function toggleRutaActiva(): void
@@ -67,7 +109,7 @@ class RouteButton extends Component
         }
 
         $user = Auth::user();
-        if (! $user || ! $user->can('update', $ruta)) {
+        if (! $user || ! $user->can('Cerrar Rutas')) {
             Notification::make()
                 ->title('No tienes permiso')
                 ->danger()
@@ -80,6 +122,7 @@ class RouteButton extends Component
 
         $this->rutaActiva = (bool) $ruta->activa;
         $this->emit('globalRouteChanged', $ruta->id_ruta, $ruta->nombre_completo ?? $ruta->nombre);
+        $this->confirmToggleOpen = false;
 
         Notification::make()
             ->title(($this->rutaActiva ? 'Ruta abierta: ' : 'Ruta cerrada: ') . ($ruta->nombre_completo ?? $ruta->nombre))

@@ -7,9 +7,11 @@ use App\Helpers\FechaHelper;
 use App\Models\Concepto;
 use App\Models\Creditos;
 use App\Models\LogActividad;
+use App\Models\Ruta;
 use App\Models\TipoPago;
 use App\Models\YapeCliente;
 use Carbon\Carbon;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
@@ -21,6 +23,26 @@ class CreateCreditos extends CreateRecord
     public ?int $currentRutaId = null;
 
     protected static string $resource = CreditosResource::class;
+
+    public function mount(): void
+    {
+        parent::mount();
+
+        $this->currentRutaId = Session::get('selected_ruta_id');
+        if ($this->currentRutaId) {
+            $ruta = Ruta::find((int) $this->currentRutaId);
+            if ($ruta && $ruta->estaCerradaParaRegistrar()) {
+                Notification::make()
+                    ->title('Ruta cerrada')
+                    ->body('No se puede registrar un crédito cuando la ruta está cerrada.')
+                    ->danger()
+                    ->send();
+
+                $this->redirect($this->getResource()::getUrl('index'));
+                return;
+            }
+        }
+    }
 
     public function create(bool $another = false): void
     {
@@ -306,6 +328,17 @@ class CreateCreditos extends CreateRecord
         if (! $this->currentRutaId) {
             throw new \Exception('El usuario no tiene una ruta asignada.');
         }
+
+        $ruta = Ruta::find((int) $this->currentRutaId);
+        if ($ruta && $ruta->estaCerradaParaRegistrar()) {
+            Notification::make()
+                ->title('Ruta cerrada')
+                ->body('No se puede registrar un crédito cuando la ruta está cerrada.')
+                ->danger()
+                ->send();
+            $this->halt();
+        }
+
         $data['id_ruta'] = $this->currentRutaId;
 
         return $data;

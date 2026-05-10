@@ -7,15 +7,40 @@ use App\Models\ConceptoCredito;
 use App\Models\Abonos;
 use App\Models\LogActividad;
 use App\Events\CreditoDeleted;
+use App\Models\Ruta;
 use Filament\Pages\Actions;
 use Filament\Resources\Pages\EditRecord;
 use Filament\Notifications\Notification;
+use Illuminate\Support\Facades\Session;
 
 class EditCreditos extends EditRecord
 {
     protected static string $resource = CreditosResource::class;
     
     protected $valorCreditoOriginal;
+
+    public function mount($record): void
+    {
+        parent::mount($record);
+
+        $rutaId = $this->record?->id_ruta
+            ? (int) $this->record->id_ruta
+            : (Session::get('selected_ruta_id') ? (int) Session::get('selected_ruta_id') : null);
+
+        if ($rutaId) {
+            $ruta = Ruta::find($rutaId);
+            if ($ruta && $ruta->estaCerradaParaRegistrar()) {
+                Notification::make()
+                    ->title('Ruta cerrada')
+                    ->body('No se puede editar un crédito cuando la ruta está cerrada.')
+                    ->danger()
+                    ->send();
+
+                $this->redirect($this->getResource()::getUrl('index'));
+                return;
+            }
+        }
+    }
 
     protected function mutateFormDataBeforeFill(array $data): array
     {
@@ -63,6 +88,22 @@ class EditCreditos extends EditRecord
 
     protected function beforeSave(): void
     {
+        $rutaId = $this->record?->id_ruta
+            ? (int) $this->record->id_ruta
+            : (Session::get('selected_ruta_id') ? (int) Session::get('selected_ruta_id') : null);
+        if ($rutaId) {
+            $ruta = Ruta::find($rutaId);
+            if ($ruta && $ruta->estaCerradaParaRegistrar()) {
+                Notification::make()
+                    ->title('Ruta cerrada')
+                    ->body('No se puede editar un crédito cuando la ruta está cerrada.')
+                    ->danger()
+                    ->send();
+
+                $this->halt();
+            }
+        }
+
         $data = $this->form->getState();
 
         // Guardar el valor original del crédito para créditos adicionales

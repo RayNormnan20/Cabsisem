@@ -14,10 +14,10 @@
         <span>{{ $buttonText ?? 'Ingressos y Gastos' }}</span>
     </button>
 
-    @if(($buttonText ?? 'Ruta') !== 'Ruta')
+    @if(($buttonText ?? 'Ruta') !== 'Ruta' && ($canToggleRuta ?? false))
         <button
             type="button"
-            wire:click="toggleRutaActiva"
+            wire:click="openToggleConfirm"
             class="
                 inline-flex items-center justify-center
                 rounded-lg px-4 py-2 text-sm font-semibold
@@ -29,6 +29,74 @@
             <span>{{ ($rutaActiva ?? true) ? 'Cerrar Ruta' : 'Abrir Ruta' }}</span>
         </button>
     @endif
+
+    <div
+        x-data="{ open: @entangle('confirmToggleOpen') }"
+        x-cloak
+        x-show="open"
+        x-transition.opacity
+        class="fixed inset-0 z-[100] flex items-center justify-center bg-black/15 p-4"
+        x-on:keydown.escape.window="open = false; $wire.closeToggleConfirm()"
+        x-on:click.self="open = false; $wire.closeToggleConfirm()"
+    >
+        <div class="w-full max-w-md rounded-2xl bg-white shadow-2xl ring-1 ring-black/5 overflow-hidden">
+            <div class="flex items-start gap-4 p-5">
+                <div class="mt-0.5 flex h-11 w-11 items-center justify-center rounded-xl {{ ($rutaActiva ?? true) ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700' }}">
+                    @if(($rutaActiva ?? true))
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-11a1 1 0 10-2 0v4a1 1 0 00.293.707l2 2a1 1 0 001.414-1.414L11 10.586V7z" clip-rule="evenodd" />
+                        </svg>
+                    @else
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.707a1 1 0 00-1.414-1.414L9 10.172 7.707 8.879a1 1 0 10-1.414 1.414L9 13.001l4.707-4.708z" clip-rule="evenodd" />
+                        </svg>
+                    @endif
+                </div>
+
+                <div class="flex-1">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="text-base font-semibold text-slate-900">
+                            {{ ($rutaActiva ?? true) ? 'Cerrar Ruta' : 'Abrir Ruta' }}
+                        </div>
+                        <button
+                            type="button"
+                            class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+                            x-on:click="open = false; $wire.closeToggleConfirm()"
+                            aria-label="Cerrar"
+                        >
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                                <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd" />
+                            </svg>
+                        </button>
+                    </div>
+
+                    <div class="mt-1 text-sm text-slate-600">
+                        Ruta: <span class="font-semibold text-slate-800">{{ $buttonText ?? 'Ruta' }}</span>
+                    </div>
+                    <div class="mt-2 text-sm text-slate-600">
+                        {{ ($rutaActiva ?? true) ? 'Se cerrará la ruta seleccionada y no se podrán registrar operaciones.' : 'Se abrirá la ruta seleccionada y se podrán registrar operaciones.' }}
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 bg-slate-50 px-5 py-4">
+                <button
+                    type="button"
+                    class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                    x-on:click="open = false; $wire.closeToggleConfirm()"
+                >
+                    Cancelar
+                </button>
+                <button
+                    type="button"
+                    class="rounded-xl px-4 py-2.5 text-sm font-semibold text-white {{ ($rutaActiva ?? true) ? 'bg-red-600 hover:bg-red-700' : 'bg-emerald-600 hover:bg-emerald-700' }}"
+                    wire:click="toggleRutaActiva"
+                >
+                    Confirmar
+                </button>
+            </div>
+        </div>
+    </div>
     
     <!-- Dropdown de configuración -->
     <div class="relative" x-data="{ open: false }">

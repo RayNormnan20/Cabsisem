@@ -62,7 +62,7 @@
     foreach ($permissions as $perm) {
         $name = $perm->name;
         // Detectar el "módulo" quitando el verbo inicial
-        $subject = preg_replace('/^(Crear|Listar|Ver|Eliminar|Actualizar|Editar|Gestionar|Manage|Import|View|List)\s+/iu', '', $name);
+        $subject = preg_replace('/^(Crear|Listar|Ver|Eliminar|Actualizar|Editar|Gestionar|Cerrar|Abrir|Manage|Import|View|List)\s+/iu', '', $name);
         $subject = trim($subject);
 
         // Normalizaciones específicas

@@ -43,6 +43,7 @@ class PermissionsSeeder extends Seeder
         'Ver Creditos Vencidos',
         'Ver Creditos Cancelados',
         'Gestionar Accesos Ruta',
+        'Cerrar Rutas',
         'Editar Abono Historial Alquiler Dep',
         'Eliminar Abono Historial Alquiler Dep',
         'Editar Abono Resumen Alquileres',

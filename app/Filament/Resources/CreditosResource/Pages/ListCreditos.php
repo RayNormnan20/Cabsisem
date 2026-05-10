@@ -5,6 +5,7 @@ namespace App\Filament\Resources\CreditosResource\Pages;
 use App\Filament\Resources\CreditosResource;
 use App\Models\Clientes;
 use App\Models\Creditos;
+use App\Models\Ruta;
 use Filament\Pages\Actions;
 use Filament\Resources\Pages\ListRecords;
 use Illuminate\Database\Eloquent\Builder;
@@ -237,7 +238,20 @@ class ListCreditos extends ListRecords
     protected function getActions(): array
     {
         return [
-            Actions\CreateAction::make(),
+            Actions\CreateAction::make()
+                ->visible(function () {
+                    $rutaId = Session::get('selected_ruta_id');
+                    if (! $rutaId) {
+                        return true;
+                    }
+
+                    $ruta = Ruta::find((int) $rutaId);
+                    if (! $ruta) {
+                        return true;
+                    }
+
+                    return ! $ruta->estaCerradaParaRegistrar();
+                }),
         ];
     }
 
