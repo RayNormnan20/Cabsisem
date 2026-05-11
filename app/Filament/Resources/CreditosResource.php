@@ -344,6 +344,16 @@ class CreditosResource extends Resource
                                             ->maxValue(100)
                                             ->columnSpanFull()
                                             ->helperText(fn (callable $get) => $get('es_adicional') ? 'Ingresa el monto fijo por cuota diaria' : null)
+                                            ->disabled(function (callable $get) {
+                                                if ($get('es_adicional')) {
+                                                    return false;
+                                                }
+
+                                                $clienteId = is_numeric($get('id_cliente')) ? (int) $get('id_cliente') : null;
+                                                $rutaIdFallback = is_numeric(session('selected_ruta_id')) ? (int) session('selected_ruta_id') : null;
+
+                                                return ! static::rutaPermiteEditarInteres($clienteId, $rutaIdFallback);
+                                            })
                                             ->reactive()
                                             ->afterStateUpdated(function ($state, callable $get, callable $set) use ($isAdicional) {
                                                 if (!$get('es_adicional')) {
