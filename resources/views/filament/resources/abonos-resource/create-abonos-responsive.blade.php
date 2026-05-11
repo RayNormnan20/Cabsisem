@@ -1714,7 +1714,7 @@
                             <div class="text-[14px] font-black text-slate-800 tracking-tight">
                                 {{ $record->cliente->nombre_completo ?? 'Cliente' }}</div>
                             <span
-                                class="text-[9px] font-black px-2 py-0.5 rounded bg-emerald-500 text-white uppercase tracking-widest">
+                                class="text-[9px] font-black px-2 py-0.5 rounded {{ $esDevolucion ? 'bg-rose-500' : 'bg-emerald-500' }} text-white uppercase tracking-widest">
                                 {{ $esDevolucion ? 'DEVOLUCIÓN' : 'ABONO' }}
                             </span>
                         </div>
