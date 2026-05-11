@@ -46,6 +46,7 @@ class CreateAbonos extends CreateRecord
     public $fechaHasta;
     public string $periodoSeleccionado = 'hoy';
     public bool $showListadoMobile = false;
+    public string $mobileListadoTab = 'abonos';
     public $tipoConceptoFiltro = '';
     public $clientesActivos = [];
     public array $clientesDiasVencidos = [];
@@ -448,12 +449,16 @@ class CreateAbonos extends CreateRecord
 
     public function cargarDatosCliente($clienteId = null)
     {
-        // Si no se pasa clienteId como parámetro, intentar obtenerlo de los datos del formulario
-        if (!$clienteId) {
+        $hasArg = func_num_args() > 0;
+
+        if (! $hasArg) {
             $clienteId = $this->data['id_cliente'] ?? null;
         }
 
-        if (!$clienteId) {
+        $clienteId = is_numeric($clienteId) ? (int) $clienteId : null;
+
+        if (! $clienteId) {
+            $this->clearMobileClienteSelection();
             return;
         }
 
@@ -545,6 +550,105 @@ class CreateAbonos extends CreateRecord
                 'id_yape_cliente' => null, // Asegurar que no hay YapeCliente seleccionado por defecto
             ]);
         }
+    }
+
+    protected function clearMobileClienteSelection(): void
+    {
+        $this->cliente_id = null;
+        Session::forget('abonos_cliente_id');
+        $this->prefillCreditoId = null;
+
+        $this->mobileSummaryExpanded = false;
+        $this->mobileCommentsExpanded = false;
+        $this->mobileConceptoAbonoMode = false;
+        $this->mobileListadoTab = 'abonos';
+
+        data_set($this->data, 'id_cliente', null);
+        data_set($this->data, 'id_credito', null);
+        data_set($this->data, 'fecha_credito', null);
+        data_set($this->data, 'fecha_vencimiento', null);
+        data_set($this->data, 'saldo_anterior', 0);
+        data_set($this->data, 'saldo_posterior', null);
+        data_set($this->data, 'monto_abono', 0);
+        data_set($this->data, 'valor_cuota', 0);
+        data_set($this->data, 'cuota', null);
+
+        data_set($this->data, 'nombres_yape_del_dia', null);
+        data_set($this->data, 'id_yape_cliente', null);
+        data_set($this->data, 'nombre_yape', '');
+        data_set($this->data, 'mostrar_solo_completados', false);
+        data_set($this->data, 'es_devolucion', false);
+        data_set($this->data, 'activar_segundo_recorrido', false);
+
+        $tipo = $this->metodo_pago ?: 'Efectivo';
+        data_set($this->data, 'conceptosabonos', [
+            [
+                'tipo_concepto' => $tipo,
+                'monto' => 0,
+                'referencia' => '',
+                'foto_comprobante' => null,
+            ],
+        ]);
+
+        $this->mobileComprobanteUpload = null;
+        $this->mobileComprobanteRemoved = false;
+        $this->mobileComprobantePreviewUrl = null;
+
+        $this->form->fill([
+            'id_cliente' => null,
+            'id_credito' => null,
+            'fecha_credito' => null,
+            'fecha_vencimiento' => null,
+            'saldo_anterior' => number_format(0, 2, '.', ''),
+            'monto_abono' => 0,
+            'valor_cuota' => 0,
+            'conceptosabonos' => [
+                [
+                    'tipo_concepto' => $tipo,
+                    'monto' => 0,
+                    'referencia' => '',
+                    'foto_comprobante' => null,
+                ],
+            ],
+            'nombre_yape' => '',
+            'id_yape_cliente' => null,
+            'nombres_yape_del_dia' => null,
+            'mostrar_solo_completados' => false,
+            'es_devolucion' => false,
+            'activar_segundo_recorrido' => false,
+        ]);
+    }
+
+    public function showMobileListadoAbonos(): void
+    {
+        $this->showListadoMobile = true;
+        $this->mobileListadoTab = 'abonos';
+    }
+
+    public function showMobileListadoCreditos(): void
+    {
+        $clienteId = (int) (data_get($this->data, 'id_cliente') ?: ($this->cliente_id ?: 0));
+        if ($clienteId <= 0) {
+            return;
+        }
+
+        $this->showListadoMobile = true;
+        $this->mobileListadoTab = 'creditos';
+    }
+
+    public function getMobileCreditosList()
+    {
+        $clienteId = (int) (data_get($this->data, 'id_cliente') ?: ($this->cliente_id ?: 0));
+        if ($clienteId <= 0) {
+            return collect();
+        }
+
+        return Creditos::query()
+            ->with(['cliente', 'tipoPago', 'usuarioCreador', 'conceptosCredito'])
+            ->withCount('abonos')
+            ->where('id_cliente', $clienteId)
+            ->orderByDesc('id_credito')
+            ->get();
     }
 
     public function setClienteFiltroMobile($clienteId = null): void
