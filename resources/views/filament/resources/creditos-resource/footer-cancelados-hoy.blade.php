@@ -33,7 +33,7 @@
                                         Pagó última cuota hoy: S/ {{ number_format((float) ($abonoCierre->monto_abono ?? 0), 2) }} · Saldo final: S/ {{ number_format((float) ($abonoCierre->saldo_posterior ?? 0), 2) }}
                                     </div>
                                     <div class="text-xs text-gray-500">
-                                        Usuario: {{ $creditoCancelado?->usuarioCreador?->name ?? '---' }}
+                                        Usuario: {{ $abonoCierre?->usuario?->name ?? '---' }}
                                     </div>
                                 </div>
                                 <a
