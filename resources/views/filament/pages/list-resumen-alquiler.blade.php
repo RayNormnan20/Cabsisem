@@ -65,13 +65,24 @@
         <!-- Tabla de Pagos Mensuales -->
         <x-filament::card>
             <div class="p-1">
-                <div class="mb-4">
+                <div class="mb-4 flex items-center justify-between gap-3">
                     <h3 class="text-lg font-medium text-gray-900 dark:text-white">
                         Resumen de Pagos Mensuales
                         @if($this->selectedEdificio && $this->selectedDepartamento)
-                        <span class="hidden md:inline">({{ $this->clienteResumen ?: 'N/A' }})</span>
+                            <span class="hidden md:inline">({{ $this->clienteResumen ?: 'N/A' }})</span>
                         @endif
                     </h3>
+
+                    @if($this->alquilerId && auth()->user()?->can('Actualizar Alquiler'))
+                        <form method="POST" action="{{ route('alquileres.edit-from-resumen-alquiler', ['record' => $this->alquilerId]) }}">
+                            @csrf
+                            <input type="hidden" name="edificio_id" value="{{ $this->selectedEdificio }}">
+                            <input type="hidden" name="departamento_id" value="{{ $this->selectedDepartamento }}">
+                            <button type="submit" class="px-3 py-2 text-xs rounded bg-gray-800 hover:bg-gray-900 text-white whitespace-nowrap">
+                                Editar Alquiler
+                            </button>
+                        </form>
+                    @endif
                 </div>
 
                 <style>

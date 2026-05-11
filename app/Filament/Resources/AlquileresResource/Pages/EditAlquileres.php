@@ -13,6 +13,38 @@ class EditAlquileres extends EditRecord
 {
     protected static string $resource = AlquileresResource::class;
 
+    protected function resolveReturnUrl(): ?string
+    {
+        $value = request()->query('return_url');
+        if (!is_string($value) || trim($value) === '') {
+            $value = session()->pull('alquileres_return_url');
+        }
+
+        $value = trim((string) $value);
+        if ($value === '') {
+            return null;
+        }
+
+        if (str_starts_with($value, '/')) {
+            return url($value);
+        }
+
+        $parts = parse_url($value);
+        if (!is_array($parts)) {
+            return null;
+        }
+
+        $host = $parts['host'] ?? null;
+        if (!$host || $host !== request()->getHost()) {
+            return null;
+        }
+
+        $path = $parts['path'] ?? '/';
+        $query = $parts['query'] ?? '';
+
+        return url($path) . ($query ? ('?' . $query) : '');
+    }
+
     protected function getActions(): array
     {
         return [
@@ -85,6 +117,6 @@ class EditAlquileres extends EditRecord
     }
     protected function getRedirectUrl(): string
     {
-        return $this->getResource()::getUrl('index');
+        return $this->resolveReturnUrl() ?: $this->getResource()::getUrl('index');
     }
 }

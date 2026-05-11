@@ -28,6 +28,7 @@ class ListResumenAlquiler extends ListRecords
 
     public $selectedEdificio = null;
     public $selectedDepartamento = null;
+    public ?int $alquilerId = null;
     public $pagosMensuales = [];
     public $detallesPagos = [];
     public $totalAbonos = 0;
@@ -103,6 +104,7 @@ class ListResumenAlquiler extends ListRecords
     public function loadData()
     {
         if (!$this->selectedEdificio || !$this->selectedDepartamento) {
+            $this->alquilerId = null;
             $this->pagosMensuales = [];
             $this->detallesPagos = [];
             $this->totalAbonos = 0;
@@ -121,6 +123,7 @@ class ListResumenAlquiler extends ListRecords
             ->first();
 
         if (!$alquiler) {
+            $this->alquilerId = null;
             $this->pagosMensuales = [];
             $this->detallesPagos = [];
             $this->totalAbonos = 0;
@@ -132,6 +135,8 @@ class ListResumenAlquiler extends ListRecords
             $this->pagoAEliminarId = null;
             return;
         }
+
+        $this->alquilerId = (int) $alquiler->id_alquiler;
 
         $clienteNombre = 'N/A';
         if ($alquiler->inquilino) {

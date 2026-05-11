@@ -47,6 +47,17 @@
                             <td class="px-4 py-2 text-sm text-gray-900">S/
                                 {{ number_format($alquiler->precio_mensual, 2) }}</td>
                             <td class="px-4 py-2 text-sm text-gray-900 text-right">
+                                @if($alquiler->estado_alquiler !== 'finalizado' && auth()->user()?->can('Actualizar Alquiler'))
+                                    <form method="POST" action="{{ route('alquileres.edit-from-historial', ['record' => $alquiler->id_alquiler]) }}" class="inline">
+                                        @csrf
+                                        <input type="hidden" name="return_url" value="{{ $this->returnUrl }}?alquilerId={{ $alquiler->id_alquiler }}">
+                                        <input type="hidden" name="departamento_id" value="{{ $this->departamento?->id_departamento }}">
+                                        <input type="hidden" name="alquiler_id" value="{{ $alquiler->id_alquiler }}">
+                                        <button type="submit" class="px-3 py-1 text-xs bg-gray-800 hover:bg-gray-900 text-white rounded">
+                                            Editar
+                                        </button>
+                                    </form>
+                                @endif
                                 @if($alquiler->estado_alquiler === 'activo')
                                 <button wire:click="abrirConfirmacion({{ $alquiler->id_alquiler }})"
                                     class="px-3 py-1 text-xs bg-red-600 hover:bg-red-700 text-white rounded">Finalizar
