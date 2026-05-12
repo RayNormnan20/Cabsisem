@@ -405,7 +405,15 @@ class PagosAlquilerResource extends Resource
                     ->icon('heroicon-o-pencil-alt')
                     ->color('primary')
                     ->size('lg')
-                    ->url(fn ($record): string => static::getUrl('edit', ['record' => $record]))
+                    ->action(function ($record, $livewire) {
+                        if (method_exists($livewire, 'editarPagoDesdeListado')) {
+                            $livewire->editarPagoDesdeListado((int) $record->id_pago_alquiler);
+                            return;
+                        }
+
+                        session()->put('pagos_alquiler_return_url', static::getUrl('index'));
+                        return redirect(static::getUrl('edit', ['record' => $record]));
+                    })
                     ->extraAttributes([
                         'title' => 'Editar',
                         'class' => 'hover:bg-primary-50 rounded-full'
@@ -499,6 +507,6 @@ HTML;
 
     protected function getDefaultTableRecordsPerPageSelectOption(): int
     {
-        return -1; // -1 representa "todos" en Filament
+        return 50;
     }
 }

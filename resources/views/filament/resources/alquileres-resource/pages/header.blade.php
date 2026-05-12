@@ -22,7 +22,8 @@ null;
 
 {{-- SELECTOR DE EDIFICIO CON NAVEGACIÓN Y FILTRO --}}
 <div class="mb-6">
-    <div class="flex items-center justify-center gap-4 mb-4">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+        <div class="flex items-center justify-center gap-4">
         {{-- Botón anterior --}}
         <button wire:click="$set('edificioId', {{ $anteriorId ?? 'null' }})"
             class="px-3 py-1 bg-gray-200 hover:bg-gray-300 text-sm rounded-md disabled:opacity-50"
@@ -31,7 +32,7 @@ null;
         </button>
 
         {{-- Selector de edificio con búsqueda en el centro --}}
-        <div class="w-1/2 relative" x-data="{
+        <div class="w-full relative" x-data="{
             open: false,
             search: '',
             selectedEdificioId: @entangle('edificioId'),
@@ -114,93 +115,88 @@ null;
             @disabled($siguienteId===null)>
             ▶
         </button>
-    </div>
-</div>
+        </div>
 
-{{-- SELECTOR DE DEPARTAMENTO (solo si hay edificio seleccionado) --}}
-@if($edificioId && $departamentos && $departamentos->count() > 0)
-<div class="mb-6">
-    <div class="flex items-center justify-center gap-4">
         {{-- Selector de departamento --}}
-        <div class="w-1/2 relative" x-data="{
-            open: false,
-            search: '',
-            selectedDepartamentoId: @entangle('departamentoId'),
-            get filteredDepartamentos() {
-                const departamentos = @js($departamentos ?? []);
-                if (!this.search) return departamentos;
-                const filtered = {};
-                Object.keys(departamentos).forEach(id => {
-                    if (departamentos[id] && departamentos[id].toLowerCase().includes(this.search.toLowerCase())) {
-                        filtered[id] = departamentos[id];
-                    }
-                });
-                return filtered;
-            },
-            get selectedDepartamentoName() {
-                if (!this.selectedDepartamentoId) return '-- Seleccionar Departamento --';
-                const departamentos = @js($departamentos ?? []);
-                return departamentos[this.selectedDepartamentoId] || 'Departamento no encontrado';
-            },
-            selectDepartamento(id, nombre) {
-                this.selectedDepartamentoId = id === '' ? null : parseInt(id);
-                this.open = false;
-                this.search = '';
-            }
-        }">
-            <label for="departamentoId"
-                class="block text-base font-semibold text-gray-700 dark:text-gray-300 mb-1 text-center">
-                Seleccionar Departamento
-            </label>
+        <div class="flex items-center justify-center gap-4">
+            <div class="w-full relative" x-data="{
+                open: false,
+                search: '',
+                selectedEdificioId: @entangle('edificioId'),
+                selectedDepartamentoId: @entangle('departamentoId'),
+                departamentos: @entangle('departamentosData'),
+                get filteredDepartamentos() {
+                    const departamentos = this.departamentos || {};
+                    if (!this.search) return departamentos;
+                    const filtered = {};
+                    Object.keys(departamentos).forEach(id => {
+                        if (departamentos[id] && departamentos[id].toLowerCase().includes(this.search.toLowerCase())) {
+                            filtered[id] = departamentos[id];
+                        }
+                    });
+                    return filtered;
+                },
+                get selectedDepartamentoName() {
+                    if (!this.selectedDepartamentoId) return '-- Seleccionar Departamento --';
+                    const departamentos = this.departamentos || {};
+                    return departamentos[this.selectedDepartamentoId] || 'Departamento no encontrado';
+                },
+                selectDepartamento(id, nombre) {
+                    this.selectedDepartamentoId = id === '' ? null : parseInt(id);
+                    this.open = false;
+                    this.search = '';
+                }
+            }">
+                <label for="departamentoId"
+                    class="block text-base font-semibold text-gray-700 dark:text-gray-300 mb-1 text-center">
+                    Seleccionar Departamento
+                </label>
 
-            <!-- Input/Button principal -->
-            <button @click="open = !open" type="button"
-                class="w-full flex items-center justify-between px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm bg-white dark:bg-gray-700 text-left text-sm text-gray-900 dark:text-gray-100 focus:ring-primary-500 focus:border-primary-500">
-                <span x-text="selectedDepartamentoName" class="block truncate"></span>
-                <svg class="w-4 h-4 text-gray-400 dark:text-gray-300" fill="none" viewBox="0 0 24 24"
-                    stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-                </svg>
-            </button>
+                <button
+                    type="button"
+                    @click="if (!selectedEdificioId) return; open = !open"
+                    :disabled="!selectedEdificioId"
+                    class="w-full flex items-center justify-between px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm bg-white dark:bg-gray-700 text-left text-sm text-gray-900 dark:text-gray-100 focus:ring-primary-500 focus:border-primary-500 disabled:opacity-60"
+                >
+                    <span x-text="selectedDepartamentoName" class="block truncate"></span>
+                    <svg class="w-4 h-4 text-gray-400 dark:text-gray-300" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                    </svg>
+                </button>
 
-            <!-- Dropdown -->
-            <div x-show="open" @click.away="open = false"
-                class="absolute z-50 mt-1 w-full bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md shadow-lg max-h-60 overflow-hidden">
-                <!-- Input de búsqueda -->
-                <div class="p-2 border-b border-gray-200 dark:border-gray-600">
-                    <input x-model="search" type="text" placeholder="Buscar departamento..."
-                        class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:border-primary-500 focus:ring focus:ring-primary-200 focus:ring-opacity-50">
-                </div>
+                <div x-show="open" @click.away="open = false"
+                    class="absolute z-50 mt-1 w-full bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md shadow-lg max-h-60 overflow-hidden">
+                    <div class="p-2 border-b border-gray-200 dark:border-gray-600">
+                        <input x-model="search" type="text" placeholder="Buscar departamento..."
+                            class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:border-primary-500 focus:ring focus:ring-primary-200 focus:ring-opacity-50">
+                    </div>
 
-                <!-- Lista de opciones -->
-                <div class="max-h-48 overflow-y-auto">
-                    <!-- Opción "Seleccionar" -->
-                    <button @click="selectDepartamento('', '-- Seleccionar Departamento --')" type="button"
-                        class="w-full px-3 py-2 text-left text-gray-900 dark:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-600 focus:bg-gray-100 dark:focus:bg-gray-600 focus:outline-none"
-                        :class="{ 'bg-primary-50 dark:bg-primary-900 text-primary-600 dark:text-primary-400': selectedDepartamentoId === null }">
-                        -- Seleccionar Departamento --
-                    </button>
-
-                    <!-- Opciones de departamentos filtradas -->
-                    <template x-for="[id, nombre] in Object.entries(filteredDepartamentos)" :key="id">
-                        <button @click="selectDepartamento(id, nombre)" type="button"
+                    <div class="max-h-48 overflow-y-auto">
+                        <button @click="selectDepartamento('', '-- Seleccionar Departamento --')" type="button"
                             class="w-full px-3 py-2 text-left text-gray-900 dark:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-600 focus:bg-gray-100 dark:focus:bg-gray-600 focus:outline-none"
-                            :class="{ 'bg-primary-50 dark:bg-primary-900 text-primary-600 dark:text-primary-400': selectedDepartamentoId == id }">
-                            <span x-text="nombre"></span>
+                            :class="{ 'bg-primary-50 dark:bg-primary-900 text-primary-600 dark:text-primary-400': selectedDepartamentoId === null }">
+                            -- Seleccionar Departamento --
                         </button>
-                    </template>
 
-                    <!-- Mensaje cuando no hay resultados -->
-                    <div x-show="Object.keys(filteredDepartamentos).length === 0 && search !== ''"
-                        class="px-3 py-2 text-gray-500 dark:text-gray-400 text-sm">
-                        No se encontraron departamentos
+                        <template x-for="[id, nombre] in Object.entries(filteredDepartamentos)" :key="id">
+                            <button @click="selectDepartamento(id, nombre)" type="button"
+                                class="w-full px-3 py-2 text-left text-gray-900 dark:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-600 focus:bg-gray-100 dark:focus:bg-gray-600 focus:outline-none"
+                                :class="{ 'bg-primary-50 dark:bg-primary-900 text-primary-600 dark:text-primary-400': selectedDepartamentoId == id }">
+                                <span x-text="nombre"></span>
+                            </button>
+                        </template>
+
+                        <div x-show="Object.keys(filteredDepartamentos).length === 0 && search !== ''"
+                            class="px-3 py-2 text-gray-500 dark:text-gray-400 text-sm">
+                            No se encontraron departamentos
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
     </div>
 </div>
-@endif
 
 {{-- BOTONES DE ACCIÓN --}}
 <div class="flex justify-center gap-2 mb-6">

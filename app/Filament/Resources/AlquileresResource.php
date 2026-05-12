@@ -384,7 +384,14 @@ class AlquileresResource extends Resource
                     ->icon('heroicon-o-pencil-alt')
                     ->color('primary')
                     ->size('lg')
-                    ->url(fn ($record): string => static::getUrl('edit', ['record' => $record]))
+                    ->action(function ($record, $livewire) {
+                        if (method_exists($livewire, 'editarAlquilerDesdeListado')) {
+                            $livewire->editarAlquilerDesdeListado((int) $record->id_alquiler);
+                            return;
+                        }
+
+                        return redirect(static::getUrl('edit', ['record' => $record]));
+                    })
                     ->extraAttributes([
                         'title' => 'Editar',
                         'class' => 'hover:bg-primary-50 rounded-full'

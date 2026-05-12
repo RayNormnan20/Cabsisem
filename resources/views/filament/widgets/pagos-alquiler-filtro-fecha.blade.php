@@ -127,8 +127,11 @@ function dateRangePicker() {
             const params = new URLSearchParams(window.location.search);
             const keys = Array.from(params.keys());
             const tieneParamsTabla = keys.some(k => k.startsWith('table'));
+            const tieneParamsRestore = keys.some(k => k.startsWith('pa_'));
             if (!tieneParamsTabla) {
-                return;
+                if (!tieneParamsRestore) {
+                    return;
+                }
             }
 
             window.history.replaceState({}, '', window.location.pathname);

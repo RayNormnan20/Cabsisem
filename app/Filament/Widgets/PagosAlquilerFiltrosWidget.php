@@ -24,7 +24,26 @@ class PagosAlquilerFiltrosWidget extends Widget implements HasForms
 
     public function mount(): void
     {
-        $this->form->fill();
+        $selected = session()->pull('pagos_alquiler_list_selected');
+        if (is_array($selected)) {
+            $edificioId = $selected['edificio_id'] ?? null;
+            $departamentoId = $selected['departamento_id'] ?? null;
+
+            $this->edificioSeleccionado = is_numeric($edificioId) ? (int) $edificioId : null;
+            $this->departamentoSeleccionado = is_numeric($departamentoId) ? (int) $departamentoId : null;
+        }
+
+        $this->form->fill([
+            'edificioSeleccionado' => $this->edificioSeleccionado,
+            'departamentoSeleccionado' => $this->departamentoSeleccionado,
+        ]);
+
+        if ($this->edificioSeleccionado || $this->departamentoSeleccionado) {
+            $this->emitUp('filtros-edificio-actualizados', [
+                'edificio' => $this->edificioSeleccionado,
+                'departamento' => $this->departamentoSeleccionado,
+            ]);
+        }
     }
 
     protected function getFormSchema(): array

@@ -34,8 +34,38 @@ class PagosAlquilerFiltroFechaWidget extends Widget implements HasForms
 
     public function mount(): void
     {
-        $this->aplicarPeriodo();
-        $this->form->fill();
+        if (request()->boolean('pa_restore')) {
+            $this->edificioSeleccionado = request()->filled('pa_edificio') ? (int) request()->query('pa_edificio') : null;
+            $this->departamentoSeleccionado = request()->filled('pa_departamento') ? (int) request()->query('pa_departamento') : null;
+            $this->fechaDesde = request()->query('pa_desde');
+            $this->fechaHasta = request()->query('pa_hasta');
+            $this->periodoSeleccionado = request()->query('pa_periodo', 'hoy');
+            $this->tipoFecha = request()->query('pa_tipo_fecha', 'created_at');
+            $this->validarFechas();
+        } else {
+            $this->edificioSeleccionado = null;
+            $this->departamentoSeleccionado = null;
+            $this->periodoSeleccionado = 'hoy';
+            $this->tipoFecha = 'created_at';
+            $this->aplicarPeriodo();
+        }
+
+        $this->form->fill([
+            'edificioSeleccionado' => $this->edificioSeleccionado,
+            'departamentoSeleccionado' => $this->departamentoSeleccionado,
+        ]);
+
+        $this->emit('filtros-actualizados', [
+            'fechaDesde' => $this->fechaDesde,
+            'fechaHasta' => $this->fechaHasta,
+            'periodoSeleccionado' => $this->periodoSeleccionado,
+            'tipoFecha' => $this->tipoFecha,
+        ]);
+
+        $this->emitUp('filtros-edificio-actualizados', [
+            'edificio' => $this->edificioSeleccionado,
+            'departamento' => $this->departamentoSeleccionado,
+        ]);
     }
     
     public function updatedPeriodoSeleccionado(): void

@@ -30,6 +30,7 @@ class ListAlquileres extends ListRecords
     public ?int $departamentoId = null;
     public $edificios;
     public $departamentos;
+    public array $departamentosData = [];
     public $edificio = null;
     public $departamento = null;
     public $alquileresActivos = 0;
@@ -63,6 +64,36 @@ class ListAlquileres extends ListRecords
         if (!$this->departamentos) {
             $this->departamentos = collect();
         }
+        $this->departamentosData = [];
+
+        $selected = session()->pull('alquileres_list_selected');
+        if (is_array($selected)) {
+            $edificioId = $selected['edificio_id'] ?? null;
+            $departamentoId = $selected['departamento_id'] ?? null;
+
+            if (is_numeric($edificioId)) {
+                $this->edificioId = (int) $edificioId;
+                $this->updatedEdificioId((int) $edificioId);
+            }
+
+            if (is_numeric($departamentoId)) {
+                $this->departamentoId = (int) $departamentoId;
+                $this->updatedDepartamentoId((int) $departamentoId);
+            }
+        }
+    }
+
+    public function editarAlquilerDesdeListado(int $alquilerId): void
+    {
+        session()->put('alquileres_return_url', $this->getResource()::getUrl('index'));
+        session()->put('alquileres_list_selected', [
+            'edificio_id' => $this->edificioId,
+            'departamento_id' => $this->departamentoId,
+        ]);
+
+        $this->redirect($this->getResource()::getUrl('edit', [
+            'record' => $alquilerId,
+        ]));
     }
 
     public function applyRouteFilter(?int $rutaId, ?string $rutaName): void
@@ -134,6 +165,7 @@ class ListAlquileres extends ListRecords
         $this->departamentoId = null;
         $this->departamento = null;
         $this->departamentos = collect();
+        $this->departamentosData = [];
 
         if ($value) {
             $this->edificio = Edificio::with(['propietario', 'departamentos.estado'])->find($value);
@@ -170,6 +202,8 @@ class ListAlquileres extends ListRecords
             ->mapWithKeys(fn($d) => [
                 $d->id_departamento => "Depto. {$d->numero_departamento} - Piso {$d->piso}"
             ]);
+
+        $this->departamentosData = $this->departamentos->toArray();
     }
 
     public function calcularAlquileresActivos()
@@ -190,6 +224,7 @@ class ListAlquileres extends ListRecords
         $this->edificio = null;
         $this->departamento = null;
         $this->departamentos = collect();
+        $this->departamentosData = [];
         $this->alquileresActivos = 0;
         $this->resetPage();
     }
