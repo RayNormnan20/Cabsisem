@@ -41,7 +41,13 @@
                             <td class="px-4 py-2 text-sm text-gray-900">
                                 {{ \Carbon\Carbon::parse($alquiler->fecha_inicio)->format('d/m/Y') }}</td>
                             <td class="px-4 py-2 text-sm text-gray-900">
-                                {{ $alquiler->fecha_fin ? \Carbon\Carbon::parse($alquiler->fecha_fin)->format('d/m/Y') : '—' }}
+                                @php
+                                    $fin = $alquiler->fecha_fin;
+                                    if (!$fin && ($alquiler->estado_alquiler ?? null) === 'finalizado') {
+                                        $fin = $alquiler->updated_at ?? null;
+                                    }
+                                @endphp
+                                {{ $fin ? \Carbon\Carbon::parse($fin)->format('d/m/Y') : '—' }}
                             </td>
                             <td class="px-4 py-2 text-sm text-gray-900">{{ ucfirst($alquiler->estado_alquiler) }}</td>
                             <td class="px-4 py-2 text-sm text-gray-900">S/
@@ -77,8 +83,32 @@
 
         @if($this->alquilerSeleccionadoId)
         <x-filament::card>
-            <div class="px-4 pt-4">
-                <h3 class="text-md font-semibold">Abonos del Cliente</h3>
+            @php
+                $alquilerSel = null;
+                try {
+                    $alquilerSel = $this->alquileres?->firstWhere('id_alquiler', $this->alquilerSeleccionadoId);
+                } catch (\Throwable $e) {
+                    $alquilerSel = null;
+                }
+                $alquilerInicio = $alquilerSel?->fecha_inicio ? \Carbon\Carbon::parse($alquilerSel->fecha_inicio)->format('d/m/Y') : null;
+                $alquilerFin = $alquilerSel?->fecha_fin ? \Carbon\Carbon::parse($alquilerSel->fecha_fin)->format('d/m/Y') : null;
+                if (!$alquilerFin && ($alquilerSel?->estado_alquiler ?? null) === 'finalizado' && $alquilerSel?->updated_at) {
+                    $alquilerFin = \Carbon\Carbon::parse($alquilerSel->updated_at)->format('d/m/Y');
+                }
+            @endphp
+            <div class="px-4 pt-4 flex items-start justify-between gap-3">
+                <div>
+                    <h3 class="text-md font-semibold">Abonos del Cliente</h3>
+                    @if($alquilerInicio || $alquilerFin)
+                        <div class="mt-1 inline-flex items-center gap-2 rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900 ring-1 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-200 dark:ring-amber-500/30">
+                            <span>Ingreso:</span>
+                            <span class="font-black">{{ $alquilerInicio ?? '—' }}</span>
+                            <span class="text-amber-700/80 dark:text-amber-200/70">·</span>
+                            <span>Fin:</span>
+                            <span class="font-black">{{ $alquilerFin ?? '—' }}</span>
+                        </div>
+                    @endif
+                </div>
             </div>
             <div class="p-4 overflow-x-auto">
                 <table class="min-w-full divide-y divide-gray-200">

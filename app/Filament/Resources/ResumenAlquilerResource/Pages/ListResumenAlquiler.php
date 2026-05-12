@@ -29,6 +29,8 @@ class ListResumenAlquiler extends ListRecords
     public $selectedEdificio = null;
     public $selectedDepartamento = null;
     public ?int $alquilerId = null;
+    public ?string $alquilerFechaInicio = null;
+    public ?string $alquilerFechaFin = null;
     public $pagosMensuales = [];
     public $detallesPagos = [];
     public $totalAbonos = 0;
@@ -105,6 +107,8 @@ class ListResumenAlquiler extends ListRecords
     {
         if (!$this->selectedEdificio || !$this->selectedDepartamento) {
             $this->alquilerId = null;
+            $this->alquilerFechaInicio = null;
+            $this->alquilerFechaFin = null;
             $this->pagosMensuales = [];
             $this->detallesPagos = [];
             $this->totalAbonos = 0;
@@ -124,6 +128,8 @@ class ListResumenAlquiler extends ListRecords
 
         if (!$alquiler) {
             $this->alquilerId = null;
+            $this->alquilerFechaInicio = null;
+            $this->alquilerFechaFin = null;
             $this->pagosMensuales = [];
             $this->detallesPagos = [];
             $this->totalAbonos = 0;
@@ -137,6 +143,8 @@ class ListResumenAlquiler extends ListRecords
         }
 
         $this->alquilerId = (int) $alquiler->id_alquiler;
+        $this->alquilerFechaInicio = $alquiler->fecha_inicio ? Carbon::parse($alquiler->fecha_inicio)->format('d/m/Y') : null;
+        $this->alquilerFechaFin = $alquiler->fecha_fin ? Carbon::parse($alquiler->fecha_fin)->format('d/m/Y') : null;
 
         $clienteNombre = 'N/A';
         if ($alquiler->inquilino) {

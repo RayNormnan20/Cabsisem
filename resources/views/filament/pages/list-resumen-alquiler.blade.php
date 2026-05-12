@@ -66,12 +66,23 @@
         <x-filament::card>
             <div class="p-1">
                 <div class="mb-4 flex items-center justify-between gap-3">
-                    <h3 class="text-lg font-medium text-gray-900 dark:text-white">
-                        Resumen de Pagos Mensuales
-                        @if($this->selectedEdificio && $this->selectedDepartamento)
-                            <span class="hidden md:inline">({{ $this->clienteResumen ?: 'N/A' }})</span>
+                    <div class="min-w-0">
+                        <h3 class="text-lg font-medium text-gray-900 dark:text-white">
+                            Resumen de Pagos Mensuales
+                            @if($this->selectedEdificio && $this->selectedDepartamento)
+                                <span class="hidden md:inline">({{ $this->clienteResumen ?: 'N/A' }})</span>
+                            @endif
+                        </h3>
+                        @if($this->alquilerId && ($this->alquilerFechaInicio || $this->alquilerFechaFin))
+                            <div class="mt-1 inline-flex items-center gap-2 rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900 ring-1 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-200 dark:ring-amber-500/30">
+                                <span>Ingreso:</span>
+                                <span class="font-black">{{ $this->alquilerFechaInicio ?? '—' }}</span>
+                                <span class="text-amber-700/80 dark:text-amber-200/70">·</span>
+                                <span>Fin:</span>
+                                <span class="font-black">{{ $this->alquilerFechaFin ?? '—' }}</span>
+                            </div>
                         @endif
-                    </h3>
+                    </div>
 
                     @if($this->alquilerId && auth()->user()?->can('Actualizar Alquiler'))
                         <form method="POST" action="{{ route('alquileres.edit-from-resumen-alquiler', ['record' => $this->alquilerId]) }}">

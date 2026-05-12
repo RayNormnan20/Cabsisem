@@ -195,6 +195,9 @@ class HistorialAlquileres extends Page
         $this->alquilerAConfirmarId = null;
         $alquiler = Alquiler::with('departamento')->findOrFail($alquilerId);
         $alquiler->estado_alquiler = 'finalizado';
+        if (! $alquiler->fecha_fin) {
+            $alquiler->fecha_fin = \Carbon\Carbon::today();
+        }
         $alquiler->save();
 
         $fechaInicio = \Carbon\Carbon::parse($alquiler->fecha_inicio);
