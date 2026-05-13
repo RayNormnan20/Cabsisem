@@ -240,12 +240,17 @@ document.addEventListener('DOMContentLoaded', function() {
     
     updateThemeIcons();
 
-    const setResponsiveCookie = () => {
-        const isResponsive = window.matchMedia('(max-width: 767px)').matches;
-        document.cookie = 'responsive_view=' + (isResponsive ? '1' : '0') + '; path=/; samesite=lax';
-    };
+    if (!window.__cabsisemResponsiveCookieInit) {
+        window.__cabsisemResponsiveCookieInit = true;
 
-    setResponsiveCookie();
-    window.addEventListener('resize', setResponsiveCookie);
+        const setResponsiveCookie = () => {
+            const isResponsive = window.matchMedia('(max-width: 1024px)').matches;
+            document.cookie = 'responsive_view=' + (isResponsive ? '1' : '0') + '; path=/; samesite=lax';
+        };
+
+        setResponsiveCookie();
+        window.addEventListener('resize', setResponsiveCookie, { passive: true });
+        window.addEventListener('orientationchange', setResponsiveCookie);
+    }
 });
 </script>

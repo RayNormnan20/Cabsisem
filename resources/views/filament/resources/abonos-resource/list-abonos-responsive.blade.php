@@ -2,8 +2,11 @@
     <script>
         // Redirigir a 'Crear Abono' inmediatamente si la pantalla es de tamaño móvil
         function checkResponsiveRedirect() {
-            if (window.innerWidth < 768) {
-                window.location.href = "{{ \App\Filament\Resources\AbonosResource::getUrl('create') }}";
+            const isResponsive = window.matchMedia('(max-width: 1024px)').matches;
+            if (isResponsive) {
+                const target = new URL("{{ \App\Filament\Resources\AbonosResource::getUrl('create') }}", window.location.origin);
+                target.searchParams.set('responsive', '1');
+                window.location.href = target.toString();
             }
         }
         
