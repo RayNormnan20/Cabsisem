@@ -287,7 +287,7 @@
                     <div class="credito-info-grid">
                         <div class="credito-info">
                             <span class="credito-label">Tipo:</span>
-                            <span class="credito-value">{{ $record->tipoPago->nombre ?? '---' }}</span>
+                            <span class="credito-value">{{ $record->dias_plazo ? ($record->dias_plazo . ' días') : '---' }}</span>
                         </div>
                         <div class="credito-info">
                             <span class="credito-label">Usuario:</span>

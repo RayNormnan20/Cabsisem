@@ -634,6 +634,7 @@ class CreateAbonos extends CreateRecord
 
         $this->showListadoMobile = true;
         $this->mobileListadoTab = 'creditos';
+        $this->dispatchBrowserEvent('abonos-scroll-creditos');
     }
 
     public function getMobileCreditosList()

@@ -983,6 +983,7 @@
             x-on:mobile-abono-submit-finished.window="isSubmittingAbono = false"
             x-on:mobile-comprobante-upload-state.window="isUploadingComprobante = !!$event.detail.uploading"
             x-on:mobile-success.window="successMessage = ($event.detail && $event.detail.message) ? $event.detail.message : 'Registrado con Exito'; successOpen = true; setTimeout(() => successOpen = false, 2400)"
+            x-on:abonos-scroll-creditos.window="setTimeout(() => { const el = document.getElementById('abonos-creditos-anchor'); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, 80)"
             class="abono-create-mobile {{ $this->shouldUseResponsiveCloseView() ? 'active' : '' }}">
             <div class="abono-phone-shell abono-phone-shell--without-header">
 
@@ -1508,6 +1509,7 @@
             @endphp
 
             <div class="mt-4 px-4 pb-24" x-transition>
+                <div id="abonos-creditos-anchor"></div>
                 <!-- Filtro de fecha antes del listado (Tradicional) -->
                 @if($mobileListadoTab === 'abonos')
                 <div class="mb-6">
@@ -1578,106 +1580,230 @@
 
                 <div class="space-y-4">
                     @if($mobileListadoTab === 'creditos')
+                    @once
+                    <style>
+                        .abonos-creditos-responsive .credito-item {
+                            background: white;
+                            margin-bottom: 0.75rem;
+                            border-radius: 12px;
+                            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+                            overflow: hidden;
+                            border-left: 4px solid #3b82f6;
+                        }
+
+                        .abonos-creditos-responsive .credito-header {
+                            background: #f8f9fa;
+                            border-bottom: 1px solid #e9ecef;
+                            padding: 0.75rem 1rem;
+                            display: flex;
+                            justify-content: space-between;
+                            align-items: center;
+                        }
+
+                        .abonos-creditos-responsive .credito-cliente {
+                            font-weight: 600;
+                            font-size: 0.9rem;
+                            color: #2c3e50;
+                            max-width: 60%;
+                            overflow: hidden;
+                            text-overflow: ellipsis;
+                            white-space: nowrap;
+                        }
+
+                        .abonos-creditos-responsive .credito-estado {
+                            font-size: 0.75rem;
+                            font-weight: 600;
+                            padding: 0.25rem 0.5rem;
+                            border-radius: 9999px;
+                        }
+
+                        .abonos-creditos-responsive .estado-activo {
+                            background-color: #d4edda;
+                            color: #155724;
+                        }
+
+                        .abonos-creditos-responsive .estado-pagado {
+                            background-color: #f8d7da;
+                            color: #721c24;
+                        }
+
+                        .abonos-creditos-responsive .credito-body {
+                            padding: 0.75rem 1rem;
+                        }
+
+                        .abonos-creditos-responsive .credito-info {
+                            display: flex;
+                            justify-content: space-between;
+                            margin-bottom: 0.5rem;
+                            font-size: 0.85rem;
+                        }
+
+                        .abonos-creditos-responsive .credito-info-grid {
+                            display: grid;
+                            grid-template-columns: 1fr 1fr;
+                            gap: 0.5rem;
+                            margin-bottom: 0.5rem;
+                        }
+
+                        .abonos-creditos-responsive .credito-label {
+                            color: #7f8c8d;
+                            font-weight: 500;
+                        }
+
+                        .abonos-creditos-responsive .credito-value {
+                            color: #2c3e50;
+                            font-weight: 600;
+                        }
+
+                        .abonos-creditos-responsive .credito-detalle {
+                            background: #f8f9fa;
+                            padding: 0.5rem;
+                            border-radius: 6px;
+                            font-size: 0.8rem;
+                            margin-top: 0.5rem;
+                            color: #6c757d;
+                        }
+
+                        .abonos-creditos-responsive .credito-actions {
+                            display: flex;
+                            gap: 0.5rem;
+                            margin-top: 0.75rem;
+                            padding-top: 0.75rem;
+                            border-top: 1px solid #e9ecef;
+                        }
+
+                        .abonos-creditos-responsive .credito-action-btn {
+                            flex: 1;
+                            padding: 0.5rem;
+                            border-radius: 6px;
+                            text-align: center;
+                            font-size: 0.8rem;
+                            font-weight: 600;
+                            text-decoration: none;
+                            transition: all 0.2s;
+                        }
+
+                        .abonos-creditos-responsive .btn-primary {
+                            background-color: #3b82f6;
+                            color: white;
+                        }
+
+                        .abonos-creditos-responsive .btn-secondary {
+                            background-color: #6b7280;
+                            color: white;
+                        }
+
+                        .abonos-creditos-responsive .fecha-vencida {
+                            color: #dc3545;
+                            font-weight: bold;
+                        }
+
+                        .abonos-creditos-responsive .fecha-normal {
+                            color: #28a745;
+                        }
+                    </style>
+                    @endonce
+
+                    <div class="abonos-creditos-responsive">
                     @forelse($creditosRecords as $record)
                     @php
                     $estadoActivo = (float) ($record->saldo_actual ?? 0) > 0;
-                    $vencida = $estadoActivo && !empty($record->fecha_vencimiento) &&
-                    now()->gt($record->fecha_vencimiento);
+                    $vencida = !empty($record->fecha_vencimiento)
+                    && now()->gt($record->fecha_vencimiento)
+                    && (float) ($record->saldo_actual ?? 0) > 0;
                     $cuotaMostrar = $record->es_adicional ? (float) ($record->porcentaje_interes ?? 0) : (float)
                     ($record->valor_cuota ?? 0);
-                    $diasTranscurridos = !empty($record->fecha_credito) ? max(0,
-                    \Carbon\Carbon::parse($record->fecha_credito)->startOfDay()->diffInDays(now()->startOfDay())) : 0;
+                    $diasTranscurridos = !empty($record->fecha_credito)
+                    ? \Carbon\Carbon::parse($record->fecha_credito)->diffInDays(now())
+                    : 0;
+                    $diasPlazo = is_numeric($record->dias_plazo ?? null) ? (int) $record->dias_plazo : null;
+                    $puedeEditar = auth()->user()?->can('Actualizar Creditos') ?? false;
                     @endphp
 
-                    <div
-                        class="bg-white rounded-xl shadow-md border border-gray-200 overflow-hidden transition-all active:scale-[0.99]">
-                        <div class="px-4 py-2.5 border-b border-gray-100 flex justify-between items-center">
-                            <div class="text-[14px] font-black text-slate-800 tracking-tight">Crédito
-                                #{{ $record->id_credito }}</div>
-                            <span
-                                class="text-[9px] font-black px-2 py-0.5 rounded {{ $estadoActivo ? 'bg-emerald-500' : 'bg-rose-500' }} text-white uppercase tracking-widest">
+                    <div class="credito-item">
+                        <div class="credito-header">
+                            <div class="credito-cliente">
+                                <div>{{ $record->cliente->nombre_completo ?? 'Sin cliente' }}</div>
+                            </div>
+                            <div class="credito-estado {{ $estadoActivo ? 'estado-activo' : 'estado-pagado' }}">
                                 {{ $estadoActivo ? 'ACTIVO' : 'PAGADO' }}
-                            </span>
-                        </div>
-
-                        <div class="p-2 grid grid-cols-2 gap-y-1 gap-x-4">
-                            <div class="flex flex-col">
-                                <span
-                                    class="text-[8px] font-bold text-slate-400 uppercase tracking-widest leading-none">FECHA
-                                    INICIO</span>
-                                <div class="text-[11px] font-black text-slate-800 leading-tight">
-                                    {{ optional($record->fecha_credito)->format('d/m/Y') ?: '-' }}</div>
-                            </div>
-                            <div class="flex flex-col text-right">
-                                <span
-                                    class="text-[8px] font-bold text-slate-400 uppercase tracking-widest leading-none">VENCIMIENTO</span>
-                                <div
-                                    class="text-[11px] font-black leading-tight {{ $vencida ? 'text-red-600' : 'text-slate-800' }}">
-                                    {{ optional($record->fecha_vencimiento)->format('d/m/Y') ?: '-' }}</div>
-                            </div>
-
-                            <div class="flex flex-col">
-                                <span
-                                    class="text-[8px] font-bold text-slate-400 uppercase tracking-widest leading-none">DÍAS
-                                    TRANSC.</span>
-                                <div
-                                    class="text-[11px] font-black leading-tight {{ $vencida ? 'text-red-600' : 'text-slate-800' }}">
-                                    {{ $diasTranscurridos }}</div>
-                            </div>
-                            <div class="flex flex-col text-right">
-                                <span
-                                    class="text-[8px] font-bold text-slate-400 uppercase tracking-widest leading-none">USUARIO</span>
-                                <div class="text-[11px] font-black text-slate-800 leading-tight">
-                                    {{ optional($record->usuarioCreador)->name ?? '---' }}</div>
-                            </div>
-
-                            <div class="flex flex-col">
-                                <span
-                                    class="text-[8px] font-bold text-slate-400 uppercase tracking-widest leading-none">VALOR</span>
-                                <div class="text-[11px] font-black text-slate-800 leading-tight">S/
-                                    {{ number_format((float) ($record->valor_credito ?? 0), 2) }}</div>
-                            </div>
-                            <div class="flex flex-col text-right">
-                                <span
-                                    class="text-[8px] font-bold text-slate-400 uppercase tracking-widest leading-none">SALDO</span>
-                                <div class="text-[11px] font-black text-slate-800 leading-tight">S/
-                                    {{ number_format((float) ($record->saldo_actual ?? 0), 2) }}</div>
-                            </div>
-
-                            <div class="flex flex-col">
-                                <span
-                                    class="text-[8px] font-bold text-slate-400 uppercase tracking-widest leading-none">CUOTA</span>
-                                <div class="text-[11px] font-black text-slate-800 leading-tight">S/
-                                    {{ number_format($cuotaMostrar, 2) }}</div>
-                            </div>
-                            <div class="flex flex-col text-right">
-                                <span
-                                    class="text-[8px] font-bold text-slate-400 uppercase tracking-widest leading-none">INTERÉS</span>
-                                <div class="text-[11px] font-black text-slate-800 leading-tight">
-                                    {{ number_format((float) ($record->porcentaje_interes ?? 0)) }}%</div>
-                            </div>
-
-                            <div class="flex flex-col col-span-2">
-                                <span
-                                    class="text-[8px] font-bold text-slate-400 uppercase tracking-widest leading-none">TIPO</span>
-                                <div class="text-[11px] font-black text-slate-800 leading-tight">
-                                    {{ optional($record->tipoPago)->nombre ?? '---' }}</div>
                             </div>
                         </div>
 
-                        @if($record->conceptosCredito && $record->conceptosCredito->count() > 0)
-                        <div class="px-3 pb-2 text-[10px] font-bold text-slate-700">
-                            <span class="text-slate-400 uppercase tracking-widest text-[9px] font-black">Detalle:</span>
-                            {{ $record->conceptosCredito->map(fn($c) => "{$c->tipo_concepto}: S/ " . number_format((float) $c->monto, 2))->join(' | ') }}
-                        </div>
-                        @endif
+                        <div class="credito-body">
+                            <div class="credito-info">
+                                <span class="credito-label">Fecha Inicio:</span>
+                                <span class="credito-value">{{ optional($record->fecha_credito)->format('d/m/Y') ?: '-' }}</span>
+                            </div>
+                            <div class="credito-info">
+                                <span class="credito-label">Vencimiento:</span>
+                                <span class="credito-value {{ $vencida ? 'fecha-vencida' : 'fecha-normal' }}">
+                                    {{ optional($record->fecha_vencimiento)->format('d/m/Y') ?: '-' }}
+                                </span>
+                            </div>
+                            <div class="credito-info">
+                                <span class="credito-label">Días transcurridos:</span>
+                                <span class="credito-value {{ $vencida ? 'fecha-vencida' : '' }}">{{ $diasTranscurridos }}</span>
+                            </div>
 
-                        <div class="px-2 pb-2 flex gap-1">
-                            <a href="{{ route('filament.resources.creditos.historial-credito', ['credito' => $record->id_credito]) }}"
-                                class="flex-1 py-1.5 bg-blue-600 text-white text-[9px] font-black rounded-md text-center uppercase tracking-widest shadow-sm active:bg-blue-700 transition-all"
-                                wire:navigate>
-                                VER HISTORIAL
-                            </a>
+                            <div class="credito-info-grid">
+                                <div class="credito-info">
+                                    <span class="credito-label">Valor:</span>
+                                    <span class="credito-value">S/ {{ number_format((float) ($record->valor_credito ?? 0), 2) }}</span>
+                                </div>
+                                <div class="credito-info">
+                                    <span class="credito-label">Saldo:</span>
+                                    <span class="credito-value">S/ {{ number_format((float) ($record->saldo_actual ?? 0), 2) }}</span>
+                                </div>
+                            </div>
+
+                            <div class="credito-info-grid">
+                                <div class="credito-info">
+                                    <span class="credito-label">Cuota:</span>
+                                    <span class="credito-value">
+                                        @if($record->es_adicional)
+                                        S/ {{ number_format((float) ($record->porcentaje_interes ?? 0), 2) }}
+                                        @else
+                                        S/ {{ number_format((float) ($record->valor_cuota ?? 0), 2) }}
+                                        @endif
+                                    </span>
+                                </div>
+                                <div class="credito-info">
+                                    <span class="credito-label">Interés:</span>
+                                    <span class="credito-value">{{ number_format((float) ($record->porcentaje_interes ?? 0)) }} %</span>
+                                </div>
+                            </div>
+
+                            <div class="credito-info-grid">
+                                <div class="credito-info">
+                                    <span class="credito-label">Tipo:</span>
+                                    <span class="credito-value">{{ $diasPlazo ? ($diasPlazo . ' días') : '---' }}</span>
+                                </div>
+                                <div class="credito-info">
+                                    <span class="credito-label">Usuario:</span>
+                                    <span class="credito-value">{{ optional($record->usuarioCreador)->name ?? '---' }}</span>
+                                </div>
+                            </div>
+
+                            @if($record->conceptosCredito && $record->conceptosCredito->count() > 0)
+                            <div class="credito-detalle">
+                                <strong>Detalle:</strong>
+                                {{ $record->conceptosCredito->map(fn($c) => "{$c->tipo_concepto}: S/ " . number_format((float) $c->monto, 2))->join(' | ') }}
+                            </div>
+                            @endif
+
+                            <div class="credito-actions">
+                                @if($puedeEditar)
+                                <a href="{{ \App\Filament\Resources\CreditosResource::getUrl('edit', ['record' => $record->id_credito]) }}"
+                                    class="credito-action-btn btn-secondary" wire:navigate>
+                                    Editar
+                                </a>
+                                @endif
+                                <a href="{{ route('filament.resources.creditos.historial-credito', ['credito' => $record->id_credito]) }}"
+                                    class="credito-action-btn btn-primary" wire:navigate>
+                                    Ver Historial
+                                </a>
+                            </div>
                         </div>
                     </div>
                     @empty
@@ -1686,6 +1812,7 @@
                         <div class="text-[11px] font-black text-slate-400 uppercase tracking-widest">Sin créditos</div>
                     </div>
                     @endforelse
+                    </div>
                     @else
                     @forelse($abonosRecords as $record)
                     @php
