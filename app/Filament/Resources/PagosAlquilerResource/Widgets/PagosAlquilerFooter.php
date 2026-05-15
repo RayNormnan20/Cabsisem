@@ -58,7 +58,7 @@ class PagosAlquilerFooter extends Widget
     protected function getFilteredQuery(): Builder
     {
         $query = PagoAlquiler::query();
-        $query->where('tipo_pago', 'alquiler');
+        $query->whereIn('tipo_pago', ['alquiler', 'garantia']);
 
         // Determinar columna de fecha según selección
         $columnaFecha = $this->tipoFecha === 'fecha_pago' ? 'pagos_alquiler.fecha_pago' : 'pagos_alquiler.created_at';
@@ -107,26 +107,33 @@ class PagosAlquilerFooter extends Widget
             ->select([
                 'users.id as user_id',
                 'users.name as user_name',
+                'pagos_alquiler.tipo_pago as tipo_pago',
                 'pagos_alquiler.metodo_pago as metodo_pago',
                 DB::raw('SUM(pagos_alquiler.monto_pagado) as total_monto'),
             ])
             ->join('users', 'pagos_alquiler.id_usuario_registro', '=', 'users.id')
-            ->groupBy('users.id', 'users.name', 'pagos_alquiler.metodo_pago')
+            ->groupBy('users.id', 'users.name', 'pagos_alquiler.tipo_pago', 'pagos_alquiler.metodo_pago')
             ->get();
 
         return $rows->groupBy('user_id')->map(function ($items) {
             $name = optional($items->first())->user_name ?? 'Usuario';
             $efectivo = $items->filter(function ($r) {
-                return strcasecmp($r->metodo_pago, 'efectivo') === 0;
+                return strcasecmp((string) $r->tipo_pago, 'alquiler') === 0
+                    && strcasecmp((string) $r->metodo_pago, 'efectivo') === 0;
             })->sum('total_monto');
             $yape = $items->filter(function ($r) {
-                return strcasecmp($r->metodo_pago, 'yape') === 0;
+                return strcasecmp((string) $r->tipo_pago, 'alquiler') === 0
+                    && strcasecmp((string) $r->metodo_pago, 'yape') === 0;
+            })->sum('total_monto');
+            $garantia = $items->filter(function ($r) {
+                return strcasecmp((string) $r->tipo_pago, 'garantia') === 0;
             })->sum('total_monto');
             return [
                 'name' => $name,
                 'efectivo' => (float) $efectivo,
                 'yape' => (float) $yape,
-                'total' => (float) ($efectivo + $yape),
+                'garantia' => (float) $garantia,
+                'total' => (float) ($efectivo + $yape + $garantia),
             ];
         })->values();
     }

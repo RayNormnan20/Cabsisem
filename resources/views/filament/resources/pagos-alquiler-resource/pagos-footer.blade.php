@@ -17,6 +17,12 @@
                         Yape: S/ {{ number_format($usuario['yape'], 2) }}
                     </span>
                 @endif
+
+                @if(($usuario['garantia'] ?? 0) > 0)
+                    <span class="text-sm font-semibold text-yellow-700 dark:text-yellow-400">
+                        Garantía: S/ {{ number_format($usuario['garantia'], 2) }}
+                    </span>
+                @endif
             </div>
         @endforeach
     </div>
