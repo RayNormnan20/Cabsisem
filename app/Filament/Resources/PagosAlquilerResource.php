@@ -484,13 +484,16 @@ HTML;
                     ->modalButton('Sí, eliminar')
                     ->successNotificationTitle('Pago eliminado')
                     ->after(function (PagoAlquiler $record): void {
-                        $usuarioNombre = auth()->user()?->name ?? '---';
+                        $record->loadMissing('ruta');
+                        $rutaNombre = $record->ruta?->nombre_completo ?? $record->ruta?->nombre ?? ((string) ($record->id_ruta ?? '---'));
                         LogActividad::registrar(
                             'Pagos Alquiler',
-                            'Eliminó el pago de alquiler por S/.' . number_format((float) $record->monto_pagado, 2) . ' del departamento ' . ($record->alquiler?->departamento?->numero_departamento ?? '---') . ' (Usuario: ' . $usuarioNombre . ')',
+                            'Eliminó el pago de alquiler por S/.' . number_format((float) $record->monto_pagado, 2) . ' del departamento ' . ($record->alquiler?->departamento?->numero_departamento ?? '---') . ' (Ruta: ' . $rutaNombre . ')',
                             [
                                 'pago_id' => (int) $record->id_pago_alquiler,
                                 'alquiler_id' => (int) $record->id_alquiler,
+                                'ruta_id' => (int) ($record->id_ruta ?? 0),
+                                'ruta_nombre' => $rutaNombre,
                                 'departamento_numero' => $record->alquiler?->departamento?->numero_departamento ?? '---',
                                 'edificio_nombre' => $record->alquiler?->departamento?->edificio?->nombre ?? 'Sin Edificio',
                                 'inquilino_nombre' => $record->alquiler?->inquilino?->nombre_completo ?? 'Sin inquilino',
@@ -498,7 +501,6 @@ HTML;
                                 'fecha_pago' => $record->fecha_pago ? $record->fecha_pago->format('Y-m-d') : null,
                                 'mes_correspondiente' => (int) ($record->mes_correspondiente ?? 0),
                                 'ano_correspondiente' => (int) ($record->ano_correspondiente ?? 0),
-                                'usuario_nombre' => $usuarioNombre,
                             ]
                         );
                     })

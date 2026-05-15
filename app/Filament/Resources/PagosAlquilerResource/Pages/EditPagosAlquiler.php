@@ -42,14 +42,17 @@ class EditPagosAlquiler extends EditRecord
         return [
             Actions\DeleteAction::make()
                 ->after(function () {
-                    $usuarioNombre = auth()->user()?->name ?? '---';
+                    $this->record->loadMissing('ruta');
+                    $rutaNombre = $this->record->ruta?->nombre_completo ?? $this->record->ruta?->nombre ?? ((string) ($this->record->id_ruta ?? '---'));
                     // Registrar la eliminación en el log
                     LogActividad::registrar(
                         'Pagos Alquiler',
-                        'Eliminó el pago de alquiler por S/.' . number_format($this->record->monto_pagado, 2) . ' del departamento ' . $this->record->alquiler->departamento->numero_departamento . ' (Usuario: ' . $usuarioNombre . ')',
+                        'Eliminó el pago de alquiler por S/.' . number_format($this->record->monto_pagado, 2) . ' del departamento ' . $this->record->alquiler->departamento->numero_departamento . ' (Ruta: ' . $rutaNombre . ')',
                         [
                             'pago_id' => $this->record->id_pago_alquiler,
                             'alquiler_id' => $this->record->id_alquiler,
+                            'ruta_id' => (int) ($this->record->id_ruta ?? 0),
+                            'ruta_nombre' => $rutaNombre,
                             'departamento_numero' => $this->record->alquiler->departamento->numero_departamento,
                             'edificio_nombre' => $this->record->alquiler->departamento->edificio ? $this->record->alquiler->departamento->edificio->nombre : 'Sin Edificio',
                             'inquilino_nombre' => $this->record->alquiler->inquilino->nombre_completo ?? 'Sin inquilino',
@@ -57,7 +60,6 @@ class EditPagosAlquiler extends EditRecord
                             'fecha_pago' => $this->record->fecha_pago->format('Y-m-d'),
                             'mes_correspondiente' => $this->record->mes_correspondiente,
                             'ano_correspondiente' => $this->record->ano_correspondiente,
-                            'usuario_nombre' => $usuarioNombre,
                         ]
                     );
                 }),
@@ -66,14 +68,17 @@ class EditPagosAlquiler extends EditRecord
 
     protected function afterSave(): void
     {
-        $usuarioNombre = auth()->user()?->name ?? '---';
+        $this->record->loadMissing('ruta');
+        $rutaNombre = $this->record->ruta?->nombre_completo ?? $this->record->ruta?->nombre ?? ((string) ($this->record->id_ruta ?? '---'));
         // Registrar la edición en el log
         LogActividad::registrar(
             'Pagos Alquiler',
-            'Editó el pago de alquiler por S/. ' . number_format($this->record->monto_pagado, 2) . ' del departamento ' . $this->record->alquiler->departamento->numero_departamento . ' (Usuario: ' . $usuarioNombre . ')',
+            'Editó el pago de alquiler por S/. ' . number_format($this->record->monto_pagado, 2) . ' del departamento ' . $this->record->alquiler->departamento->numero_departamento . ' (Ruta: ' . $rutaNombre . ')',
             [
                 'pago_id' => $this->record->id_pago_alquiler,
                 'alquiler_id' => $this->record->id_alquiler,
+                'ruta_id' => (int) ($this->record->id_ruta ?? 0),
+                'ruta_nombre' => $rutaNombre,
                 'departamento_numero' => $this->record->alquiler->departamento->numero_departamento,
                 'edificio_nombre' => $this->record->alquiler->departamento->edificio ? $this->record->alquiler->departamento->edificio->nombre : 'Sin Edificio',
                 'inquilino_nombre' => $this->record->alquiler->inquilino->nombre_completo ?? 'Sin inquilino',
@@ -81,7 +86,6 @@ class EditPagosAlquiler extends EditRecord
                 'fecha_pago' => $this->record->fecha_pago->format('Y-m-d'),
                 'mes_correspondiente' => $this->record->mes_correspondiente,
                 'ano_correspondiente' => $this->record->ano_correspondiente,
-                'usuario_nombre' => $usuarioNombre,
             ]
         );
     }

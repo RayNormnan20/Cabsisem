@@ -553,15 +553,17 @@ class CreatePagosAlquiler extends CreateRecord
             $pago->foto_3_path = $nextFoto3;
             $pago->save();
 
-            $pago->loadMissing(['alquiler.departamento.edificio', 'alquiler.inquilino']);
-            $usuarioNombre = $user->name ?? '---';
+            $pago->loadMissing(['alquiler.departamento.edificio', 'alquiler.inquilino', 'ruta']);
+            $rutaNombre = $pago->ruta?->nombre_completo ?? $pago->ruta?->nombre ?? ((string) ($pago->id_ruta ?? '---'));
 
             LogActividad::registrar(
                 'Pagos Alquiler',
-                'Editó el pago de alquiler por S/. ' . number_format((float) $pago->monto_pagado, 2) . ' del departamento ' . ($pago->alquiler?->departamento?->numero_departamento ?? '---') . ' (Usuario: ' . $usuarioNombre . ')',
+                'Editó el pago de alquiler por S/. ' . number_format((float) $pago->monto_pagado, 2) . ' del departamento ' . ($pago->alquiler?->departamento?->numero_departamento ?? '---') . ' (Ruta: ' . $rutaNombre . ')',
                 [
                     'pago_id' => (int) $pago->id_pago_alquiler,
                     'alquiler_id' => (int) ($pago->id_alquiler ?? 0),
+                    'ruta_id' => (int) ($pago->id_ruta ?? 0),
+                    'ruta_nombre' => $rutaNombre,
                     'departamento_numero' => $pago->alquiler?->departamento?->numero_departamento ?? '---',
                     'edificio_nombre' => $pago->alquiler?->departamento?->edificio?->nombre ?? 'Sin Edificio',
                     'inquilino_nombre' => $pago->alquiler?->inquilino?->nombre_completo ?? 'Sin inquilino',
@@ -569,7 +571,6 @@ class CreatePagosAlquiler extends CreateRecord
                     'fecha_pago' => $pago->fecha_pago ? Carbon::parse($pago->fecha_pago)->format('Y-m-d') : null,
                     'mes_correspondiente' => (int) ($pago->mes_correspondiente ?? 0),
                     'ano_correspondiente' => (int) ($pago->ano_correspondiente ?? 0),
-                    'usuario_nombre' => $usuarioNombre,
                 ]
             );
 
@@ -661,20 +662,24 @@ class CreatePagosAlquiler extends CreateRecord
                 return;
             }
 
+            $pago->loadMissing(['ruta']);
+            $rutaNombre = $pago->ruta?->nombre_completo ?? $pago->ruta?->nombre ?? ((string) ($pago->id_ruta ?? '---'));
+
             $departamentoNumero = $pago->alquiler?->departamento?->numero_departamento ?? '---';
             $edificioNombre = $pago->alquiler?->departamento?->edificio?->nombre ?? 'Sin Edificio';
             $inquilinoNombre = $pago->alquiler?->inquilino?->nombre_completo ?? 'Sin inquilino';
             $fechaPago = $pago->fecha_pago ? Carbon::parse($pago->fecha_pago)->format('Y-m-d') : null;
-            $usuarioNombre = $user->name ?? '---';
 
             $pago->delete();
 
             LogActividad::registrar(
                 'Pagos Alquiler',
-                'Eliminó el pago de alquiler por S/.' . number_format((float) $pago->monto_pagado, 2) . ' del departamento ' . $departamentoNumero . ' (Usuario: ' . $usuarioNombre . ')',
+                'Eliminó el pago de alquiler por S/.' . number_format((float) $pago->monto_pagado, 2) . ' del departamento ' . $departamentoNumero . ' (Ruta: ' . $rutaNombre . ')',
                 [
                     'pago_id' => (int) $pagoId,
                     'alquiler_id' => (int) ($pago->id_alquiler ?? 0),
+                    'ruta_id' => (int) ($pago->id_ruta ?? 0),
+                    'ruta_nombre' => $rutaNombre,
                     'departamento_numero' => $departamentoNumero,
                     'edificio_nombre' => $edificioNombre,
                     'inquilino_nombre' => $inquilinoNombre,
@@ -682,7 +687,6 @@ class CreatePagosAlquiler extends CreateRecord
                     'fecha_pago' => $fechaPago,
                     'mes_correspondiente' => (int) ($pago->mes_correspondiente ?? 0),
                     'ano_correspondiente' => (int) ($pago->ano_correspondiente ?? 0),
-                    'usuario_nombre' => $usuarioNombre,
                 ]
             );
 
