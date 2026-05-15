@@ -33,6 +33,12 @@ class PagosAlquilerResource extends Resource
     protected static ?string $model = PagoAlquiler::class;
     protected static ?string $navigationIcon = 'heroicon-o-cash';
     protected static ?int $navigationSort = 5;
+    public static bool $useResponsiveMobileView = true;
+
+    public static function shouldUseResponsiveMobileView(): bool
+    {
+        return static::$useResponsiveMobileView;
+    }
 
     protected static function getNavigationLabel(): string
     {

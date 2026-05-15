@@ -35,7 +35,7 @@ class CreatePagosAlquiler extends CreateRecord
     public float $totalGenerado = 0;
     // vARIABLE PAAR VER QUE LA VISTA MOBILE SALE
     // SI ES FALSE, NO SALE EN MOBILE VIEW
-    public bool $useResponsiveMobileView = false;
+    public bool $useResponsiveMobileView = true;
     public string $mobileListadoTab = 'abonos';
     public string $mobilePeriodoSeleccionado = 'hoy';
     public string $mobileTipoFecha = 'created_at';
@@ -59,6 +59,8 @@ class CreatePagosAlquiler extends CreateRecord
     public function mount(): void
     {
         parent::mount();
+
+        $this->useResponsiveMobileView = \App\Filament\Resources\PagosAlquilerResource::shouldUseResponsiveMobileView();
 
         if (! $this->useResponsiveMobileView && $this->isMobileUserAgentRequest()) {
             $this->redirect($this->getResource()::getUrl('index'));
