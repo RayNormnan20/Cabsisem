@@ -51,8 +51,67 @@ class CreatePagosAlquiler extends CreateRecord
     public $mobileFoto1Upload = null;
     public $mobileFoto2Upload = null;
     public $mobileFoto3Upload = null;
+    public array $mobileExistingFotoPaths = [];
     public bool $mobileCreateInProgress = false;
     public bool $mobileSaveInProgress = false;
+
+    protected function resetMobileFormToDefaults(bool $keepFechaPago = false): void
+    {
+        if (! $keepFechaPago) {
+            data_set($this->data, 'fecha_pago', now()->format('Y-m-d'));
+        }
+        data_set($this->data, 'id_alquiler', null);
+        data_set($this->data, 'metodo_pago', 'efectivo');
+        data_set($this->data, 'monto_pagado', 0);
+        data_set($this->data, 'mes_correspondiente', (int) now()->month);
+        data_set($this->data, 'ano_correspondiente', (int) now()->year);
+        data_set($this->data, 'referencia_pago', '');
+        data_set($this->data, 'observaciones', '');
+        data_set($this->data, 'es_garantia', false);
+        data_set($this->data, 'tipo_pago', 'alquiler');
+
+        $this->mobileFoto1Upload = null;
+        $this->mobileFoto2Upload = null;
+        $this->mobileFoto3Upload = null;
+        $this->mobileExistingFotoPaths = [];
+    }
+
+    protected function clearSelectedAlquilerSessionAndState(): void
+    {
+        session()->forget('pa_create_selected_alquiler_id');
+
+        data_set($this->data, 'id_alquiler', null);
+        $this->selectedAlquilerId = null;
+        $this->mobileFiltrarAlquilerSeleccionado = false;
+
+        $this->pagosMensuales = [];
+        $this->detallesPagos = [];
+        $this->garantiaData = null;
+        $this->totalAbonos = 0;
+        $this->totalGenerado = 0;
+    }
+
+    protected function resetMobileEditContext(): void
+    {
+        $this->mobileViewerOpen = false;
+        $this->mobileViewerItems = [];
+        $this->mobileConfirmDeleteOpen = false;
+        $this->mobilePagoAEliminarId = null;
+        $this->mobileEditingPagoId = null;
+
+        $this->resetMobileFormToDefaults();
+        $this->clearSelectedAlquilerSessionAndState();
+    }
+
+    protected function getTitle(): string
+    {
+        return $this->mobileEditingPagoId ? 'Editar Pago Alquiler' : 'Crear Pago Alquiler';
+    }
+
+    protected function getHeading(): string
+    {
+        return $this->mobileEditingPagoId ? 'Editar Pago Alquiler' : 'Crear Pago Alquiler';
+    }
 
     protected function isMobileUserAgentRequest(): bool
     {
@@ -356,7 +415,7 @@ class CreatePagosAlquiler extends CreateRecord
 
     public function editMobilePago(int $pagoId): void
     {
-        session()->forget('pa_create_selected_alquiler_id');
+        $this->resetMobileEditContext();
 
         $user = auth()->user();
         $pago = PagoAlquiler::query()->with('alquiler')->find($pagoId);
@@ -386,16 +445,18 @@ class CreatePagosAlquiler extends CreateRecord
         $this->selectedAlquilerId = (int) $pago->id_alquiler;
         $this->loadResumenData((int) $pago->id_alquiler);
 
+        $this->mobileExistingFotoPaths = [
+            1 => $pago->foto_1_path ?: null,
+            2 => $pago->foto_2_path ?: null,
+            3 => $pago->foto_3_path ?: null,
+        ];
+
         $this->dispatchBrowserEvent('pa-mobile-scroll-form-top');
     }
 
     public function cancelMobileEditPago(): void
     {
-        $this->mobileEditingPagoId = null;
-        data_set($this->data, 'monto_pagado', 0);
-        $this->mobileFoto1Upload = null;
-        $this->mobileFoto2Upload = null;
-        $this->mobileFoto3Upload = null;
+        $this->resetMobileEditContext();
     }
 
     public function saveMobileEditPago(): void
@@ -449,10 +510,49 @@ class CreatePagosAlquiler extends CreateRecord
             $pago->tipo_pago = $tipoPago;
             $pago->referencia_pago = (string) (data_get($this->data, 'referencia_pago') ?? $pago->referencia_pago);
             $pago->observaciones = (string) (data_get($this->data, 'observaciones') ?? $pago->observaciones);
+
+            $oldFoto1 = $pago->foto_1_path ?: null;
+            $oldFoto2 = $pago->foto_2_path ?: null;
+            $oldFoto3 = $pago->foto_3_path ?: null;
+
+            $nextFoto1 = null;
+            $nextFoto2 = null;
+            $nextFoto3 = null;
+
+            if ($this->mobileFoto1Upload instanceof TemporaryUploadedFile) {
+                $nextFoto1 = $this->mobileFoto1Upload->store('pagos_alquiler/fotos', 'public');
+            } else {
+                $nextFoto1 = $this->mobileExistingFotoPaths[1] ?? null;
+            }
+
+            if ($this->mobileFoto2Upload instanceof TemporaryUploadedFile) {
+                $nextFoto2 = $this->mobileFoto2Upload->store('pagos_alquiler/fotos', 'public');
+            } else {
+                $nextFoto2 = $this->mobileExistingFotoPaths[2] ?? null;
+            }
+
+            if ($this->mobileFoto3Upload instanceof TemporaryUploadedFile) {
+                $nextFoto3 = $this->mobileFoto3Upload->store('pagos_alquiler/fotos', 'public');
+            } else {
+                $nextFoto3 = $this->mobileExistingFotoPaths[3] ?? null;
+            }
+
+            if ($oldFoto1 && $oldFoto1 !== $nextFoto1) {
+                Storage::disk('public')->delete($oldFoto1);
+            }
+            if ($oldFoto2 && $oldFoto2 !== $nextFoto2) {
+                Storage::disk('public')->delete($oldFoto2);
+            }
+            if ($oldFoto3 && $oldFoto3 !== $nextFoto3) {
+                Storage::disk('public')->delete($oldFoto3);
+            }
+
+            $pago->foto_1_path = $nextFoto1;
+            $pago->foto_2_path = $nextFoto2;
+            $pago->foto_3_path = $nextFoto3;
             $pago->save();
 
-            $this->mobileEditingPagoId = null;
-            data_set($this->data, 'monto_pagado', 0);
+            $this->resetMobileEditContext();
 
             $this->emitSelf('$refresh');
 
@@ -607,10 +707,13 @@ class CreatePagosAlquiler extends CreateRecord
     {
         if ($slot === 1) {
             $this->mobileFoto1Upload = null;
+            $this->mobileExistingFotoPaths[1] = null;
         } elseif ($slot === 2) {
             $this->mobileFoto2Upload = null;
+            $this->mobileExistingFotoPaths[2] = null;
         } elseif ($slot === 3) {
             $this->mobileFoto3Upload = null;
+            $this->mobileExistingFotoPaths[3] = null;
         }
     }
 

@@ -1,4 +1,4 @@
-<x-filament::page>
+<x-filament::page class="pa-create-pago-alquiler-page">
     <!-- Elemento raíz único para Livewire -->
         @php
             $ua = request()->userAgent();
@@ -29,7 +29,7 @@
                 ])
                 ->toArray();
         @endphp
-        <div x-data="{
+        <div class="pa-create-pago-alquiler-body" x-data="{
             tab: 'historial',
             isMobile: false,
             forceMobileView: @js($responsiveEnabled && $useMobileView),
@@ -93,6 +93,8 @@
                 .pagos-alquiler-form-desktop { display: none !important; }
                 .pagos-alquiler-desktop { display: none !important; }
                 .pagos-alquiler-mobile { display: block !important; }
+                .pa-create-pago-alquiler-page { margin-top: -16px; }
+                .pa-create-pago-alquiler-body { margin-top: -12px; }
             }
             @endif
 
@@ -670,9 +672,15 @@
                                     $foto1 = $this->mobileFoto1Upload;
                                     $foto2 = $this->mobileFoto2Upload;
                                     $foto3 = $this->mobileFoto3Upload;
-                                    $foto1Url = $foto1 instanceof \Livewire\TemporaryUploadedFile ? $foto1->temporaryUrl() : null;
-                                    $foto2Url = $foto2 instanceof \Livewire\TemporaryUploadedFile ? $foto2->temporaryUrl() : null;
-                                    $foto3Url = $foto3 instanceof \Livewire\TemporaryUploadedFile ? $foto3->temporaryUrl() : null;
+                                    $existingFoto1Path = $this->mobileExistingFotoPaths[1] ?? null;
+                                    $existingFoto2Path = $this->mobileExistingFotoPaths[2] ?? null;
+                                    $existingFoto3Path = $this->mobileExistingFotoPaths[3] ?? null;
+                                    $existingFoto1Url = $existingFoto1Path ? asset('storage/' . $existingFoto1Path) : null;
+                                    $existingFoto2Url = $existingFoto2Path ? asset('storage/' . $existingFoto2Path) : null;
+                                    $existingFoto3Url = $existingFoto3Path ? asset('storage/' . $existingFoto3Path) : null;
+                                    $foto1Url = $foto1 instanceof \Livewire\TemporaryUploadedFile ? $foto1->temporaryUrl() : $existingFoto1Url;
+                                    $foto2Url = $foto2 instanceof \Livewire\TemporaryUploadedFile ? $foto2->temporaryUrl() : $existingFoto2Url;
+                                    $foto3Url = $foto3 instanceof \Livewire\TemporaryUploadedFile ? $foto3->temporaryUrl() : $existingFoto3Url;
                                 @endphp
                                 <div class="space-y-2">
                                     <label class="block">
