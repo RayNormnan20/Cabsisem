@@ -6,7 +6,7 @@
             $isMobileDevice = $isMobileUA;
             // ESTE DE ACA DECIDE SI SALE EN MOBILE VIEW
             // SI ES FALSE, NO SALE EN MOBILE VIEW
-            $responsiveEnabled = (bool) ($this->useResponsiveMobileView ?? false);
+            $responsiveEnabled = \App\Filament\Resources\PagosAlquilerResource::shouldUseResponsiveMobileView();
             $useMobileView = $responsiveEnabled && $isMobileDevice;
             $rutaId = session('selected_ruta_id');
             $alquileresCollection = \App\Models\Alquiler::query()

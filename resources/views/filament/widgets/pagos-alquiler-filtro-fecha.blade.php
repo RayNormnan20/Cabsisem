@@ -6,14 +6,12 @@
         <script>
             (function () {
                 try {
-                    const isResponsive = window.matchMedia && window.matchMedia('(max-width: 767px)').matches;
-                    if (!isResponsive) return;
+                    const isMobileUA = /Mobile|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+                    const isResponsive = window.matchMedia && window.matchMedia('(max-width: 1024px)').matches;
+                    if (!(isMobileUA || isResponsive)) return;
                     if (!window.location || !window.location.pathname) return;
                     if (!window.location.pathname.startsWith('/pago-alquilers')) return;
                     if (window.location.pathname.endsWith('/create')) return;
-                    const key = 'pa_mobile_index_to_create_once';
-                    if (sessionStorage.getItem(key) === '1') return;
-                    sessionStorage.setItem(key, '1');
                     window.location.href = '/pago-alquilers/create';
                 } catch (_) {}
             })();
