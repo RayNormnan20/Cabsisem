@@ -115,6 +115,13 @@
                     return Number.isFinite(n) ? n : 0;
                 },
             }"
+            x-on:pa-mobile-scroll-form-top.window="
+                setTimeout(() => {
+                    const el = document.getElementById('pa-mobile-form-top');
+                    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    else window.scrollTo({ top: 0, behavior: 'smooth' });
+                }, 80);
+            "
             x-on:mobile-pago-submit-started.window="isSubmittingPago = true"
             x-on:mobile-pago-submit-finished.window="isSubmittingPago = false"
             x-on:livewire-upload-start.window="isUploadingPago = true; uploadProgress = 0"
@@ -122,9 +129,25 @@
             x-on:livewire-upload-finish.window="isUploadingPago = false"
             x-on:livewire-upload-error.window="isUploadingPago = false">
             <x-filament::form>
+                <div id="pa-mobile-form-top"></div>
                 <div wire:init="initMobileDefaults"></div>
                 @once
                 <style>
+                    .pagos-alquiler-mobile .border-slate-200,
+                    .pagos-alquiler-mobile .border-gray-200 {
+                        border-color: #94a3b8 !important;
+                        border-width: 2px !important;
+                    }
+
+                    .pagos-alquiler-mobile .border-slate-100 {
+                        border-color: #94a3b8 !important;
+                    }
+
+                    .pagos-alquiler-mobile .border-sky-300 {
+                        border-color: #60a5fa !important;
+                        border-width: 2px !important;
+                    }
+
                     .pa-mobile-summary {
                         background: #fff;
                         border: 1px solid #e5e7eb;
@@ -206,6 +229,11 @@
                         box-shadow: 0 8px 18px rgba(34, 197, 94, .22);
                     }
 
+                    .pa-mobile-pill--yape {
+                        background: #7c3aed;
+                        box-shadow: 0 8px 18px rgba(124, 58, 237, .22);
+                    }
+
                     .pa-mobile-pill__chev {
                         width: 14px;
                         height: 14px;
@@ -264,7 +292,7 @@
                         justify-content: space-between;
                         padding: 12px 14px;
                         border-radius: 12px;
-                        border: 1px solid #e5e7eb;
+                        border: 2px solid #cbd5e1;
                         background: #fff;
                         font-weight: 900;
                         font-size: 12px;
@@ -296,7 +324,7 @@
                         font-size: 11px;
                         font-weight: 900;
                         letter-spacing: .18em;
-                        border: 1px solid #e2e8f0;
+                        border: 2px solid #cbd5e1;
                         background: #f8fafc;
                         color: #0f172a;
                     }
@@ -490,7 +518,7 @@
                         </div>
 
                         <div class="pa-mobile-dropdown" x-data="{ openMetodo: false }">
-                            <button type="button" class="pa-mobile-pill" x-on:click="openMetodo = !openMetodo">
+                            <button type="button" class="pa-mobile-pill {{ in_array($metodoPago, ['Yape', 'yape'], true) ? 'pa-mobile-pill--yape' : '' }}" x-on:click="openMetodo = !openMetodo">
                                 <span>{{ $metodoPago ? strtoupper($metodoPago) : 'SELECCIONAR' }}</span>
                                 <svg xmlns="http://www.w3.org/2000/svg" class="pa-mobile-pill__chev" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -522,7 +550,7 @@
                                     -
                                 </button>
                                 <input type="number" step="0.01" min="0" wire:model.defer="data.monto_pagado" x-model.number="monto"
-                                    class="flex-1 min-w-0 h-10 border border-slate-200 rounded-xl px-3 text-center text-2xl font-black text-slate-800 bg-white">
+                                    class="flex-1 min-w-0 h-10 border-2 border-slate-500 rounded-xl px-3 text-center text-2xl font-black text-slate-800 bg-white">
                                 <button type="button"
                                     class="w-10 h-10 rounded-xl bg-sky-500 text-white text-2xl font-black shadow-sm"
                                     wire:click="incrementMontoPago">
@@ -542,17 +570,31 @@
                                 title="Historial">
                                 ≡
                             </button>
-                            <button type="button"
-                                class="flex-1 h-12 rounded-xl bg-blue-600 text-white text-[12px] font-black uppercase tracking-widest shadow active:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed"
-                                x-bind:disabled="!selectedAlquilerId || isSubmittingPago || isUploadingPago || montoNumero <= 0"
-                                x-on:click="isSubmittingPago = true"
-                                wire:click.prevent="create"
-                                wire:loading.attr="disabled"
-                                wire:target="create,mobileFoto1Upload,mobileFoto2Upload,mobileFoto3Upload">
-                                <span x-show="!isSubmittingPago && !isUploadingPago">Registrar</span>
-                                <span x-cloak x-show="isUploadingPago">SUBIENDO...</span>
-                                <span x-cloak x-show="!isUploadingPago && isSubmittingPago">PROCESANDO...</span>
-                            </button>
+                            @if($this->mobileEditingPagoId)
+                                <button type="button"
+                                    class="flex-1 h-12 rounded-xl bg-blue-600 text-white text-[12px] font-black uppercase tracking-widest shadow active:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed"
+                                    x-bind:disabled="!selectedAlquilerId || isSubmittingPago || isUploadingPago || montoNumero <= 0"
+                                    x-on:click="if (!isSubmittingPago && !isUploadingPago) { isSubmittingPago = true }"
+                                    wire:click.prevent="saveMobileEditPago"
+                                    wire:loading.attr="disabled"
+                                    wire:target="saveMobileEditPago,mobileFoto1Upload,mobileFoto2Upload,mobileFoto3Upload">
+                                    <span x-show="!isSubmittingPago && !isUploadingPago">Guardar</span>
+                                    <span x-cloak x-show="isUploadingPago">SUBIENDO...</span>
+                                    <span x-cloak x-show="!isUploadingPago && isSubmittingPago">PROCESANDO...</span>
+                                </button>
+                            @else
+                                <button type="button"
+                                    class="flex-1 h-12 rounded-xl bg-blue-600 text-white text-[12px] font-black uppercase tracking-widest shadow active:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed"
+                                    x-bind:disabled="!selectedAlquilerId || isSubmittingPago || isUploadingPago || montoNumero <= 0"
+                                    x-on:click="if (!isSubmittingPago && !isUploadingPago) { isSubmittingPago = true }"
+                                    wire:click.prevent="create"
+                                    wire:loading.attr="disabled"
+                                    wire:target="create,mobileFoto1Upload,mobileFoto2Upload,mobileFoto3Upload">
+                                    <span x-show="!isSubmittingPago && !isUploadingPago">Registrar</span>
+                                    <span x-cloak x-show="isUploadingPago">SUBIENDO...</span>
+                                    <span x-cloak x-show="!isUploadingPago && isSubmittingPago">PROCESANDO...</span>
+                                </button>
+                            @endif
                             <button type="button"
                                 class="w-12 h-12 rounded-xl bg-purple-600 text-white font-black text-xl disabled:opacity-60 disabled:cursor-not-allowed"
                                 x-bind:disabled="!selectedAlquilerId"
@@ -561,6 +603,11 @@
                                 ▣
                             </button>
                         </div>
+                        @if($this->mobileEditingPagoId)
+                            <button type="button" wire:click="cancelMobileEditPago" class="text-[11px] font-black text-slate-500">
+                                Cancelar edición
+                            </button>
+                        @endif
 
                         <div class="pa-mobile-switches">
                             <button type="button" wire:click="$toggle('data.es_garantia')"

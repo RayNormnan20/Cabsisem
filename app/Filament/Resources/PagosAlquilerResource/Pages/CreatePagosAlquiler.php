@@ -37,6 +37,7 @@ class CreatePagosAlquiler extends CreateRecord
     public ?array $garantiaData = null;
     public float $totalAbonos = 0;
     public float $totalGenerado = 0;
+    public ?int $mobileEditingPagoId = null;
     public string $mobileListadoTab = 'abonos';
     public string $mobilePeriodoSeleccionado = 'hoy';
     public string $mobileTipoFecha = 'created_at';
@@ -50,6 +51,8 @@ class CreatePagosAlquiler extends CreateRecord
     public $mobileFoto1Upload = null;
     public $mobileFoto2Upload = null;
     public $mobileFoto3Upload = null;
+    public bool $mobileCreateInProgress = false;
+    public bool $mobileSaveInProgress = false;
 
     protected function isMobileUserAgentRequest(): bool
     {
@@ -186,11 +189,18 @@ class CreatePagosAlquiler extends CreateRecord
 
     public function create(bool $another = false): void
     {
+        if ($this->mobileCreateInProgress) {
+            $this->dispatchBrowserEvent('mobile-pago-submit-finished');
+            return;
+        }
+
+        $this->mobileCreateInProgress = true;
         $this->dispatchBrowserEvent('mobile-pago-submit-started');
 
         try {
             parent::create($another);
         } finally {
+            $this->mobileCreateInProgress = false;
             $this->dispatchBrowserEvent('mobile-pago-submit-finished');
         }
     }
@@ -346,6 +356,8 @@ class CreatePagosAlquiler extends CreateRecord
 
     public function editMobilePago(int $pagoId): void
     {
+        session()->forget('pa_create_selected_alquiler_id');
+
         $user = auth()->user();
         $pago = PagoAlquiler::query()->with('alquiler')->find($pagoId);
         if (!$user || !$pago || !$user->can('update', $pago)) {
@@ -356,12 +368,102 @@ class CreatePagosAlquiler extends CreateRecord
             return;
         }
 
-        $returnUrl = request()->fullUrl();
-        session()->put('pagos_alquiler_return_url', $returnUrl);
+        $this->mobileEditingPagoId = (int) $pago->id_pago_alquiler;
 
-        $this->redirect($this->getResource()::getUrl('edit', [
-            'record' => $pagoId,
-        ]));
+        data_set($this->data, 'id_alquiler', (int) $pago->id_alquiler);
+        data_set($this->data, 'fecha_pago', $pago->fecha_pago ? Carbon::parse($pago->fecha_pago)->format('Y-m-d') : now()->format('Y-m-d'));
+        data_set($this->data, 'metodo_pago', (string) ($pago->metodo_pago ?? 'efectivo'));
+        data_set($this->data, 'monto_pagado', (float) ($pago->monto_pagado ?? 0));
+        data_set($this->data, 'mes_correspondiente', (int) ($pago->mes_correspondiente ?? now()->month));
+        data_set($this->data, 'ano_correspondiente', (int) ($pago->ano_correspondiente ?? now()->year));
+        data_set($this->data, 'referencia_pago', (string) ($pago->referencia_pago ?? ''));
+        data_set($this->data, 'observaciones', (string) ($pago->observaciones ?? ''));
+
+        $esGarantia = (string) ($pago->tipo_pago ?? 'alquiler') === 'garantia';
+        data_set($this->data, 'es_garantia', $esGarantia);
+        data_set($this->data, 'tipo_pago', $esGarantia ? 'garantia' : 'alquiler');
+
+        $this->selectedAlquilerId = (int) $pago->id_alquiler;
+        $this->loadResumenData((int) $pago->id_alquiler);
+
+        $this->dispatchBrowserEvent('pa-mobile-scroll-form-top');
+    }
+
+    public function cancelMobileEditPago(): void
+    {
+        $this->mobileEditingPagoId = null;
+        data_set($this->data, 'monto_pagado', 0);
+        $this->mobileFoto1Upload = null;
+        $this->mobileFoto2Upload = null;
+        $this->mobileFoto3Upload = null;
+    }
+
+    public function saveMobileEditPago(): void
+    {
+        if ($this->mobileSaveInProgress) {
+            $this->dispatchBrowserEvent('mobile-pago-submit-finished');
+            return;
+        }
+
+        $this->mobileSaveInProgress = true;
+        $this->dispatchBrowserEvent('mobile-pago-submit-started');
+
+        try {
+            $pagoId = (int) ($this->mobileEditingPagoId ?? 0);
+            if ($pagoId <= 0) {
+                return;
+            }
+
+            $user = auth()->user();
+            $pago = PagoAlquiler::query()->with('alquiler')->find($pagoId);
+            if (!$user || !$pago || !$user->can('update', $pago)) {
+                Notification::make()
+                    ->title('No tienes permiso para editar')
+                    ->danger()
+                    ->send();
+                return;
+            }
+
+            $monto = (float) (data_get($this->data, 'monto_pagado') ?? 0);
+            if ($monto <= 0) {
+                throw ValidationException::withMessages([
+                    'data.monto_pagado' => 'El monto debe ser mayor a 0.',
+                ]);
+            }
+
+            $fechaPago = (string) (data_get($this->data, 'fecha_pago') ?? now()->format('Y-m-d'));
+            try {
+                $fechaPago = Carbon::parse($fechaPago)->format('Y-m-d');
+            } catch (\Throwable $e) {
+                $fechaPago = now()->format('Y-m-d');
+            }
+
+            $tipoPago = (string) (data_get($this->data, 'tipo_pago') ?? 'alquiler');
+
+            $pago->id_alquiler = (int) (data_get($this->data, 'id_alquiler') ?? $pago->id_alquiler);
+            $pago->fecha_pago = $fechaPago;
+            $pago->metodo_pago = (string) (data_get($this->data, 'metodo_pago') ?? $pago->metodo_pago);
+            $pago->monto_pagado = $monto;
+            $pago->mes_correspondiente = (int) (data_get($this->data, 'mes_correspondiente') ?? $pago->mes_correspondiente);
+            $pago->ano_correspondiente = (int) (data_get($this->data, 'ano_correspondiente') ?? $pago->ano_correspondiente);
+            $pago->tipo_pago = $tipoPago;
+            $pago->referencia_pago = (string) (data_get($this->data, 'referencia_pago') ?? $pago->referencia_pago);
+            $pago->observaciones = (string) (data_get($this->data, 'observaciones') ?? $pago->observaciones);
+            $pago->save();
+
+            $this->mobileEditingPagoId = null;
+            data_set($this->data, 'monto_pagado', 0);
+
+            $this->emitSelf('$refresh');
+
+            Notification::make()
+                ->title('Pago actualizado')
+                ->success()
+                ->send();
+        } finally {
+            $this->mobileSaveInProgress = false;
+            $this->dispatchBrowserEvent('mobile-pago-submit-finished');
+        }
     }
 
     public function openMobilePagoFotos(int $pagoId): void
