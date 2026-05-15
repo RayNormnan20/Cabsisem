@@ -10,6 +10,7 @@ use Filament\Pages\Actions;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Facades\Gate;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -552,6 +553,26 @@ class CreatePagosAlquiler extends CreateRecord
             $pago->foto_3_path = $nextFoto3;
             $pago->save();
 
+            $pago->loadMissing(['alquiler.departamento.edificio', 'alquiler.inquilino']);
+            $usuarioNombre = $user->name ?? '---';
+
+            LogActividad::registrar(
+                'Pagos Alquiler',
+                'Editó el pago de alquiler por S/. ' . number_format((float) $pago->monto_pagado, 2) . ' del departamento ' . ($pago->alquiler?->departamento?->numero_departamento ?? '---') . ' (Usuario: ' . $usuarioNombre . ')',
+                [
+                    'pago_id' => (int) $pago->id_pago_alquiler,
+                    'alquiler_id' => (int) ($pago->id_alquiler ?? 0),
+                    'departamento_numero' => $pago->alquiler?->departamento?->numero_departamento ?? '---',
+                    'edificio_nombre' => $pago->alquiler?->departamento?->edificio?->nombre ?? 'Sin Edificio',
+                    'inquilino_nombre' => $pago->alquiler?->inquilino?->nombre_completo ?? 'Sin inquilino',
+                    'monto_pagado' => (float) ($pago->monto_pagado ?? 0),
+                    'fecha_pago' => $pago->fecha_pago ? Carbon::parse($pago->fecha_pago)->format('Y-m-d') : null,
+                    'mes_correspondiente' => (int) ($pago->mes_correspondiente ?? 0),
+                    'ano_correspondiente' => (int) ($pago->ano_correspondiente ?? 0),
+                    'usuario_nombre' => $usuarioNombre,
+                ]
+            );
+
             $this->resetMobileEditContext();
 
             $this->emitSelf('$refresh');
@@ -596,9 +617,14 @@ class CreatePagosAlquiler extends CreateRecord
     {
         $user = auth()->user();
         $pago = PagoAlquiler::query()->with('alquiler')->find($pagoId);
-        if (!$user || !$pago || !$user->can('delete', $pago)) {
+        if (!$user || !$pago) {
+            return;
+        }
+
+        $auth = Gate::inspect('delete', $pago);
+        if (! $auth->allowed()) {
             Notification::make()
-                ->title('No tienes permiso para borrar')
+                ->title($auth->message() ?: 'No tienes permiso para borrar')
                 ->danger()
                 ->send();
             return;
@@ -620,16 +646,50 @@ class CreatePagosAlquiler extends CreateRecord
         if ($pagoId) {
             $user = auth()->user();
             $pago = PagoAlquiler::query()->with('alquiler')->find($pagoId);
-            if (!$user || !$pago || !$user->can('delete', $pago)) {
+            if (!$user || !$pago) {
+                $this->cancelDeleteMobilePago();
+                return;
+            }
+
+            $auth = Gate::inspect('delete', $pago);
+            if (! $auth->allowed()) {
                 $this->cancelDeleteMobilePago();
                 Notification::make()
-                    ->title('No tienes permiso para borrar')
+                    ->title($auth->message() ?: 'No tienes permiso para borrar')
                     ->danger()
                     ->send();
                 return;
             }
 
+            $departamentoNumero = $pago->alquiler?->departamento?->numero_departamento ?? '---';
+            $edificioNombre = $pago->alquiler?->departamento?->edificio?->nombre ?? 'Sin Edificio';
+            $inquilinoNombre = $pago->alquiler?->inquilino?->nombre_completo ?? 'Sin inquilino';
+            $fechaPago = $pago->fecha_pago ? Carbon::parse($pago->fecha_pago)->format('Y-m-d') : null;
+            $usuarioNombre = $user->name ?? '---';
+
             $pago->delete();
+
+            LogActividad::registrar(
+                'Pagos Alquiler',
+                'Eliminó el pago de alquiler por S/.' . number_format((float) $pago->monto_pagado, 2) . ' del departamento ' . $departamentoNumero . ' (Usuario: ' . $usuarioNombre . ')',
+                [
+                    'pago_id' => (int) $pagoId,
+                    'alquiler_id' => (int) ($pago->id_alquiler ?? 0),
+                    'departamento_numero' => $departamentoNumero,
+                    'edificio_nombre' => $edificioNombre,
+                    'inquilino_nombre' => $inquilinoNombre,
+                    'monto_pagado' => (float) ($pago->monto_pagado ?? 0),
+                    'fecha_pago' => $fechaPago,
+                    'mes_correspondiente' => (int) ($pago->mes_correspondiente ?? 0),
+                    'ano_correspondiente' => (int) ($pago->ano_correspondiente ?? 0),
+                    'usuario_nombre' => $usuarioNombre,
+                ]
+            );
+
+            Notification::make()
+                ->title('Pago eliminado')
+                ->success()
+                ->send();
         }
 
         $this->mobilePagoAEliminarId = null;

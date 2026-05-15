@@ -5,6 +5,7 @@ namespace App\Filament\Resources;
 use App\Filament\Resources\PagosAlquilerResource\Pages;
 use App\Models\PagoAlquiler;
 use App\Models\Alquiler;
+use App\Models\LogActividad;
 use Filament\Forms;
 use Filament\Forms\Components\Card;
 use Filament\Forms\Components\Hidden;
@@ -482,6 +483,25 @@ HTML;
                     ->modalSubheading('¿Estás seguro de que deseas eliminar este pago de alquiler? Esta acción no se puede deshacer.')
                     ->modalButton('Sí, eliminar')
                     ->successNotificationTitle('Pago eliminado')
+                    ->after(function (PagoAlquiler $record): void {
+                        $usuarioNombre = auth()->user()?->name ?? '---';
+                        LogActividad::registrar(
+                            'Pagos Alquiler',
+                            'Eliminó el pago de alquiler por S/.' . number_format((float) $record->monto_pagado, 2) . ' del departamento ' . ($record->alquiler?->departamento?->numero_departamento ?? '---') . ' (Usuario: ' . $usuarioNombre . ')',
+                            [
+                                'pago_id' => (int) $record->id_pago_alquiler,
+                                'alquiler_id' => (int) $record->id_alquiler,
+                                'departamento_numero' => $record->alquiler?->departamento?->numero_departamento ?? '---',
+                                'edificio_nombre' => $record->alquiler?->departamento?->edificio?->nombre ?? 'Sin Edificio',
+                                'inquilino_nombre' => $record->alquiler?->inquilino?->nombre_completo ?? 'Sin inquilino',
+                                'monto_pagado' => (float) ($record->monto_pagado ?? 0),
+                                'fecha_pago' => $record->fecha_pago ? $record->fecha_pago->format('Y-m-d') : null,
+                                'mes_correspondiente' => (int) ($record->mes_correspondiente ?? 0),
+                                'ano_correspondiente' => (int) ($record->ano_correspondiente ?? 0),
+                                'usuario_nombre' => $usuarioNombre,
+                            ]
+                        );
+                    })
                     ->visible(fn ($record) => auth()->user()?->can('delete', $record) ?? false),
             ])
             ->bulkActions([])

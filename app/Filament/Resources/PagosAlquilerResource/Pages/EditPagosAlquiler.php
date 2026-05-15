@@ -42,10 +42,11 @@ class EditPagosAlquiler extends EditRecord
         return [
             Actions\DeleteAction::make()
                 ->after(function () {
+                    $usuarioNombre = auth()->user()?->name ?? '---';
                     // Registrar la eliminación en el log
                     LogActividad::registrar(
                         'Pagos Alquiler',
-                        'Eliminó el pago de alquiler por S/.' . number_format($this->record->monto_pagado, 2) . ' del departamento ' . $this->record->alquiler->departamento->numero_departamento,
+                        'Eliminó el pago de alquiler por S/.' . number_format($this->record->monto_pagado, 2) . ' del departamento ' . $this->record->alquiler->departamento->numero_departamento . ' (Usuario: ' . $usuarioNombre . ')',
                         [
                             'pago_id' => $this->record->id_pago_alquiler,
                             'alquiler_id' => $this->record->id_alquiler,
@@ -55,7 +56,8 @@ class EditPagosAlquiler extends EditRecord
                             'monto_pagado' => $this->record->monto_pagado,
                             'fecha_pago' => $this->record->fecha_pago->format('Y-m-d'),
                             'mes_correspondiente' => $this->record->mes_correspondiente,
-                            'ano_correspondiente' => $this->record->ano_correspondiente
+                            'ano_correspondiente' => $this->record->ano_correspondiente,
+                            'usuario_nombre' => $usuarioNombre,
                         ]
                     );
                 }),
@@ -64,10 +66,11 @@ class EditPagosAlquiler extends EditRecord
 
     protected function afterSave(): void
     {
+        $usuarioNombre = auth()->user()?->name ?? '---';
         // Registrar la edición en el log
         LogActividad::registrar(
             'Pagos Alquiler',
-            'Editó el pago de alquiler por S/. ' . number_format($this->record->monto_pagado, 2) . ' del departamento ' . $this->record->alquiler->departamento->numero_departamento,
+            'Editó el pago de alquiler por S/. ' . number_format($this->record->monto_pagado, 2) . ' del departamento ' . $this->record->alquiler->departamento->numero_departamento . ' (Usuario: ' . $usuarioNombre . ')',
             [
                 'pago_id' => $this->record->id_pago_alquiler,
                 'alquiler_id' => $this->record->id_alquiler,
@@ -77,7 +80,8 @@ class EditPagosAlquiler extends EditRecord
                 'monto_pagado' => $this->record->monto_pagado,
                 'fecha_pago' => $this->record->fecha_pago->format('Y-m-d'),
                 'mes_correspondiente' => $this->record->mes_correspondiente,
-                'ano_correspondiente' => $this->record->ano_correspondiente
+                'ano_correspondiente' => $this->record->ano_correspondiente,
+                'usuario_nombre' => $usuarioNombre,
             ]
         );
     }
