@@ -35,7 +35,7 @@ class CreatePagosAlquiler extends CreateRecord
     public float $totalGenerado = 0;
     // vARIABLE PAAR VER QUE LA VISTA MOBILE SALE
     // SI ES FALSE, NO SALE EN MOBILE VIEW
-    public bool $useResponsiveMobileView = true;
+    public bool $useResponsiveMobileView = false;
     public string $mobileListadoTab = 'abonos';
     public string $mobilePeriodoSeleccionado = 'hoy';
     public string $mobileTipoFecha = 'created_at';
@@ -50,9 +50,21 @@ class CreatePagosAlquiler extends CreateRecord
     public $mobileFoto2Upload = null;
     public $mobileFoto3Upload = null;
 
+    protected function isMobileUserAgentRequest(): bool
+    {
+        $ua = request()->userAgent();
+        return is_string($ua) && preg_match('/Mobile|Android|iPhone|iPad|iPod/i', $ua);
+    }
+
     public function mount(): void
     {
         parent::mount();
+
+        if (! $this->useResponsiveMobileView && $this->isMobileUserAgentRequest()) {
+            $this->redirect($this->getResource()::getUrl('index'));
+            return;
+        }
+
         $this->currentRutaId = Session::get('selected_ruta_id');
 
         $this->initMobileDefaults();
