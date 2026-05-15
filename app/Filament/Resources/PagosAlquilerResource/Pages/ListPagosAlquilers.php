@@ -7,6 +7,7 @@ use App\Filament\Widgets\PagosAlquilerWebSocketWidget;
 use App\Filament\Widgets\PagosAlquilerFiltroFechaWidget;
 use App\Http\Livewire\Traits\RouteValidation;
 use Filament\Pages\Actions;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use Illuminate\Database\Eloquent\Builder;
 use Carbon\Carbon;
@@ -93,6 +94,16 @@ class ListPagosAlquilers extends ListRecords
 
     public function editarPagoDesdeListado(int $pagoId): void
     {
+        $user = auth()->user();
+        $pago = \App\Models\PagoAlquiler::query()->with('alquiler')->find($pagoId);
+        if (!$user || !$pago || !$user->can('update', $pago)) {
+            Notification::make()
+                ->title('No tienes permiso para editar')
+                ->danger()
+                ->send();
+            return;
+        }
+
         $returnUrl = $this->getResource()::getUrl('index') . '?' . http_build_query([
             'pa_restore' => 1,
             'pa_edificio' => $this->edificioSeleccionado,

@@ -7,10 +7,13 @@ use App\Models\LogActividad;
 use App\Models\Alquiler;
 use App\Models\PagoAlquiler;
 use Filament\Pages\Actions;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Support\Facades\Session;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
+use Livewire\TemporaryUploadedFile;
 
 class CreatePagosAlquiler extends CreateRecord
 {
@@ -30,11 +33,398 @@ class CreatePagosAlquiler extends CreateRecord
     public ?array $garantiaData = null;
     public float $totalAbonos = 0;
     public float $totalGenerado = 0;
+    // vARIABLE PAAR VER QUE LA VISTA MOBILE SALE
+    // SI ES FALSE, NO SALE EN MOBILE VIEW
+    public bool $useResponsiveMobileView = true;
+    public string $mobileListadoTab = 'abonos';
+    public string $mobilePeriodoSeleccionado = 'hoy';
+    public string $mobileTipoFecha = 'created_at';
+    public string $mobileDesde = '';
+    public string $mobileHasta = '';
+    public bool $mobileFiltrarAlquilerSeleccionado = false;
+    public bool $mobileViewerOpen = false;
+    public array $mobileViewerItems = [];
+    public bool $mobileConfirmDeleteOpen = false;
+    public ?int $mobilePagoAEliminarId = null;
+    public $mobileFoto1Upload = null;
+    public $mobileFoto2Upload = null;
+    public $mobileFoto3Upload = null;
 
     public function mount(): void
     {
         parent::mount();
         $this->currentRutaId = Session::get('selected_ruta_id');
+
+        $this->initMobileDefaults();
+
+        $sessionAlquilerId = session()->get('pa_create_selected_alquiler_id');
+        if (is_numeric($sessionAlquilerId) && (int) $sessionAlquilerId > 0 && !data_get($this->data, 'id_alquiler')) {
+            data_set($this->data, 'id_alquiler', (int) $sessionAlquilerId);
+            $this->handleAlquilerChanged((int) $sessionAlquilerId);
+        }
+    }
+
+    public function initMobileDefaults(): void
+    {
+        $rawFecha = data_get($this->data, 'fecha_pago');
+        if ($rawFecha) {
+            data_set($this->data, 'fecha_pago', Carbon::parse($rawFecha)->format('Y-m-d'));
+        } else {
+            data_set($this->data, 'fecha_pago', now()->format('Y-m-d'));
+        }
+        if (!data_get($this->data, 'metodo_pago')) {
+            data_set($this->data, 'metodo_pago', 'efectivo');
+        }
+        if (!data_get($this->data, 'mes_correspondiente')) {
+            data_set($this->data, 'mes_correspondiente', (int) now()->month);
+        }
+        if (!data_get($this->data, 'ano_correspondiente')) {
+            data_set($this->data, 'ano_correspondiente', (int) now()->year);
+        }
+        if (!data_get($this->data, 'tipo_pago')) {
+            data_set($this->data, 'tipo_pago', 'alquiler');
+        }
+        if (data_get($this->data, 'monto_pagado') === null || data_get($this->data, 'monto_pagado') === '') {
+            data_set($this->data, 'monto_pagado', 0);
+        }
+
+        $today = now()->format('Y-m-d');
+        if (!$this->mobilePeriodoSeleccionado) {
+            $this->mobilePeriodoSeleccionado = 'hoy';
+        }
+        $allowedTipoFecha = ['created_at', 'fecha_pago'];
+        if (!in_array($this->mobileTipoFecha, $allowedTipoFecha, true)) {
+            $this->mobileTipoFecha = 'created_at';
+        }
+        if (!$this->mobileDesde) {
+            $this->mobileDesde = $today;
+        }
+        if (!$this->mobileHasta) {
+            $this->mobileHasta = $today;
+        }
+
+        if (!is_bool($this->mobileFiltrarAlquilerSeleccionado)) {
+            $this->mobileFiltrarAlquilerSeleccionado = false;
+        }
+
+        $currentAlquilerId = data_get($this->data, 'id_alquiler');
+        if (is_numeric($currentAlquilerId) && (int) $currentAlquilerId > 0) {
+            $this->selectedAlquilerId = (int) $currentAlquilerId;
+            $this->mobileFiltrarAlquilerSeleccionado = true;
+        }
+    }
+
+    public function updatedMobilePeriodoSeleccionado($value): void
+    {
+        $allowed = ['hoy', 'ayer', 'ultimos_7', 'mes_actual', 'personalizado'];
+        $periodo = in_array((string) $value, $allowed, true) ? (string) $value : 'hoy';
+        $this->mobilePeriodoSeleccionado = $periodo;
+
+        $today = now();
+        if ($periodo === 'hoy') {
+            $this->mobileDesde = $today->format('Y-m-d');
+            $this->mobileHasta = $today->format('Y-m-d');
+            return;
+        }
+        if ($periodo === 'ayer') {
+            $y = $today->copy()->subDay();
+            $this->mobileDesde = $y->format('Y-m-d');
+            $this->mobileHasta = $y->format('Y-m-d');
+            return;
+        }
+        if ($periodo === 'ultimos_7') {
+            $this->mobileDesde = $today->copy()->subDays(6)->format('Y-m-d');
+            $this->mobileHasta = $today->format('Y-m-d');
+            return;
+        }
+        if ($periodo === 'mes_actual') {
+            $this->mobileDesde = $today->copy()->startOfMonth()->format('Y-m-d');
+            $this->mobileHasta = $today->format('Y-m-d');
+            return;
+        }
+        if ($periodo === 'personalizado') {
+            if (!$this->mobileDesde) {
+                $this->mobileDesde = $today->format('Y-m-d');
+            }
+            if (!$this->mobileHasta) {
+                $this->mobileHasta = $today->format('Y-m-d');
+            }
+        }
+    }
+
+    public function updatedMobileDesde($value): void
+    {
+        if ($this->mobilePeriodoSeleccionado !== 'personalizado') {
+            $this->mobilePeriodoSeleccionado = 'personalizado';
+        }
+    }
+
+    public function updatedMobileHasta($value): void
+    {
+        if ($this->mobilePeriodoSeleccionado !== 'personalizado') {
+            $this->mobilePeriodoSeleccionado = 'personalizado';
+        }
+    }
+
+    public function resetMobileListadoFilters(): void
+    {
+        $this->mobilePeriodoSeleccionado = 'hoy';
+        $this->mobileTipoFecha = 'created_at';
+        $today = now()->format('Y-m-d');
+        $this->mobileDesde = $today;
+        $this->mobileHasta = $today;
+        $this->mobileFiltrarAlquilerSeleccionado = false;
+    }
+
+    public function create(bool $another = false): void
+    {
+        $this->dispatchBrowserEvent('mobile-pago-submit-started');
+
+        try {
+            parent::create($another);
+        } finally {
+            $this->dispatchBrowserEvent('mobile-pago-submit-finished');
+        }
+    }
+
+    public function updatedDataIdAlquiler($value): void
+    {
+        $alquilerId = is_numeric($value) ? (int) $value : null;
+        if (!$alquilerId) {
+            $this->selectedAlquilerId = null;
+            $this->mobileFiltrarAlquilerSeleccionado = false;
+            $this->pagosMensuales = [];
+            $this->detallesPagos = [];
+            $this->garantiaData = null;
+            $this->totalAbonos = 0;
+            $this->totalGenerado = 0;
+            return;
+        }
+
+        $this->mobileFiltrarAlquilerSeleccionado = true;
+        $this->handleAlquilerChanged($alquilerId);
+    }
+
+    public function updatedDataEsGarantia($value): void
+    {
+        $isGarantia = (bool) $value;
+        data_set($this->data, 'tipo_pago', $isGarantia ? 'garantia' : 'alquiler');
+
+        if (!$isGarantia) {
+            return;
+        }
+
+        $fechaPago = data_get($this->data, 'fecha_pago');
+        if (!$fechaPago) {
+            return;
+        }
+
+        $fecha = Carbon::parse($fechaPago);
+        data_set($this->data, 'mes_correspondiente', (int) $fecha->month);
+        data_set($this->data, 'ano_correspondiente', (int) $fecha->year);
+    }
+
+    public function updatedDataFechaPago($value): void
+    {
+        if ($value) {
+            try {
+                data_set($this->data, 'fecha_pago', Carbon::parse($value)->format('Y-m-d'));
+            } catch (\Throwable $e) {
+            }
+        }
+
+        $tipo = (string) (data_get($this->data, 'tipo_pago') ?? 'alquiler');
+        if ($tipo !== 'garantia' || !$value) {
+            return;
+        }
+
+        $fecha = Carbon::parse($value);
+        data_set($this->data, 'mes_correspondiente', (int) $fecha->month);
+        data_set($this->data, 'ano_correspondiente', (int) $fecha->year);
+    }
+
+    public function incrementMontoPago(float $step = 10): void
+    {
+        $current = (float) (data_get($this->data, 'monto_pagado') ?? 0);
+        data_set($this->data, 'monto_pagado', $current + $step);
+    }
+
+    public function decrementMontoPago(float $step = 10): void
+    {
+        $current = (float) (data_get($this->data, 'monto_pagado') ?? 0);
+        $next = $current - $step;
+        if ($next < 0) {
+            $next = 0;
+        }
+        data_set($this->data, 'monto_pagado', $next);
+    }
+
+    public function setMobileListadoTab(string $tab): void
+    {
+        $this->mobileListadoTab = in_array($tab, ['abonos', 'alquileres'], true) ? $tab : 'abonos';
+    }
+
+    public function toggleMobileFiltrarAlquilerSeleccionado(): void
+    {
+        $this->mobileFiltrarAlquilerSeleccionado = ! $this->mobileFiltrarAlquilerSeleccionado;
+    }
+
+    public function getMobilePagosListadoProperty()
+    {
+        $rutaId = $this->currentRutaId ?: Session::get('selected_ruta_id');
+        $selectedAlquilerId = (int) (data_get($this->data, 'id_alquiler') ?? $this->selectedAlquilerId ?? 0);
+
+        $desde = $this->mobileDesde ?: now()->format('Y-m-d');
+        $hasta = $this->mobileHasta ?: $desde;
+
+        try {
+            $desde = Carbon::parse($desde)->format('Y-m-d');
+        } catch (\Throwable $e) {
+            $desde = now()->format('Y-m-d');
+        }
+
+        try {
+            $hasta = Carbon::parse($hasta)->format('Y-m-d');
+        } catch (\Throwable $e) {
+            $hasta = $desde;
+        }
+
+        if ($desde > $hasta) {
+            $tmp = $desde;
+            $desde = $hasta;
+            $hasta = $tmp;
+        }
+
+        $tipoFecha = $this->mobileTipoFecha === 'created_at' ? 'created_at' : 'fecha_pago';
+
+        $query = PagoAlquiler::query()
+            ->with(['alquiler.departamento.edificio', 'alquiler.inquilino', 'usuarioRegistro'])
+            ->when($rutaId, function ($q) use ($rutaId) {
+                $q->whereHas('alquiler.departamento', function ($dq) use ($rutaId) {
+                    $dq->where('id_ruta', $rutaId);
+                });
+            })
+            ->when($selectedAlquilerId > 0, fn ($q) => $q->where('id_alquiler', $selectedAlquilerId))
+            ->whereDate($tipoFecha, '>=', $desde)
+            ->whereDate($tipoFecha, '<=', $hasta)
+            ->orderByDesc($tipoFecha)
+            ->orderByDesc('id_pago_alquiler');
+
+        return $query->limit(60)->get();
+    }
+
+    public function getMobileAlquileresListadoProperty()
+    {
+        $rutaId = $this->currentRutaId ?: Session::get('selected_ruta_id');
+
+        $inquilinoId = null;
+        $selectedAlquilerId = (int) (data_get($this->data, 'id_alquiler') ?? $this->selectedAlquilerId ?? 0);
+        if ($selectedAlquilerId) {
+            $alquiler = Alquiler::query()->select(['id_alquiler', 'id_cliente_alquiler'])->find($selectedAlquilerId);
+            $inquilinoId = $alquiler?->id_cliente_alquiler;
+        }
+
+        if (!$inquilinoId) {
+            return collect();
+        }
+
+        return Alquiler::query()
+            ->with(['departamento.edificio', 'inquilino'])
+            ->when($inquilinoId, fn ($q) => $q->where('id_cliente_alquiler', $inquilinoId))
+            ->orderByDesc('id_alquiler')
+            ->limit(60)
+            ->get();
+    }
+
+    public function editMobilePago(int $pagoId): void
+    {
+        $user = auth()->user();
+        $pago = PagoAlquiler::query()->with('alquiler')->find($pagoId);
+        if (!$user || !$pago || !$user->can('update', $pago)) {
+            Notification::make()
+                ->title('No tienes permiso para editar')
+                ->danger()
+                ->send();
+            return;
+        }
+
+        $returnUrl = request()->fullUrl();
+        session()->put('pagos_alquiler_return_url', $returnUrl);
+
+        $this->redirect($this->getResource()::getUrl('edit', [
+            'record' => $pagoId,
+        ]));
+    }
+
+    public function openMobilePagoFotos(int $pagoId): void
+    {
+        $user = auth()->user();
+        $pago = PagoAlquiler::query()->find($pagoId);
+        if (!$user || !$pago || !$user->can('view', $pago)) {
+            $this->mobileViewerItems = [];
+            $this->mobileViewerOpen = false;
+            return;
+        }
+
+        $items = collect([
+            $pago->foto_1_path,
+            $pago->foto_2_path,
+            $pago->foto_3_path,
+        ])->filter()->values()->map(fn ($path) => asset('storage/' . $path))->all();
+
+        $this->mobileViewerItems = $items;
+        $this->mobileViewerOpen = count($items) > 0;
+    }
+
+    public function closeMobilePagoFotos(): void
+    {
+        $this->mobileViewerOpen = false;
+        $this->mobileViewerItems = [];
+    }
+
+    public function confirmDeleteMobilePago(int $pagoId): void
+    {
+        $user = auth()->user();
+        $pago = PagoAlquiler::query()->with('alquiler')->find($pagoId);
+        if (!$user || !$pago || !$user->can('delete', $pago)) {
+            Notification::make()
+                ->title('No tienes permiso para borrar')
+                ->danger()
+                ->send();
+            return;
+        }
+
+        $this->mobilePagoAEliminarId = $pagoId;
+        $this->mobileConfirmDeleteOpen = true;
+    }
+
+    public function cancelDeleteMobilePago(): void
+    {
+        $this->mobilePagoAEliminarId = null;
+        $this->mobileConfirmDeleteOpen = false;
+    }
+
+    public function deleteMobilePago(): void
+    {
+        $pagoId = $this->mobilePagoAEliminarId;
+        if ($pagoId) {
+            $user = auth()->user();
+            $pago = PagoAlquiler::query()->with('alquiler')->find($pagoId);
+            if (!$user || !$pago || !$user->can('delete', $pago)) {
+                $this->cancelDeleteMobilePago();
+                Notification::make()
+                    ->title('No tienes permiso para borrar')
+                    ->danger()
+                    ->send();
+                return;
+            }
+
+            $pago->delete();
+        }
+
+        $this->mobilePagoAEliminarId = null;
+        $this->mobileConfirmDeleteOpen = false;
+        $this->emitSelf('$refresh');
     }
 
     protected function afterCreate(): void
@@ -76,7 +466,42 @@ class CreatePagosAlquiler extends CreateRecord
         }
         $data['id_ruta'] = $rutaId;
 
+        $monto = (float) ($data['monto_pagado'] ?? 0);
+        if ($monto <= 0) {
+            throw ValidationException::withMessages([
+                'data.monto_pagado' => 'El monto debe ser mayor a 0.',
+            ]);
+        }
+
+        foreach (['foto_1_path', 'foto_2_path', 'foto_3_path'] as $key) {
+            $file = $data[$key] ?? null;
+            if ($file instanceof TemporaryUploadedFile) {
+                $data[$key] = $file->store('pagos_alquiler/fotos', 'public');
+            }
+        }
+
+        if ($this->mobileFoto1Upload instanceof TemporaryUploadedFile) {
+            $data['foto_1_path'] = $this->mobileFoto1Upload->store('pagos_alquiler/fotos', 'public');
+        }
+        if ($this->mobileFoto2Upload instanceof TemporaryUploadedFile) {
+            $data['foto_2_path'] = $this->mobileFoto2Upload->store('pagos_alquiler/fotos', 'public');
+        }
+        if ($this->mobileFoto3Upload instanceof TemporaryUploadedFile) {
+            $data['foto_3_path'] = $this->mobileFoto3Upload->store('pagos_alquiler/fotos', 'public');
+        }
+
         return $data;
+    }
+
+    public function clearMobileFoto(int $slot): void
+    {
+        if ($slot === 1) {
+            $this->mobileFoto1Upload = null;
+        } elseif ($slot === 2) {
+            $this->mobileFoto2Upload = null;
+        } elseif ($slot === 3) {
+            $this->mobileFoto3Upload = null;
+        }
     }
 
     protected function getCreatedNotificationTitle(): ?string
@@ -154,56 +579,35 @@ class CreatePagosAlquiler extends CreateRecord
 
     public function handleAlquilerChanged($alquilerId)
     {
-        Log::info("HandleAlquilerChanged llamado con alquilerId: " . $alquilerId);
-        Log::info("Tipo de alquilerId: " . gettype($alquilerId));
-        Log::info("selectedAlquilerId antes en handleAlquilerChanged: " . $this->selectedAlquilerId);
-
         $this->selectedAlquilerId = (int) $alquilerId;
-        Log::info("selectedAlquilerId después en handleAlquilerChanged: " . $this->selectedAlquilerId);
 
         $this->loadResumenData($alquilerId);
-
-        Log::info("HandleAlquilerChanged completado");
     }
 
     public function loadResumenData($alquilerId)
     {
-        Log::info("LoadResumenData llamado con alquilerId: " . $alquilerId);
-        Log::info("selectedAlquilerId antes: " . $this->selectedAlquilerId);
-
         if (!$alquilerId) {
             $this->selectedAlquilerId = null;
             $this->pagosMensuales = [];
             $this->detallesPagos = [];
             $this->garantiaData = null;
             $this->totalAbonos = 0;
-            Log::info("AlquilerId vacío, limpiando datos");
             return;
         }
 
         // Asegurar que selectedAlquilerId se actualice
         $this->selectedAlquilerId = (int) $alquilerId;
-        Log::info("selectedAlquilerId actualizado a: " . $this->selectedAlquilerId);
 
         $alquiler = Alquiler::with(['departamento.edificio', 'inquilino', 'pagos'])
             ->find($alquilerId);
 
         if (!$alquiler) {
-            Log::error("No se encontró alquiler con ID: " . $alquilerId);
             return;
         }
-
-        Log::info("Alquiler encontrado: " . $alquiler->id_alquiler . " - Departamento: " . $alquiler->departamento->numero_departamento);
 
         $this->loadPagosMensuales($alquiler);
         $this->loadGarantiaData($alquiler);
         $this->loadDetallesPagos($alquiler);
-
-        Log::info("Datos cargados - Pagos mensuales: " . count($this->pagosMensuales) . ", Detalles: " . count($this->detallesPagos) . ", Total abonos: " . $this->totalAbonos);
-        Log::info("selectedAlquilerId final: " . $this->selectedAlquilerId);
-
-        // Forzar actualización del componente
-        $this->emit('refreshComponent');
     }
 
     private function loadGarantiaData($alquiler)

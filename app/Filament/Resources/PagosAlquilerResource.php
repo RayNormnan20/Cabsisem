@@ -405,6 +405,7 @@ class PagosAlquilerResource extends Resource
                     ->icon('heroicon-o-pencil-alt')
                     ->color('primary')
                     ->size('lg')
+                    ->visible(fn ($record) => auth()->user()?->can('update', $record) ?? false)
                     ->action(function ($record, $livewire) {
                         if (method_exists($livewire, 'editarPagoDesdeListado')) {
                             $livewire->editarPagoDesdeListado((int) $record->id_pago_alquiler);
@@ -425,6 +426,7 @@ class PagosAlquilerResource extends Resource
                     ->color(fn($record) => ($record->foto_1_path || $record->foto_2_path || $record->foto_3_path) ? 'primary' : 'gray')
                     ->size('sm')
                     ->button()
+                    ->visible(fn ($record) => auth()->user()?->can('view', $record) ?? false)
                     ->modalHeading('Fotos del Pago de Alquiler')
                     ->modalContent(function ($record) {
                         $fotos = collect([
@@ -474,7 +476,7 @@ HTML;
                     ->modalSubheading('¿Estás seguro de que deseas eliminar este pago de alquiler? Esta acción no se puede deshacer.')
                     ->modalButton('Sí, eliminar')
                     ->successNotificationTitle('Pago eliminado')
-                    ->visible(fn () => auth()->user()->can('Eliminar Pagos Alquiler')),
+                    ->visible(fn ($record) => auth()->user()?->can('delete', $record) ?? false),
             ])
             ->bulkActions([])
             ->defaultSort('fecha_pago', 'desc');

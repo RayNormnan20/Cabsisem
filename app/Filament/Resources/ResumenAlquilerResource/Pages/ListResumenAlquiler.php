@@ -56,6 +56,25 @@ class ListResumenAlquiler extends ListRecords
     {
         $this->validateAndCorrectSelectedRoute();
         parent::mount();
+
+        $qCreateAlquilerId = request()->query('pa_create_alquiler_id');
+        if (is_numeric($qCreateAlquilerId)) {
+            session()->put('pa_create_selected_alquiler_id', (int) $qCreateAlquilerId);
+        }
+
+        $qEdificioId = request()->query('edificio_id');
+        $qDepartamentoId = request()->query('departamento_id');
+        if (is_numeric($qEdificioId) && is_numeric($qDepartamentoId)) {
+            session()->put('resumen_alquiler_selected', [
+                'edificio_id' => (int) $qEdificioId,
+                'departamento_id' => (int) $qDepartamentoId,
+            ]);
+
+            $this->redirect(ResumenAlquilerResource::getUrl('index'));
+
+            return;
+        }
+
         $sessionSelected = session()->pull('resumen_alquiler_selected');
         if (is_array($sessionSelected)) {
             $edificioId = $sessionSelected['edificio_id'] ?? null;

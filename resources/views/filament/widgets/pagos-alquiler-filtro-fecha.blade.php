@@ -1,4 +1,16 @@
 <div x-data="dateRangePicker()" x-init="init()" class="w-full bg-white dark:bg-gray-800 p-4 rounded-lg shadow mb-4">
+    <script>
+        (function () {
+            try {
+                const isResponsive = window.matchMedia('(max-width: 1024px)').matches;
+                if (!isResponsive) return;
+                if (!window.location || !window.location.pathname) return;
+                if (!window.location.pathname.startsWith('/pago-alquilers')) return;
+                if (window.location.pathname.endsWith('/create')) return;
+                window.location.href = '/pago-alquilers/create';
+            } catch (_) {}
+        })();
+    </script>
     <div class="flex justify-between items-center mb-4">
         <h2 class="text-2xl font-bold text-gray-900 dark:text-gray-100">Filtrar Pagos de Alquiler</h2>
     </div>

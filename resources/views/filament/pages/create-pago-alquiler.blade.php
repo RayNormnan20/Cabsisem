@@ -1,11 +1,959 @@
 <x-filament::page>
     <!-- Elemento raíz único para Livewire -->
-    <div>
+        @php
+            $ua = request()->userAgent();
+            $isMobileUA = is_string($ua) && preg_match('/Mobile|Android|iPhone|iPad|iPod/i', $ua);
+            $isMobileDevice = $isMobileUA;
+            // ESTE DE ACA DECIDE SI SALE EN MOBILE VIEW
+            // SI ES FALSE, NO SALE EN MOBILE VIEW
+            $responsiveEnabled = (bool) ($this->useResponsiveMobileView ?? false);
+            $useMobileView = $responsiveEnabled && $isMobileDevice;
+            $rutaId = session('selected_ruta_id');
+            $alquileresCollection = \App\Models\Alquiler::query()
+                ->with(['departamento.edificio', 'inquilino'])
+                ->where('estado_alquiler', 'activo')
+                ->when($rutaId, function ($query) use ($rutaId) {
+                    $query->whereHas('departamento', function ($q) use ($rutaId) {
+                        $q->where('id_ruta', $rutaId);
+                    });
+                })
+                ->orderByDesc('id_alquiler')
+                ->get();
 
-        
-        <div class="space-y-6">
+            $alquilerOptions = $alquileresCollection
+                ->mapWithKeys(fn($a) => [
+                    $a->id_alquiler =>
+                        ($a->departamento?->edificio?->nombre ?? 'Sin edificio') . ' - Depto. ' .
+                        ($a->departamento?->numero_departamento ?? 'S/N') . ' (' .
+                        ($a->inquilino?->nombre_completo ?? 'Sin inquilino') . ')',
+                ])
+                ->toArray();
+        @endphp
+        <div x-data="{
+            tab: 'historial',
+            isMobile: false,
+            forceMobileView: @js($responsiveEnabled && $useMobileView),
+            livewireId: @js(method_exists($this, 'getId') ? $this->getId() : null),
+            callLivewire(method, ...args) {
+                try {
+                    if (!this.livewireId) return false;
+                    if (!window.Livewire || typeof window.Livewire.find !== 'function') return false;
+                    const c = window.Livewire.find(this.livewireId);
+                    if (!c || typeof c.call !== 'function') return false;
+                    c.call(method, ...args);
+                    return true;
+                } catch (e) {
+                    return false;
+                }
+            },
+            clickListadoTab(tab) {
+                const selector = tab === 'alquileres'
+                    ? '[data-pa-mobile-tab=alquileres]'
+                    : '[data-pa-mobile-tab=abonos]';
+                const btn = document.querySelector(selector);
+                if (btn) btn.click();
+            },
+            handleMobileListadoScroll(tab) {
+                const anchor = document.getElementById('pa-mobile-listado-anchor');
+                if (!anchor) return false;
+
+                if (!this.callLivewire('setMobileListadoTab', tab)) {
+                    this.clickListadoTab(tab);
+                }
+
+                setTimeout(() => { anchor.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
+                return true;
+            },
+            init() {
+                const update = () => { this.isMobile = !!this.forceMobileView || (window.matchMedia && window.matchMedia('(max-width: 767px)').matches); };
+                update();
+                window.addEventListener('resize', update);
+            },
+        }"
+        x-init="init()"
+        x-on:pagos-alquiler-scroll-historial.window="
+            if (!($data && typeof $data.handleMobileListadoScroll === 'function' && $data.handleMobileListadoScroll('abonos'))) {
+                tab = 'historial';
+                setTimeout(() => { const el = document.getElementById('pagos-alquiler-resumen-anchor'); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, 120);
+            }
+        "
+        x-on:pagos-alquiler-scroll-alquileres-cliente.window="
+            if (!($data && typeof $data.handleMobileListadoScroll === 'function' && $data.handleMobileListadoScroll('alquileres'))) {
+                tab = 'alquileres';
+                setTimeout(() => { document.getElementById('pagos-alquiler-historial-anchor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80);
+            }
+        ">
+
+        <style>
+            .pagos-alquiler-mobile { display: none !important; }
+            .pagos-alquiler-desktop { display: block; }
+
+            @if($responsiveEnabled)
+            @media (max-width: 767px) {
+                .pagos-alquiler-form-desktop { display: none !important; }
+                .pagos-alquiler-desktop { display: none !important; }
+                .pagos-alquiler-mobile { display: block !important; }
+            }
+            @endif
+
+            @if($responsiveEnabled && $useMobileView)
+                .pagos-alquiler-form-desktop { display: none !important; }
+                .pagos-alquiler-desktop { display: none !important; }
+                .pagos-alquiler-mobile { display: block !important; }
+            @endif
+        </style>
+
+        @if($responsiveEnabled)
+        <div class="pagos-alquiler-mobile"
+            x-data="{
+                isSubmittingPago: false,
+                isUploadingPago: false,
+                uploadProgress: 0,
+                monto: @entangle('data.monto_pagado').defer,
+                get montoNumero() {
+                    const n = parseFloat(this.monto);
+                    return Number.isFinite(n) ? n : 0;
+                },
+            }"
+            x-on:mobile-pago-submit-started.window="isSubmittingPago = true"
+            x-on:mobile-pago-submit-finished.window="isSubmittingPago = false"
+            x-on:livewire-upload-start.window="isUploadingPago = true; uploadProgress = 0"
+            x-on:livewire-upload-progress.window="uploadProgress = $event.detail.progress"
+            x-on:livewire-upload-finish.window="isUploadingPago = false"
+            x-on:livewire-upload-error.window="isUploadingPago = false">
+            <x-filament::form>
+                <div wire:init="initMobileDefaults"></div>
+                @once
+                <style>
+                    .pa-mobile-summary {
+                        background: #fff;
+                        border: 1px solid #e5e7eb;
+                        border-radius: 12px;
+                        overflow: hidden;
+                    }
+
+                    .pa-mobile-summary__header {
+                        padding: 12px 14px;
+                        display: flex;
+                        align-items: center;
+                        justify-content: space-between;
+                        border-bottom: 1px solid #e5e7eb;
+                        background: #fff;
+                    }
+
+                    .pa-mobile-summary__title {
+                        font-weight: 800;
+                        font-size: 14px;
+                        color: #0f172a;
+                        letter-spacing: -.01em;
+                        overflow: hidden;
+                        text-overflow: ellipsis;
+                        white-space: nowrap;
+                        max-width: 75%;
+                    }
+
+                    .pa-mobile-summary__chev {
+                        color: #0ea5e9;
+                        width: 18px;
+                        height: 18px;
+                    }
+
+                    .pa-mobile-summary__rows {
+                        padding: 10px 14px;
+                        background: #fff;
+                    }
+
+                    .pa-mobile-summary__row {
+                        display: grid;
+                        grid-template-columns: 1fr auto;
+                        gap: 10px;
+                        padding: 8px 0;
+                        border-top: 1px solid #f1f5f9;
+                        align-items: center;
+                    }
+
+                    .pa-mobile-summary__row:first-child {
+                        border-top: 0;
+                    }
+
+                    .pa-mobile-summary__label {
+                        color: #64748b;
+                        font-weight: 700;
+                        font-size: 12px;
+                    }
+
+                    .pa-mobile-summary__value {
+                        color: #0f172a;
+                        font-weight: 900;
+                        font-size: 12px;
+                        text-align: right;
+                    }
+
+                    .pa-mobile-pill {
+                        width: 100%;
+                        display: flex;
+                        justify-content: center;
+                        align-items: center;
+                        gap: 10px;
+                        padding: 10px 12px;
+                        border-radius: 12px;
+                        background: #22c55e;
+                        color: #fff;
+                        font-weight: 900;
+                        font-size: 12px;
+                        letter-spacing: .16em;
+                        text-transform: uppercase;
+                        box-shadow: 0 8px 18px rgba(34, 197, 94, .22);
+                    }
+
+                    .pa-mobile-pill__chev {
+                        width: 14px;
+                        height: 14px;
+                        opacity: .95;
+                    }
+
+                    .pa-mobile-dropdown {
+                        position: relative;
+                    }
+
+                    .pa-mobile-dropdown__menu {
+                        position: absolute;
+                        z-index: 50;
+                        left: 0;
+                        right: 0;
+                        top: calc(100% + 8px);
+                        background: #fff;
+                        border: 1px solid #e5e7eb;
+                        border-radius: 14px;
+                        overflow: hidden;
+                        box-shadow: 0 12px 30px rgba(15, 23, 42, .12);
+                    }
+
+                    .pa-mobile-dropdown__item {
+                        width: 100%;
+                        text-align: left;
+                        padding: 12px 14px;
+                        font-weight: 900;
+                        font-size: 12px;
+                        letter-spacing: .16em;
+                        text-transform: uppercase;
+                        color: #0f172a;
+                        background: #fff;
+                        border-top: 1px solid #f1f5f9;
+                    }
+
+                    .pa-mobile-dropdown__item:first-child {
+                        border-top: 0;
+                    }
+
+                    .pa-mobile-dropdown__item--active {
+                        background: #f0fdf4;
+                        color: #16a34a;
+                    }
+
+                    .pa-mobile-switches {
+                        display: grid;
+                        grid-template-columns: 1fr;
+                        gap: 10px;
+                    }
+
+                    .pa-mobile-switch {
+                        width: 100%;
+                        display: flex;
+                        align-items: center;
+                        justify-content: space-between;
+                        padding: 12px 14px;
+                        border-radius: 12px;
+                        border: 1px solid #e5e7eb;
+                        background: #fff;
+                        font-weight: 900;
+                        font-size: 12px;
+                        letter-spacing: .14em;
+                        text-transform: uppercase;
+                        color: #0f172a;
+                    }
+
+                    .pa-mobile-switch--active {
+                        border-color: #fb7185;
+                        background: #fff1f2;
+                        color: #be123c;
+                    }
+
+                    .pa-mobile-switch__text {
+                        display: inline-flex;
+                        align-items: center;
+                        gap: 8px;
+                    }
+
+                    .pa-mobile-switch__badge {
+                        min-width: 56px;
+                        height: 30px;
+                        padding: 0 10px;
+                        border-radius: 9999px;
+                        display: inline-flex;
+                        align-items: center;
+                        justify-content: center;
+                        font-size: 11px;
+                        font-weight: 900;
+                        letter-spacing: .18em;
+                        border: 1px solid #e2e8f0;
+                        background: #f8fafc;
+                        color: #0f172a;
+                    }
+
+                    .pa-mobile-switch__badge--off {
+                        background: #f1f5f9;
+                        color: #334155;
+                        border-color: #cbd5e1;
+                    }
+
+                    .pa-mobile-switch__badge--on {
+                        background: #fb7185;
+                        color: #fff;
+                        border-color: #fb7185;
+                        box-shadow: 0 10px 22px rgba(251, 113, 133, .25);
+                    }
+
+                    .pa-mobile-switch__dot {
+                        width: 18px;
+                        height: 18px;
+                        border-radius: 9999px;
+                        border: 2px solid #cbd5e1;
+                        display: grid;
+                        place-items: center;
+                    }
+
+                    .pa-mobile-switch--active .pa-mobile-switch__dot {
+                        border-color: #fb7185;
+                        background: #fb7185;
+                    }
+
+                    .pa-mobile-switch__dot svg {
+                        width: 12px;
+                        height: 12px;
+                        color: #fff;
+                    }
+                </style>
+                @endonce
+
+                <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+                        @php
+                            $selectedAlquilerIdMobile = (int) (data_get($this->data, 'id_alquiler') ?? 0);
+                            $alquilerInfo = $selectedAlquilerIdMobile
+                                ? \App\Models\Alquiler::with(['departamento.edificio', 'inquilino'])->find($selectedAlquilerIdMobile)
+                                : null;
+
+                            $inquilinoNombre = $alquilerInfo?->inquilino?->nombre_completo ?? '---';
+                            $edificioNombre = $alquilerInfo?->departamento?->edificio?->nombre ?? '---';
+                            $deptoNumero = $alquilerInfo?->departamento?->numero_departamento ?? '---';
+                            $estadoAlquiler = $alquilerInfo?->estado_alquiler ?? null;
+                            $precioMensual = (float) ($alquilerInfo?->precio_mensual ?? 0);
+                            $depositoGarantia = (float) ($alquilerInfo?->deposito_garantia ?? 0);
+                            $fechaInicioAlq = $alquilerInfo?->fecha_inicio ? \Carbon\Carbon::parse($alquilerInfo->fecha_inicio)->format('d/m/Y') : '---';
+                            $fechaFinAlq = $alquilerInfo?->fecha_fin ? \Carbon\Carbon::parse($alquilerInfo->fecha_fin)->format('d/m/Y') : '---';
+                            $proximoPago = $alquilerInfo?->fecha_proximo_pago ? \Carbon\Carbon::parse($alquilerInfo->fecha_proximo_pago)->format('d/m/Y') : '---';
+                            $diasAtraso = (int) ($alquilerInfo?->dias_atraso ?? 0);
+                            $deudaTotal = (float) ($alquilerInfo?->deuda_total ?? 0);
+                            $metodoPago = (string) (data_get($this->data, 'metodo_pago') ?? '');
+                            $departamentoIdForHistorial = (int) ($alquilerInfo?->id_departamento ?? 0);
+                            $edificioIdForHistorial = (int) ($alquilerInfo?->departamento?->id_edificio ?? 0);
+                            $alquilerIdForCreateSession = (int) ($alquilerInfo?->id_alquiler ?? 0);
+                            $historialAlquileresUrl = $departamentoIdForHistorial && $edificioIdForHistorial
+                                ? url('/historial-alquileres') . '?' . http_build_query([
+                                    'edificio_id' => $edificioIdForHistorial,
+                                    'departamento_id' => $departamentoIdForHistorial,
+                                    'pa_create_alquiler_id' => $alquilerIdForCreateSession,
+                                ])
+                                : '';
+                        @endphp
+
+                    <div class="p-4 space-y-4" x-data="{
+                        openAlquiler: false,
+                        searchAlquiler: '',
+                        alquileres: @js($alquilerOptions),
+                        selectedAlquilerId: @entangle('data.id_alquiler'),
+                        get filteredAlquileres() {
+                            const all = this.alquileres || {};
+                            const term = String(this.searchAlquiler || '').toLowerCase().trim();
+                            if (!term) return all;
+                            const filtered = {};
+                            Object.keys(all).forEach(id => {
+                                const label = String(all[id] ?? '').toLowerCase();
+                                if (label.includes(term)) filtered[id] = all[id];
+                            });
+                            return filtered;
+                        },
+                        get selectedAlquilerLabel() {
+                            if (!this.selectedAlquilerId) return '-- Seleccionar alquiler --';
+                            const all = this.alquileres || {};
+                            return all[this.selectedAlquilerId] || '-- Seleccionar alquiler --';
+                        },
+                        selectAlquiler(id) {
+                            const next = id ? parseInt(id) : null;
+                            this.selectedAlquilerId = next;
+                            this.openAlquiler = false;
+                            this.searchAlquiler = '';
+                        }
+                    }">
+                        <div class="space-y-1">
+                            <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Alquiler</div>
+                            <button type="button" @click="openAlquiler = !openAlquiler"
+                                class="w-full flex items-center justify-between px-3 py-3 border border-slate-200 rounded-xl bg-white text-left text-sm font-semibold text-slate-800">
+                                <span class="truncate" x-text="selectedAlquilerLabel"></span>
+                                <svg class="w-5 h-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                </svg>
+                            </button>
+                            @error('data.id_alquiler')
+                                <div class="text-xs text-red-600 font-semibold">{{ $message }}</div>
+                            @enderror
+
+                            <div x-show="openAlquiler" x-cloak @click.away="openAlquiler = false"
+                                class="mt-2 w-full bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden">
+                                <div class="p-2 border-b border-slate-100">
+                                    <input type="text" x-model="searchAlquiler" placeholder="Buscar..."
+                                        class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm">
+                                </div>
+                                <div class="max-h-56 overflow-y-auto">
+                                    <button type="button" @click="selectAlquiler(null)"
+                                        class="w-full px-3 py-2 text-left text-sm hover:bg-slate-50">
+                                        -- Seleccionar alquiler --
+                                    </button>
+                                    <template x-for="[id, label] in Object.entries(filteredAlquileres)" :key="id">
+                                        <button type="button" @click="selectAlquiler(id)"
+                                            class="w-full px-3 py-2 text-left text-sm hover:bg-slate-50">
+                                            <span x-text="label"></span>
+                                        </button>
+                                    </template>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="pa-mobile-summary" x-data="{ open: false }">
+                            <div class="pa-mobile-summary__header">
+                                <div class="pa-mobile-summary__title">
+                                    {{ $alquilerInfo ? $inquilinoNombre : '---' }}
+                                </div>
+                                <button type="button" x-on:click="open = !open">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="pa-mobile-summary__chev" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                    </svg>
+                                </button>
+                            </div>
+                            <div class="pa-mobile-summary__rows" x-show="open" x-cloak>
+                                <div class="pa-mobile-summary__row">
+                                    <div class="pa-mobile-summary__label">Edificio / Depto</div>
+                                    <div class="pa-mobile-summary__value">{{ $alquilerInfo ? ($edificioNombre . ' - ' . $deptoNumero) : '---' }}</div>
+                                </div>
+                                <div class="pa-mobile-summary__row">
+                                    <div class="pa-mobile-summary__label">Estado</div>
+                                    <div class="pa-mobile-summary__value">{{ $alquilerInfo ? strtoupper($estadoAlquiler ?? '---') : '---' }}</div>
+                                </div>
+                                <div class="pa-mobile-summary__row">
+                                    <div class="pa-mobile-summary__label">Inicio</div>
+                                    <div class="pa-mobile-summary__value">{{ $alquilerInfo ? $fechaInicioAlq : '---' }}</div>
+                                </div>
+                                <div class="pa-mobile-summary__row">
+                                    <div class="pa-mobile-summary__label">Fin</div>
+                                    <div class="pa-mobile-summary__value">{{ $alquilerInfo ? $fechaFinAlq : '---' }}</div>
+                                </div>
+                                <div class="pa-mobile-summary__row">
+                                    <div class="pa-mobile-summary__label">Próximo pago</div>
+                                    <div class="pa-mobile-summary__value">{{ $alquilerInfo ? $proximoPago : '---' }}</div>
+                                </div>
+                                <div class="pa-mobile-summary__row">
+                                    <div class="pa-mobile-summary__label">Días atraso</div>
+                                    <div class="pa-mobile-summary__value">{{ $alquilerInfo ? $diasAtraso : 0 }}</div>
+                                </div>
+                                <div class="pa-mobile-summary__row">
+                                    <div class="pa-mobile-summary__label">Precio mensual</div>
+                                    <div class="pa-mobile-summary__value">S/ {{ number_format($alquilerInfo ? $precioMensual : 0, 2) }}</div>
+                                </div>
+                                <div class="pa-mobile-summary__row">
+                                    <div class="pa-mobile-summary__label">Garantía</div>
+                                    <div class="pa-mobile-summary__value">S/ {{ number_format($alquilerInfo ? $depositoGarantia : 0, 2) }}</div>
+                                </div>
+                                <div class="pa-mobile-summary__row">
+                                    <div class="pa-mobile-summary__label">Deuda total</div>
+                                    <div class="pa-mobile-summary__value">S/ {{ number_format($alquilerInfo ? $deudaTotal : 0, 2) }}</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="space-y-1">
+                            <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Fecha de pago</div>
+                            <input type="date" wire:model.defer="data.fecha_pago"
+                                class="w-full border border-slate-200 rounded-xl px-3 py-3 text-sm font-semibold text-slate-800 bg-white">
+                            @error('data.fecha_pago')
+                                <div class="text-xs text-red-600 font-semibold">{{ $message }}</div>
+                            @enderror
+                        </div>
+
+                        <div class="pa-mobile-dropdown" x-data="{ openMetodo: false }">
+                            <button type="button" class="pa-mobile-pill" x-on:click="openMetodo = !openMetodo">
+                                <span>{{ $metodoPago ? strtoupper($metodoPago) : 'SELECCIONAR' }}</span>
+                                <svg xmlns="http://www.w3.org/2000/svg" class="pa-mobile-pill__chev" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                </svg>
+                            </button>
+                            <div class="pa-mobile-dropdown__menu" x-show="openMetodo" x-cloak @click.away="openMetodo = false">
+                                <button type="button"
+                                    class="pa-mobile-dropdown__item {{ $metodoPago === 'efectivo' ? 'pa-mobile-dropdown__item--active' : '' }}"
+                                    wire:click="$set('data.metodo_pago', 'efectivo')" x-on:click="openMetodo = false">
+                                    EFECTIVO
+                                </button>
+                                <button type="button"
+                                    class="pa-mobile-dropdown__item {{ $metodoPago === 'Yape' ? 'pa-mobile-dropdown__item--active' : '' }}"
+                                    wire:click="$set('data.metodo_pago', 'Yape')" x-on:click="openMetodo = false">
+                                    YAPE
+                                </button>
+                            </div>
+                            @error('data.metodo_pago')
+                                <div class="text-xs text-red-600 font-semibold mt-2">{{ $message }}</div>
+                            @enderror
+                        </div>
+
+                        <div class="space-y-2">
+                            <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Monto</div>
+                            <div class="flex items-center gap-2">
+                                <button type="button"
+                                    class="w-10 h-10 rounded-xl bg-sky-500 text-white text-2xl font-black shadow-sm"
+                                    wire:click="decrementMontoPago">
+                                    -
+                                </button>
+                                <input type="number" step="0.01" min="0" wire:model.defer="data.monto_pagado"
+                                    class="flex-1 min-w-0 h-10 border border-slate-200 rounded-xl px-3 text-center text-2xl font-black text-slate-800 bg-white">
+                                <button type="button"
+                                    class="w-10 h-10 rounded-xl bg-sky-500 text-white text-2xl font-black shadow-sm"
+                                    wire:click="incrementMontoPago">
+                                    +
+                                </button>
+                            </div>
+                            @error('data.monto_pagado')
+                                <div class="text-xs text-red-600 font-semibold">{{ $message }}</div>
+                            @enderror
+                        </div>
+
+                        <div class="flex items-center gap-2">
+                            <button type="button"
+                                class="w-12 h-12 rounded-xl bg-rose-500 text-white font-black text-xl disabled:opacity-60 disabled:cursor-not-allowed"
+                                x-bind:disabled="!selectedAlquilerId"
+                                x-on:click="if (!selectedAlquilerId) return; @if($historialAlquileresUrl) window.location.href = @js($historialAlquileresUrl); @endif"
+                                title="Historial">
+                                ≡
+                            </button>
+                            <button type="button"
+                                class="flex-1 h-12 rounded-xl bg-blue-600 text-white text-[12px] font-black uppercase tracking-widest shadow active:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed"
+                                x-bind:disabled="!selectedAlquilerId || isSubmittingPago || isUploadingPago || montoNumero <= 0"
+                                x-on:click="isSubmittingPago = true"
+                                wire:click.prevent="create"
+                                wire:loading.attr="disabled"
+                                wire:target="create,mobileFoto1Upload,mobileFoto2Upload,mobileFoto3Upload">
+                                <span x-show="!isSubmittingPago && !isUploadingPago">Registrar</span>
+                                <span x-cloak x-show="isUploadingPago">SUBIENDO...</span>
+                                <span x-cloak x-show="!isUploadingPago && isSubmittingPago">PROCESANDO...</span>
+                            </button>
+                            <button type="button"
+                                class="w-12 h-12 rounded-xl bg-purple-600 text-white font-black text-xl disabled:opacity-60 disabled:cursor-not-allowed"
+                                x-bind:disabled="!selectedAlquilerId"
+                                x-on:click="if (!selectedAlquilerId) return; window.dispatchEvent(new CustomEvent('pagos-alquiler-scroll-alquileres-cliente'))"
+                                title="Alquileres">
+                                ▣
+                            </button>
+                        </div>
+
+                        <div class="pa-mobile-switches">
+                            <button type="button" wire:click="$toggle('data.es_garantia')"
+                                class="pa-mobile-switch {{ data_get($this->data, 'es_garantia') ? 'pa-mobile-switch--active' : '' }}">
+                                <span class="pa-mobile-switch__text">Es Garantía</span>
+                                <span class="pa-mobile-switch__badge {{ data_get($this->data, 'es_garantia') ? 'pa-mobile-switch__badge--on' : 'pa-mobile-switch__badge--off' }}">
+                                    {{ data_get($this->data, 'es_garantia') ? 'SI' : 'NO' }}
+                                </span>
+                            </button>
+                        </div>
+
+                        @php
+                            $meses = [
+                                1 => 'Enero', 2 => 'Febrero', 3 => 'Marzo', 4 => 'Abril', 5 => 'Mayo', 6 => 'Junio',
+                                7 => 'Julio', 8 => 'Agosto', 9 => 'Septiembre', 10 => 'Octubre', 11 => 'Noviembre', 12 => 'Diciembre',
+                            ];
+                        @endphp
+
+                        <div class="rounded-xl border border-slate-200 bg-white p-3 space-y-3">
+                            <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Período</div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div class="space-y-1">
+                                    <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Mes</div>
+                                    <select wire:model.live="data.mes_correspondiente"
+                                        class="w-full border border-slate-200 rounded-xl px-3 py-3 text-sm font-semibold text-slate-800 bg-white">
+                                        @foreach($meses as $k => $v)
+                                            <option value="{{ $k }}">{{ $v }}</option>
+                                        @endforeach
+                                    </select>
+                                    @error('data.mes_correspondiente')
+                                        <div class="text-xs text-red-600 font-semibold">{{ $message }}</div>
+                                    @enderror
+                                </div>
+                                <div class="space-y-1">
+                                    <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Año</div>
+                                    <input type="number" min="2020" max="2050" wire:model.live="data.ano_correspondiente"
+                                        class="w-full border border-slate-200 rounded-xl px-3 py-3 text-sm font-semibold text-slate-800">
+                                    @error('data.ano_correspondiente')
+                                        <div class="text-xs text-red-600 font-semibold">{{ $message }}</div>
+                                    @enderror
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="space-y-1">
+                            <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Observaciones</div>
+                            <textarea rows="3" wire:model.defer="data.observaciones"
+                                class="w-full border border-slate-200 rounded-xl px-3 py-3 text-sm font-semibold text-slate-800"
+                                placeholder="Escribe un comentario u observación"></textarea>
+                        </div>
+
+                        <div class="rounded-xl border border-slate-200 bg-white p-3 space-y-3">
+                            <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Fotos</div>
+                            <div class="space-y-2">
+                                <div x-cloak x-show="isUploadingPago" class="w-full rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-center">
+                                    <div class="text-[12px] font-black text-slate-700">Subiendo imagen... <span x-text="uploadProgress + '%'"></span></div>
+                                    <div class="text-[10px] font-bold text-slate-500">Espera un momento para registrar</div>
+                                </div>
+                                @php
+                                    $foto1 = $this->mobileFoto1Upload;
+                                    $foto2 = $this->mobileFoto2Upload;
+                                    $foto3 = $this->mobileFoto3Upload;
+                                    $foto1Url = $foto1 instanceof \Livewire\TemporaryUploadedFile ? $foto1->temporaryUrl() : null;
+                                    $foto2Url = $foto2 instanceof \Livewire\TemporaryUploadedFile ? $foto2->temporaryUrl() : null;
+                                    $foto3Url = $foto3 instanceof \Livewire\TemporaryUploadedFile ? $foto3->temporaryUrl() : null;
+                                @endphp
+                                <div class="space-y-2">
+                                    <label class="block">
+                                        <input id="pa-foto-1" type="file" accept="image/png,image/jpeg,image/jpg" wire:model="mobileFoto1Upload" class="hidden">
+                                        @if($foto1Url)
+                                            <div x-cloak x-show="!isUploadingPago" class="relative w-full overflow-hidden rounded-xl border border-slate-200 bg-white">
+                                                <img src="{{ $foto1Url }}" alt="Foto 1" class="w-full h-44 object-cover">
+                                                <button type="button" wire:click="clearMobileFoto(1)"
+                                                    class="absolute top-2 right-2 w-9 h-9 rounded-full bg-black/70 text-white font-black text-lg">
+                                                    ×
+                                                </button>
+                                            </div>
+                                        @else
+                                            <div class="w-full rounded-xl border border-dashed border-sky-300 bg-sky-50 px-4 py-4 text-center">
+                                                <div class="text-[12px] font-black text-slate-700">Seleccionar imagen</div>
+                                                <div class="text-[10px] font-bold text-slate-500">PNG o JPG</div>
+                                            </div>
+                                        @endif
+                                    </label>
+
+                                    <label class="block">
+                                        <input id="pa-foto-2" type="file" accept="image/png,image/jpeg,image/jpg" wire:model="mobileFoto2Upload" class="hidden">
+                                        @if($foto2Url)
+                                            <div x-cloak x-show="!isUploadingPago" class="relative w-full overflow-hidden rounded-xl border border-slate-200 bg-white">
+                                                <img src="{{ $foto2Url }}" alt="Foto 2" class="w-full h-44 object-cover">
+                                                <button type="button" wire:click="clearMobileFoto(2)"
+                                                    class="absolute top-2 right-2 w-9 h-9 rounded-full bg-black/70 text-white font-black text-lg">
+                                                    ×
+                                                </button>
+                                            </div>
+                                        @else
+                                            <div class="w-full rounded-xl border border-dashed border-sky-300 bg-sky-50 px-4 py-4 text-center">
+                                                <div class="text-[12px] font-black text-slate-700">Seleccionar imagen</div>
+                                                <div class="text-[10px] font-bold text-slate-500">PNG o JPG</div>
+                                            </div>
+                                        @endif
+                                    </label>
+
+                                    <label class="block">
+                                        <input id="pa-foto-3" type="file" accept="image/png,image/jpeg,image/jpg" wire:model="mobileFoto3Upload" class="hidden">
+                                        @if($foto3Url)
+                                            <div x-cloak x-show="!isUploadingPago" class="relative w-full overflow-hidden rounded-xl border border-slate-200 bg-white">
+                                                <img src="{{ $foto3Url }}" alt="Foto 3" class="w-full h-44 object-cover">
+                                                <button type="button" wire:click="clearMobileFoto(3)"
+                                                    class="absolute top-2 right-2 w-9 h-9 rounded-full bg-black/70 text-white font-black text-lg">
+                                                    ×
+                                                </button>
+                                            </div>
+                                        @else
+                                            <div class="w-full rounded-xl border border-dashed border-sky-300 bg-sky-50 px-4 py-4 text-center">
+                                                <div class="text-[12px] font-black text-slate-700">Seleccionar imagen</div>
+                                                <div class="text-[10px] font-bold text-slate-500">PNG o JPG</div>
+                                            </div>
+                                        @endif
+                                    </label>
+                                </div>
+                                @error('mobileFoto1Upload') <div class="text-xs text-red-600 font-semibold">{{ $message }}</div> @enderror
+                                @error('mobileFoto2Upload') <div class="text-xs text-red-600 font-semibold">{{ $message }}</div> @enderror
+                                @error('mobileFoto3Upload') <div class="text-xs text-red-600 font-semibold">{{ $message }}</div> @enderror
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </x-filament::form>
+        </div>
+
+            <div id="pa-mobile-listado-anchor" class="md:hidden mt-6 -mx-3">
+                <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+                    <div class="px-3 pt-4 pb-3 border-b border-gray-100">
+                        <div class="flex items-center justify-between gap-3">
+                            <div class="text-[11px] font-black text-slate-400 uppercase tracking-widest">Listado</div>
+                            <div class="grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
+                                <button type="button" data-pa-mobile-tab="abonos" wire:click="setMobileListadoTab('abonos')"
+                                    class="h-8 px-3 rounded-lg text-[10px] font-black uppercase tracking-widest {{ $this->mobileListadoTab === 'abonos' ? 'bg-blue-600 text-white shadow-sm' : 'bg-transparent text-slate-600' }}">
+                                    Abonos
+                                </button>
+                                <button type="button" data-pa-mobile-tab="alquileres" wire:click="setMobileListadoTab('alquileres')"
+                                    class="h-8 px-3 rounded-lg text-[10px] font-black uppercase tracking-widest {{ $this->mobileListadoTab === 'alquileres' ? 'bg-blue-600 text-white shadow-sm' : 'bg-transparent text-slate-600' }}">
+                                    Alquileres
+                                </button>
+                            </div>
+                        </div>
+
+                        @php
+                            $mobileDesdeLabel = $this->mobileDesde ? \Carbon\Carbon::parse($this->mobileDesde)->format('d/m/Y') : now()->format('d/m/Y');
+                            $mobileHastaLabel = $this->mobileHasta ? \Carbon\Carbon::parse($this->mobileHasta)->format('d/m/Y') : $mobileDesdeLabel;
+                            $mobileTipoFechaLabel = $this->mobileTipoFecha === 'created_at' ? 'Fecha de registro' : 'Fecha de pago';
+                        @endphp
+
+                        <div class="mt-3" x-data="{ openFilters: false }">
+                            <button type="button" x-on:click="openFilters = !openFilters"
+                                class="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-left">
+                                <div class="flex items-center justify-between gap-3">
+                                    <div class="min-w-0">
+                                        <div class="text-[12px] font-black text-slate-800 truncate">
+                                            {{ $mobileDesdeLabel }} - {{ $mobileHastaLabel }}
+                                        </div>
+                                        <div class="mt-0.5 text-[11px] font-bold text-slate-500 truncate">
+                                            {{ $mobileTipoFechaLabel }}
+                                        </div>
+                                    </div>
+                                    <svg class="w-5 h-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                    </svg>
+                                </div>
+                            </button>
+
+                            <div class="mt-2 rounded-xl border border-slate-200 bg-white p-3 space-y-3" x-show="openFilters" x-cloak>
+                                <div class="space-y-1">
+                                    <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Período</div>
+                                    <select wire:model="mobilePeriodoSeleccionado"
+                                        class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 bg-white">
+                                        <option value="hoy">Hoy</option>
+                                        <option value="ayer">Ayer</option>
+                                        <option value="ultimos_7">Últimos 7 días</option>
+                                        <option value="mes_actual">Mes actual</option>
+                                        <option value="personalizado">Rango personalizado</option>
+                                    </select>
+                                </div>
+
+                                <div class="space-y-1">
+                                    <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Tipo de fecha</div>
+                                    <select wire:model="mobileTipoFecha"
+                                        class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 bg-white">
+                                        <option value="created_at">Fecha de registro</option>
+                                        <option value="fecha_pago">Fecha de pago</option>
+                                    </select>
+                                </div>
+
+                                <div class="space-y-1">
+                                    <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Rango personalizado</div>
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <input type="date" wire:model="mobileDesde"
+                                            class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 bg-white">
+                                        <input type="date" wire:model="mobileHasta"
+                                            class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 bg-white">
+                                    </div>
+                                </div>
+
+                                <div class="flex items-center justify-between">
+                                    <button type="button" wire:click="resetMobileListadoFilters"
+                                        class="text-[11px] font-black text-slate-500">
+                                        Limpiar filtros
+                                    </button>
+                                    <div class="text-[11px] font-black text-slate-500">
+                                        {{ $this->mobileTipoFecha === 'created_at' ? 'Filtrar por fecha de registro' : 'Filtrar por fecha de pago' }}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="px-3 py-4">
+                        @if($this->mobileListadoTab === 'abonos')
+                            @php
+                                $pagosList = $this->mobilePagosListado;
+                            @endphp
+                            <div class="space-y-3">
+                                @forelse($pagosList as $pago)
+                                    @php
+                                        $edificio = $pago->alquiler?->departamento?->edificio?->nombre ?? 'Edificio';
+                                        $depto = $pago->alquiler?->departamento?->numero_departamento ?? 'S/N';
+                                        $cliente = $pago->alquiler?->inquilino?->nombre_completo ?? 'Cliente';
+                                        $registrado = $pago->usuarioRegistro?->name ?? '---';
+                                        $fechaPago = $pago->fecha_pago ? \Carbon\Carbon::parse($pago->fecha_pago)->format('d/m/Y') : '---';
+                                        $periodo = str_pad((int) $pago->mes_correspondiente, 2, '0', STR_PAD_LEFT) . '/' . (int) $pago->ano_correspondiente;
+                                        $metodo = (string) ($pago->metodo_pago ?? '');
+                                        $tipo = (string) ($pago->tipo_pago ?? 'alquiler');
+                                        $tieneFotos = !empty($pago->foto_1_path) || !empty($pago->foto_2_path) || !empty($pago->foto_3_path);
+                                        $user = auth()->user();
+                                        $canEditPago = $user ? $user->can('update', $pago) : false;
+                                        $canDeletePago = $user ? $user->can('delete', $pago) : false;
+                                        $canViewPago = $user ? $user->can('view', $pago) : false;
+                                        $canViewFotos = $tieneFotos && $canViewPago;
+                                        $actionsCount = ($canEditPago ? 1 : 0) + ($canViewFotos ? 1 : 0) + ($canDeletePago ? 1 : 0);
+                                        $actionsGrid = $actionsCount >= 3 ? 'grid-cols-3' : ($actionsCount === 2 ? 'grid-cols-2' : 'grid-cols-1');
+                                    @endphp
+                                    <div class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+                                        <div class="px-3 py-3 bg-slate-50 border-b border-slate-100 flex items-center justify-between gap-3">
+                                            <div class="min-w-0">
+                                                <div class="text-[12px] font-black text-slate-800 truncate">{{ $edificio }} - {{ $depto }}</div>
+                                                <div class="text-[11px] font-bold text-slate-500 truncate">{{ $cliente }}</div>
+                                            </div>
+                                            <div class="text-right">
+                                                <div class="text-[13px] font-black text-emerald-600">S/ {{ number_format((float) $pago->monto_pagado, 2) }}</div>
+                                                <div class="text-[10px] font-black uppercase tracking-widest {{ $tipo === 'garantia' ? 'text-amber-600' : 'text-blue-600' }}">{{ $tipo === 'garantia' ? 'GARANTIA' : 'ALQUILER' }}</div>
+                                            </div>
+                                        </div>
+                                        <div class="px-3 py-3 space-y-2 text-[12px]">
+                                            <div class="flex justify-between">
+                                                <span class="text-slate-500 font-semibold">Fecha</span>
+                                                <span class="text-slate-800 font-black">{{ $fechaPago }}</span>
+                                            </div>
+                                            <div class="flex justify-between">
+                                                <span class="text-slate-500 font-semibold">Período</span>
+                                                <span class="text-slate-800 font-black">{{ $periodo }}</span>
+                                            </div>
+                                            <div class="flex justify-between">
+                                                <span class="text-slate-500 font-semibold">Método</span>
+                                                <span class="text-slate-800 font-black">{{ strtoupper($metodo) }}</span>
+                                            </div>
+                                            <div class="flex justify-between">
+                                                <span class="text-slate-500 font-semibold">Registrado</span>
+                                                <span class="text-slate-800 font-black">{{ $registrado }}</span>
+                                            </div>
+                                        </div>
+                                        <div class="px-3 pb-4">
+                                            @if($actionsCount > 0)
+                                                <div class="grid {{ $actionsGrid }} gap-2">
+                                                    @if($canEditPago)
+                                                        <button type="button" wire:click="editMobilePago({{ (int) $pago->id_pago_alquiler }})"
+                                                            class="h-11 w-full rounded-xl bg-blue-600 text-white grid place-items-center active:bg-blue-700">
+                                                            <svg viewBox="0 0 24 24" fill="none" class="w-5 h-5" stroke="currentColor" stroke-width="2">
+                                                                <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 3.487a2.25 2.25 0 013.182 3.182L7.5 19.213 3 21l1.787-4.5L16.862 3.487z" />
+                                                            </svg>
+                                                        </button>
+                                                    @endif
+                                                    @if($canViewFotos)
+                                                        <button type="button" wire:click="openMobilePagoFotos({{ (int) $pago->id_pago_alquiler }})"
+                                                            class="h-11 w-full rounded-xl bg-slate-800 text-white grid place-items-center active:bg-slate-900">
+                                                            <svg viewBox="0 0 24 24" fill="none" class="w-5 h-5" stroke="currentColor" stroke-width="2">
+                                                                <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12S5.25 5.25 12 5.25 21.75 12 21.75 12 18.75 18.75 12 18.75 2.25 12 2.25 12z" />
+                                                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 15a3 3 0 100-6 3 3 0 000 6z" />
+                                                            </svg>
+                                                        </button>
+                                                    @endif
+                                                    @if($canDeletePago)
+                                                        <button type="button" wire:click="confirmDeleteMobilePago({{ (int) $pago->id_pago_alquiler }})"
+                                                            class="h-11 w-full rounded-xl bg-rose-600 text-white text-[10px] font-black uppercase tracking-widest active:bg-rose-700">
+                                                            Borrar
+                                                        </button>
+                                                    @endif
+                                                </div>
+                                            @endif
+                                        </div>
+                                    </div>
+                                @empty
+                                    <div class="flex flex-col items-center justify-center py-10 bg-white rounded-2xl border-2 border-dashed border-slate-100">
+                                        <div class="text-[11px] font-black text-slate-400 uppercase tracking-widest">Sin registros</div>
+                                    </div>
+                                @endforelse
+                            </div>
+                        @else
+                            @php
+                                $alqsList = $this->mobileAlquileresListado;
+                            @endphp
+                            <div class="space-y-3">
+                                @forelse($alqsList as $alquilerItem)
+                                    <div class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+                                        <div class="px-4 py-3 bg-white border-b border-slate-100 flex items-start justify-between gap-3">
+                                            <div class="min-w-0">
+                                                <div class="text-[13px] font-black text-slate-900 truncate">
+                                                    {{ $alquilerItem->departamento?->edificio?->nombre ?? 'Edificio' }} - {{ $alquilerItem->departamento?->numero_departamento ?? 'S/N' }}
+                                                </div>
+                                                <div class="mt-0.5 text-[11px] font-bold text-slate-500 truncate">{{ $alquilerItem->inquilino?->nombre_completo ?? 'Cliente' }}</div>
+                                            </div>
+                                            <span class="shrink-0 text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full {{ $alquilerItem->estado_alquiler === 'activo' ? 'bg-green-100 text-green-800' : 'bg-slate-100 text-slate-700' }}">
+                                                {{ strtoupper($alquilerItem->estado_alquiler ?? '---') }}
+                                            </span>
+                                        </div>
+                                        <div class="px-4 py-3 text-[12px]">
+                                            <div class="grid grid-cols-2 gap-y-2">
+                                                <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Inicio</div>
+                                                <div class="text-right text-slate-900 font-black">{{ $alquilerItem->fecha_inicio ? \Carbon\Carbon::parse($alquilerItem->fecha_inicio)->format('d/m/Y') : '-' }}</div>
+                                                <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Fin</div>
+                                                <div class="text-right text-slate-900 font-black">{{ $alquilerItem->fecha_fin ? \Carbon\Carbon::parse($alquilerItem->fecha_fin)->format('d/m/Y') : '-' }}</div>
+                                                <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Precio</div>
+                                                <div class="text-right text-slate-900 font-black">S/ {{ number_format((float) ($alquilerItem->precio_mensual ?? 0), 2) }}</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                @empty
+                                    @if($this->selectedAlquilerId)
+                                        <div class="flex flex-col items-center justify-center py-10 bg-white rounded-2xl border-2 border-dashed border-slate-100">
+                                            <div class="text-[11px] font-black text-slate-400 uppercase tracking-widest">Sin registros</div>
+                                        </div>
+                                    @else
+                                        <div class="flex flex-col items-center justify-center py-10 bg-white rounded-2xl border-2 border-dashed border-slate-100">
+                                            <div class="text-[11px] font-black text-slate-400 uppercase tracking-widest">Selecciona un alquiler</div>
+                                        </div>
+                                    @endif
+                                @endforelse
+                            </div>
+                        @endif
+                    </div>
+                </div>
+            </div>
+
+            @if($this->mobileViewerOpen)
+                <div class="fixed inset-0 z-[80] flex items-center justify-center bg-black bg-opacity-50">
+                    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg p-4">
+                        <div class="flex items-center justify-between mb-3">
+                            <div class="text-sm font-black text-slate-800">Fotos</div>
+                            <button type="button" wire:click="closeMobilePagoFotos" class="w-10 h-10 rounded-xl bg-slate-800 text-white font-black text-lg">×</button>
+                        </div>
+                        <div class="grid grid-cols-1 gap-3">
+                            @foreach($this->mobileViewerItems as $url)
+                                <img src="{{ $url }}" class="w-full rounded-xl border border-slate-200 object-contain max-h-[420px]" alt="Foto">
+                            @endforeach
+                        </div>
+                    </div>
+                </div>
+            @endif
+
+            @if($this->mobileConfirmDeleteOpen)
+                <div class="fixed inset-0 z-[80] flex items-center justify-center bg-black bg-opacity-50">
+                    <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-4">
+                        <div class="text-sm font-black text-slate-800">Eliminar</div>
+                        <div class="mt-2 text-sm font-semibold text-slate-600">¿Eliminar este abono?</div>
+                        <div class="mt-4 flex gap-2">
+                            <button type="button" wire:click="cancelDeleteMobilePago"
+                                class="flex-1 h-11 rounded-xl bg-slate-200 text-slate-700 font-black uppercase tracking-widest text-[10px]">
+                                Cancelar
+                            </button>
+                            <button type="button" wire:click="deleteMobilePago"
+                                class="flex-1 h-11 rounded-xl bg-rose-600 text-white font-black uppercase tracking-widest text-[10px]">
+                                Borrar
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            @endif
+
+        @endif
+        <div class="space-y-6 pagos-alquiler-desktop">
             <!-- Formulario principal -->
-            <div>
+            <div class="pagos-alquiler-form-desktop">
+                @if(! ($responsiveEnabled && $isMobileDevice))
                 {{ $this->form }}
                 
                 <!-- Acciones de Filament (botón Crear) -->
@@ -15,10 +963,15 @@
                         :full-width="$this->hasFullWidthFormActions()"
                     />
                 </div>
+                @endif
             </div>
 
-            <!-- Footer con resumen dinámico -->
-        <div id="resumen-footer" style="display: block; border: 2px solid red; padding: 2px; margin: 2px;" wire:loading.remove wire:key="resumen-footer">
+            @if(! ($responsiveEnabled && $isMobileDevice))
+                <div id="pagos-alquiler-historial-anchor"></div>
+
+                <div id="resumen-footer" wire:key="resumen-footer"
+                    x-show="!isMobile || tab === 'historial'" x-cloak>
+                    <div id="pagos-alquiler-resumen-anchor"></div>
             
             @if($selectedAlquilerId && count($pagosMensuales) > 0)
             <div class="space-y-4" style="margin: 0; padding: 0;">
@@ -518,13 +1471,25 @@
                 </x-filament::card>
             </div>
             @endif
+
         </div>
+            @endif
     </div>
 
-    <!-- JavaScript para mostrar/ocultar el footer -->
+    @if(! $useMobileView)
     <script>
         document.addEventListener('DOMContentLoaded', function() {
-            // console.log('DOM loaded - Iniciando script del footer');
+            try {
+                if (window.matchMedia && window.matchMedia('(max-width: 767px)').matches) {
+                    return;
+                }
+            } catch (e) {
+            }
+            let selectedAlquilerId = null;
+            let pagosMensuales = [];
+            let detallesPagos = [];
+            let totalAbonos = 0;
+            let garantiaData = null;
             
             // Variable para rastrear el último estado del footer
             let lastFooterState = null;
@@ -1125,4 +2090,5 @@
             setupAlquilerListener();
         });
     </script>
+    @endif
 </x-filament::page>
