@@ -521,7 +521,7 @@
                                     wire:click="decrementMontoPago">
                                     -
                                 </button>
-                                <input type="number" step="0.01" min="0" wire:model.defer="data.monto_pagado"
+                                <input type="number" step="0.01" min="0" wire:model.defer="data.monto_pagado" x-model.number="monto"
                                     class="flex-1 min-w-0 h-10 border border-slate-200 rounded-xl px-3 text-center text-2xl font-black text-slate-800 bg-white">
                                 <button type="button"
                                     class="w-10 h-10 rounded-xl bg-sky-500 text-white text-2xl font-black shadow-sm"
