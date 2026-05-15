@@ -135,17 +135,17 @@
                 <style>
                     .pagos-alquiler-mobile .border-slate-200,
                     .pagos-alquiler-mobile .border-gray-200 {
-                        border-color: #94a3b8 !important;
-                        border-width: 2px !important;
+                        border-color: #cbd5e1 !important;
+                        border-width: 1px !important;
                     }
 
                     .pagos-alquiler-mobile .border-slate-100 {
-                        border-color: #94a3b8 !important;
+                        border-color: #cbd5e1 !important;
                     }
 
                     .pagos-alquiler-mobile .border-sky-300 {
-                        border-color: #60a5fa !important;
-                        border-width: 2px !important;
+                        border-color: #93c5fd !important;
+                        border-width: 1px !important;
                     }
 
                     .pa-mobile-summary {
