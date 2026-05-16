@@ -312,7 +312,7 @@ class PagosAlquilerResource extends Resource
 
                 TextColumn::make('fecha_pago')
                     ->label('Fecha Pago')
-                    ->date()
+                    ->date('d/m/Y')
                     ->sortable(),
 
                 TextColumn::make('monto_pagado')
