@@ -1660,15 +1660,15 @@
                         .abonos-creditos-responsive .credito-info {
                             display: flex;
                             justify-content: space-between;
-                            margin-bottom: 0.5rem;
+                            margin-bottom: 0.75rem;
                             font-size: 0.85rem;
                         }
 
                         .abonos-creditos-responsive .credito-info-grid {
                             display: grid;
                             grid-template-columns: 1fr 1fr;
-                            gap: 0.5rem;
-                            margin-bottom: 0.5rem;
+                            gap: 1rem;
+                            margin-bottom: 0.75rem;
                         }
 
                         .abonos-creditos-responsive .credito-label {
@@ -1742,7 +1742,11 @@
                     $diasTranscurridos = !empty($record->fecha_credito)
                     ? \Carbon\Carbon::parse($record->fecha_credito)->diffInDays(now())
                     : 0;
+                    $diasVencidos = ($vencida && !empty($record->fecha_vencimiento))
+                    ? \Carbon\Carbon::parse($record->fecha_vencimiento)->startOfDay()->diffInDays(now()->startOfDay())
+                    : 0;
                     $diasPlazo = is_numeric($record->dias_plazo ?? null) ? (int) $record->dias_plazo : null;
+                    $abonosSum = (float) (data_get($record, 'suma_abonos') ?? data_get($record, 'abonos_sum_monto_abono') ?? 0);
                     $puedeEditar = auth()->user()?->can('Actualizar Creditos') ?? false;
                     @endphp
 
@@ -1757,10 +1761,59 @@
                         </div>
 
                         <div class="credito-body">
+                            <div class="credito-info-grid">
+                                <div class="credito-info">
+                                    <span class="credito-label">Días Transcurridos</span>
+                                    <span class="credito-value">{{ $diasTranscurridos }}</span>
+                                </div>
+                                <div class="credito-info">
+                                    <span class="credito-label">Días vencidos</span>
+                                    <span class="credito-value {{ $diasVencidos > 0 ? 'fecha-vencida' : '' }}">{{ $diasVencidos }}</span>
+                                </div>
+                            </div>
+
+                            <div class="credito-info-grid">
+                                <div class="credito-info">
+                                    <span class="credito-label">Capital</span>
+                                    <span class="credito-value">S/ {{ number_format((float) ($record->valor_credito ?? 0), 2) }}</span>
+                                </div>
+                                <div class="credito-info">
+                                    <span class="credito-label">Abonos</span>
+                                    <span class="credito-value">S/ {{ number_format($abonosSum, 2) }}</span>
+                                </div>
+                            </div>
+
+                            <div class="credito-info-grid">
+                                <div class="credito-info">
+                                    <span class="credito-label">Saldo</span>
+                                    <span class="credito-value">S/ {{ number_format((float) ($record->saldo_actual ?? 0), 2) }}</span>
+                                </div>
+                                <div class="credito-info">
+                                    <span class="credito-label">Interes %</span>
+                                    <span class="credito-value">{{ number_format((float) ($record->porcentaje_interes ?? 0)) }}%</span>
+                                </div>
+                            </div>
+
+                            <div class="credito-info-grid">
+                                <div class="credito-info">
+                                    <span class="credito-label">Tipo</span>
+                                    <span class="credito-value">{{ $diasPlazo ? ($diasPlazo . ' días') : '---' }}</span>
+                                </div>
+                                <div class="credito-info">
+                                    <span class="credito-label">Usuario</span>
+                                    <span class="credito-value">{{ optional($record->usuarioCreador)->name ?? '---' }}</span>
+                                </div>
+                            </div>
+
+                            <div class="credito-info">
+                                <span class="credito-label">Fecha</span>
+                                <span class="credito-value">{{ optional($record->fecha_credito)->format('d/m/Y') ?: '-' }}</span>
+                            </div>
+
+                            {{--
                             <div class="credito-info">
                                 <span class="credito-label">Fecha Inicio:</span>
-                                    <span
-                                        class="credito-value">{{ optional($record->fecha_credito)->format('d/m/Y') ?: '-' }}</span>
+                                <span class="credito-value">{{ optional($record->fecha_credito)->format('d/m/Y') ?: '-' }}</span>
                             </div>
                             <div class="credito-info">
                                 <span class="credito-label">Vencimiento:</span>
@@ -1768,63 +1821,35 @@
                                     {{ optional($record->fecha_vencimiento)->format('d/m/Y') ?: '-' }}
                                 </span>
                             </div>
-                            <div class="credito-info">
-                                <span class="credito-label">Días transcurridos:</span>
-                                    <span
-                                        class="credito-value {{ $vencida ? 'fecha-vencida' : '' }}">{{ $diasTranscurridos }}</span>
-                            </div>
-
                             <div class="credito-info-grid">
                                 <div class="credito-info">
                                     <span class="credito-label">Valor:</span>
-                                        <span class="credito-value">S/
-                                            {{ number_format((float) ($record->valor_credito ?? 0), 2) }}</span>
+                                    <span class="credito-value">S/ {{ number_format((float) ($record->valor_credito ?? 0), 2) }}</span>
                                 </div>
                                 <div class="credito-info">
                                     <span class="credito-label">Saldo:</span>
-                                        <span class="credito-value">S/
-                                            {{ number_format((float) ($record->saldo_actual ?? 0), 2) }}</span>
+                                    <span class="credito-value">S/ {{ number_format((float) ($record->saldo_actual ?? 0), 2) }}</span>
                                 </div>
                             </div>
-
                             <div class="credito-info-grid">
                                 <div class="credito-info">
                                     <span class="credito-label">Cuota:</span>
                                     <span class="credito-value">
                                         @if($record->es_adicional)
-                                        S/ {{ number_format((float) ($record->porcentaje_interes ?? 0), 2) }}
+                                            S/ {{ number_format((float) ($record->porcentaje_interes ?? 0), 2) }}
                                         @else
-                                        S/ {{ number_format((float) ($record->valor_cuota ?? 0), 2) }}
+                                            S/ {{ number_format((float) ($record->valor_cuota ?? 0), 2) }}
                                         @endif
                                     </span>
                                 </div>
-                                <div class="credito-info">
-                                    <span class="credito-label">Interés:</span>
-                                        <span
-                                            class="credito-value">{{ number_format((float) ($record->porcentaje_interes ?? 0)) }}
-                                            %</span>
-                                </div>
                             </div>
-
-                            <div class="credito-info-grid">
-                                <div class="credito-info">
-                                    <span class="credito-label">Tipo:</span>
-                                        <span
-                                            class="credito-value">{{ $diasPlazo ? ($diasPlazo . ' días') : '---' }}</span>
-                                </div>
-                                <div class="credito-info">
-                                    <span class="credito-label">Usuario:</span>
-                                        <span
-                                            class="credito-value">{{ optional($record->usuarioCreador)->name ?? '---' }}</span>
-                                </div>
-                            </div>
-
                             @if($record->conceptosCredito && $record->conceptosCredito->count() > 0)
-                            <div class="credito-detalle">
-                                <strong>Detalle:</strong>
-                                {{ $record->conceptosCredito->map(fn($c) => "{$c->tipo_concepto}: S/ " . number_format((float) $c->monto, 2))->join(' | ') }}
-                            </div>
+                                <div class="credito-detalle">
+                                    <strong>Detalle:</strong>
+                                    {{ $record->conceptosCredito->map(fn($c) => "{$c->tipo_concepto}: S/ " . number_format((float) $c->monto, 2))->join(' | ') }}
+                                </div>
                             @endif
+                            --}}
 
                             <div class="credito-actions">
                                 @if($puedeEditar)

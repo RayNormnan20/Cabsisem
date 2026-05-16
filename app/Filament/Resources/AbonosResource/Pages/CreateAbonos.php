@@ -646,6 +646,7 @@ class CreateAbonos extends CreateRecord
         return Creditos::query()
             ->with(['cliente', 'tipoPago', 'usuarioCreador', 'conceptosCredito'])
             ->withCount('abonos')
+            ->withSum(['abonos as suma_abonos' => fn ($q) => $q->where('es_devolucion', false)], 'monto_abono')
             ->where('id_cliente', $clienteId)
             ->orderByDesc('id_credito')
             ->get();
