@@ -20,9 +20,13 @@ class PlanillaRecaudadorAlquilerPolicy
 
     public function view(User $user, PlanillaRecaudadorAlquiler $registro)
     {
+        if (!$user->can('Listar Planilla Recaudador Alquileres')) {
+            return Response::deny('No tienes permiso para ver esta planilla.');
+        }
+
         $rutaId = (int) ($registro->inquilino?->id_ruta ?? ($registro->departamento?->id_ruta ?? 0));
 
-        return $user->can('Ver Planilla Recaudador Alquileres') || ($rutaId > 0 && $user->rutas->contains($rutaId))
+        return ($rutaId <= 0 || $user->rutas->contains($rutaId))
             ? Response::allow()
             : Response::deny('No tienes permiso para ver esta planilla.');
     }

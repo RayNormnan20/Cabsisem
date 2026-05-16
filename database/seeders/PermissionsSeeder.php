@@ -48,8 +48,7 @@ class PermissionsSeeder extends Seeder
         'Eliminar Abono Historial Alquiler Dep',
         'Editar Abono Resumen Alquileres',
         'Eliminar Abono Resumen Alquileres',
-        'Listar Planilla Recaudador Alquileres',
-        'Ver Planilla Recaudador Alquileres'
+        'Listar Planilla Recaudador Alquileres'
     ];
 
     private array $legacyPermissions = [
@@ -57,6 +56,7 @@ class PermissionsSeeder extends Seeder
         'Eliminar Abono Historial',
         'Editar Abono Historial Alquileres',
         'Eliminar Abono Historial Alquileres',
+        'Ver Planilla Recaudador Alquileres',
         'Import from Jira',
         'List timesheet data',
         'View timesheet dashboard',
