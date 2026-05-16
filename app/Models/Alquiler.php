@@ -26,6 +26,7 @@ class Alquiler extends Model
         'fecha_proximo_pago',
         'dia_pago', // Día del mes para pago
         'estado_alquiler', // activo, finalizado, suspendido
+        'tipo_alquiler',
         'observaciones',
         'contrato_path', // Ruta del archivo del contrato
         'imagen_1_path', // Imagen opcional 1
@@ -41,7 +42,8 @@ class Alquiler extends Model
         'fecha_proximo_pago' => 'date',
         'precio_mensual' => 'decimal:2',
         'deposito_garantia' => 'decimal:2',
-        'dia_pago' => 'integer'
+        'dia_pago' => 'integer',
+        'tipo_alquiler' => 'integer',
     ];
 
     // Relación con Departamento

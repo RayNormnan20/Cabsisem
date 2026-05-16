@@ -37,6 +37,27 @@ class AlquileresRelationManager extends RelationManager
                     ->money('PEN', true)
                     ->sortable(),
 
+                BadgeColumn::make('tipo_alquiler')
+                    ->label('Tipo')
+                    ->getStateUsing(function ($record) {
+                        $value = $record->tipo_alquiler;
+                        if ($value === null) {
+                            return 'sin';
+                        }
+
+                        return ((int) $value) === 1 ? 'formal' : 'no_formal';
+                    })
+                    ->enum([
+                        'formal' => 'Formal',
+                        'no_formal' => 'No formal',
+                        'sin' => '---',
+                    ])
+                    ->colors([
+                        'success' => 'formal',
+                        'warning' => 'no_formal',
+                        'secondary' => 'sin',
+                    ]),
+
                 BadgeColumn::make('estado_alquiler')
                     ->label('Estado')
                     ->enum([

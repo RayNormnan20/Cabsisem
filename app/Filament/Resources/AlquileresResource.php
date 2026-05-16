@@ -84,7 +84,8 @@ class AlquileresResource extends Resource
                                 })
                                 ->required()
                                 ->searchable()
-                                ->preload(),
+                                ->preload()
+                                ->columnSpanFull(),
 
                             Select::make('id_cliente_alquiler')
                                 ->label('Inquilino')
@@ -110,7 +111,17 @@ class AlquileresResource extends Resource
                                 ->required()
                                 ->searchable()
                                 ->preload()
-                                ->helperText('Solo se muestran clientes que no tienen alquileres activos'),
+                                ->helperText('Solo se muestran clientes que no tienen alquileres activos')
+                                ->columnSpanFull(),
+
+                            Select::make('tipo_alquiler')
+                                ->label('Tipo de Alquiler')
+                                ->options([
+                                    1 => 'Formal',
+                                    0 => 'No formal',
+                                ])
+                                ->default(1)
+                                ->placeholder('---'),
 
                             Select::make('estado_alquiler')
                                 ->label('Estado del Alquiler')
@@ -121,7 +132,7 @@ class AlquileresResource extends Resource
                                 ])
                                 ->default('activo')
                                 ->required(),
-                        ])->columns(1),
+                        ])->columns(2),
 
                     Section::make('Fechas y Pagos')
                         ->schema([
@@ -329,7 +340,7 @@ class AlquileresResource extends Resource
 
                 TextColumn::make('fecha_inicio')
                     ->label('Inicio')
-                    ->date()
+                    ->date('d/m/Y')
                     ->sortable(),
 
                 TextColumn::make('precio_mensual')
@@ -339,7 +350,7 @@ class AlquileresResource extends Resource
 
                 TextColumn::make('fecha_proximo_pago')
                     ->label('Próximo Pago')
-                    ->date()
+                    ->date('d/m/Y')
                     ->sortable()
                     ->color(fn($record) => $record->fecha_proximo_pago < Carbon::now() ? 'danger' : 'success'),
 
@@ -347,7 +358,26 @@ class AlquileresResource extends Resource
                     ->label('Días Atraso')
                     ->getStateUsing(fn($record) => $record->dias_atraso)
                     ->color(fn($record) => $record->dias_atraso > 0 ? 'danger' : 'success'),
+                 BadgeColumn::make('tipo_alquiler')
+                    ->label('Tipo')
+                    ->getStateUsing(function ($record) {
+                        $value = $record->tipo_alquiler;
+                        if ($value === null) {
+                            return 'sin';
+                        }
 
+                        return ((int) $value) === 1 ? 'formal' : 'no_formal';
+                    })
+                    ->enum([
+                        'formal' => 'Formal',
+                        'no_formal' => 'No formal',
+                        'sin' => '---',
+                    ])
+                    ->colors([
+                        'success' => 'formal',
+                        'warning' => 'no_formal',
+                        'secondary' => 'sin',
+                    ]),
                 BadgeColumn::make('estado_alquiler')
                     ->label('Estado')
                     ->enum([
@@ -360,6 +390,8 @@ class AlquileresResource extends Resource
                         'danger' => 'finalizado',
                         'warning' => 'suspendido'
                     ]),
+
+
             ])
             ->filters([
                 SelectFilter::make('estado_alquiler')
