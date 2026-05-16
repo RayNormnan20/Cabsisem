@@ -279,6 +279,24 @@
         font-size: 18px;
     }
 
+        .abono-phone-summary__row--pair {
+            border-bottom: 1px solid #f1f5f9;
+            display: grid;
+            gap: 12px;
+            grid-template-columns: 1fr 1fr;
+            padding: 6px 0;
+        }
+
+        .abono-phone-summary__pair {
+            display: grid;
+            gap: 6px;
+            grid-template-columns: 1fr auto;
+        }
+
+        .abono-phone-summary__pair--right {
+            justify-items: end;
+        }
+
     .abono-phone-summary__label {
         color: #64748b;
         font-size: 14px;
@@ -1070,7 +1088,8 @@
                     <button type="button" wire:click="toggleMobileSummary" class="abono-phone-summary__head">
                         <div
                             class="abono-phone-summary__name {{ (($summary['dias_vencidos'] ?? 0) <= 0) ? 'text-emerald-600' : ((($summary['dias_vencidos'] ?? 0) <= 5) ? 'text-orange-600' : 'text-red-600') }}">
-                            {{ $summary['nombre'] }}</div>
+                            {{ $summary['nombre'] }}
+                        </div>
                         <svg xmlns="http://www.w3.org/2000/svg" class="abono-phone-summary__toggle h-5 w-5" fill="none"
                             viewBox="0 0 24 24" stroke="currentColor">
                             @if($this->mobileSummaryExpanded)
@@ -1121,10 +1140,16 @@
                             <span class="abono-phone-summary__value">{{ $summary['atrasadas'] }}</span>
                         </div>
                         @endif
-                        <div class="abono-phone-summary__row abono-phone-summary__row--compact">
+                        <div class="abono-phone-summary__row--pair">
+                            <div class="abono-phone-summary__pair">
+                                <span class="abono-phone-summary__label">Dias Transcurridos</span>
+                                <span class="abono-phone-summary__value">{{ $summary['dias_transcurridos'] }}</span>
+                            </div>
+                            <div class="abono-phone-summary__pair abono-phone-summary__pair--right">
                             <span class="abono-phone-summary__label">Dias vencidos</span>
                             <span
                                 class="abono-phone-summary__value {{ ($summary['dias_vencidos'] ?? 0) > 0 ? 'abono-phone-summary__value--danger' : '' }}">{{ $summary['dias_vencidos'] }}</span>
+                            </div>
                         </div>
                         <div class="abono-phone-summary__row abono-phone-summary__row--compact">
                             <span class="abono-phone-summary__label">Capital</span>
@@ -1146,8 +1171,8 @@
                                 class="abono-phone-summary__value">{{ rtrim(rtrim(number_format($summary['porcentaje'], 2, '.', ''), '0'), '.') }}%</span>
                         </div>
                         <div class="abono-phone-summary__row abono-phone-summary__row--compact">
-                            <span class="abono-phone-summary__label">Dias Transcurridos</span>
-                            <span class="abono-phone-summary__value">{{ $summary['dias_transcurridos'] }}</span>
+                            <span class="abono-phone-summary__label">Tipo</span>
+                            <span class="abono-phone-summary__value">{{ (int) ($summary['dias'] ?? 0) }} días</span>
                         </div>
                         <div class="abono-phone-summary__row abono-phone-summary__row--compact">
                             <span class="abono-phone-summary__label">Usuario</span>
@@ -1563,7 +1588,8 @@
 
                 <div class="flex items-center justify-between mb-4">
                     <h2 class="text-[13px] font-black text-slate-400 uppercase tracking-widest">
-                        {{ $mobileListadoTab === 'creditos' ? 'Listado de Créditos' : 'Listado de Abonos' }}</h2>
+                        {{ $mobileListadoTab === 'creditos' ? 'Listado de Créditos' : 'Listado de Abonos' }}
+                    </h2>
                     <div class="flex items-center gap-2">
                         <button type="button" wire:click="showMobileListadoAbonos"
                             class="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest {{ $mobileListadoTab === 'abonos' ? 'bg-primary-600 text-white' : 'bg-white border border-gray-200 text-slate-600' }}">
@@ -1733,7 +1759,8 @@
                         <div class="credito-body">
                             <div class="credito-info">
                                 <span class="credito-label">Fecha Inicio:</span>
-                                <span class="credito-value">{{ optional($record->fecha_credito)->format('d/m/Y') ?: '-' }}</span>
+                                    <span
+                                        class="credito-value">{{ optional($record->fecha_credito)->format('d/m/Y') ?: '-' }}</span>
                             </div>
                             <div class="credito-info">
                                 <span class="credito-label">Vencimiento:</span>
@@ -1743,17 +1770,20 @@
                             </div>
                             <div class="credito-info">
                                 <span class="credito-label">Días transcurridos:</span>
-                                <span class="credito-value {{ $vencida ? 'fecha-vencida' : '' }}">{{ $diasTranscurridos }}</span>
+                                    <span
+                                        class="credito-value {{ $vencida ? 'fecha-vencida' : '' }}">{{ $diasTranscurridos }}</span>
                             </div>
 
                             <div class="credito-info-grid">
                                 <div class="credito-info">
                                     <span class="credito-label">Valor:</span>
-                                    <span class="credito-value">S/ {{ number_format((float) ($record->valor_credito ?? 0), 2) }}</span>
+                                        <span class="credito-value">S/
+                                            {{ number_format((float) ($record->valor_credito ?? 0), 2) }}</span>
                                 </div>
                                 <div class="credito-info">
                                     <span class="credito-label">Saldo:</span>
-                                    <span class="credito-value">S/ {{ number_format((float) ($record->saldo_actual ?? 0), 2) }}</span>
+                                        <span class="credito-value">S/
+                                            {{ number_format((float) ($record->saldo_actual ?? 0), 2) }}</span>
                                 </div>
                             </div>
 
@@ -1770,18 +1800,22 @@
                                 </div>
                                 <div class="credito-info">
                                     <span class="credito-label">Interés:</span>
-                                    <span class="credito-value">{{ number_format((float) ($record->porcentaje_interes ?? 0)) }} %</span>
+                                        <span
+                                            class="credito-value">{{ number_format((float) ($record->porcentaje_interes ?? 0)) }}
+                                            %</span>
                                 </div>
                             </div>
 
                             <div class="credito-info-grid">
                                 <div class="credito-info">
                                     <span class="credito-label">Tipo:</span>
-                                    <span class="credito-value">{{ $diasPlazo ? ($diasPlazo . ' días') : '---' }}</span>
+                                        <span
+                                            class="credito-value">{{ $diasPlazo ? ($diasPlazo . ' días') : '---' }}</span>
                                 </div>
                                 <div class="credito-info">
                                     <span class="credito-label">Usuario:</span>
-                                    <span class="credito-value">{{ optional($record->usuarioCreador)->name ?? '---' }}</span>
+                                        <span
+                                            class="credito-value">{{ optional($record->usuarioCreador)->name ?? '---' }}</span>
                                 </div>
                             </div>
 
@@ -1809,7 +1843,8 @@
                     @empty
                     <div
                         class="flex flex-col items-center justify-center py-12 bg-white rounded-3xl border-2 border-dashed border-slate-100">
-                        <div class="text-[11px] font-black text-slate-400 uppercase tracking-widest">Sin créditos</div>
+                            <div class="text-[11px] font-black text-slate-400 uppercase tracking-widest">Sin créditos
+                            </div>
                     </div>
                     @endforelse
                     </div>
@@ -1839,7 +1874,8 @@
                         <!-- Cabecera de la tarjeta -->
                         <div class="px-4 py-2.5 border-b border-gray-100 flex justify-between items-center">
                             <div class="text-[14px] font-black text-slate-800 tracking-tight">
-                                {{ $record->cliente->nombre_completo ?? 'Cliente' }}</div>
+                                {{ $record->cliente->nombre_completo ?? 'Cliente' }}
+                            </div>
                             <span
                                 class="text-[9px] font-black px-2 py-0.5 rounded {{ $esDevolucion ? 'bg-rose-500' : 'bg-emerald-500' }} text-white uppercase tracking-widest">
                                 {{ $esDevolucion ? 'DEVOLUCIÓN' : 'ABONO' }}
@@ -1852,13 +1888,15 @@
                                 <span
                                     class="text-[8px] font-bold text-slate-400 uppercase tracking-widest leading-none">FECHA</span>
                                 <div class="text-[11px] font-black text-slate-800 leading-tight">
-                                    {{ $record->fecha_pago->format('d/m/Y H:i') }}</div>
+                                    {{ $record->fecha_pago->format('d/m/Y H:i') }}
+                                </div>
                             </div>
                             <div class="flex flex-col text-right">
                                 <span
                                     class="text-[8px] font-bold text-slate-400 uppercase tracking-widest leading-none">USUARIO</span>
                                 <div class="text-[11px] font-black text-slate-800 leading-tight">
-                                    {{ $record->usuario->name ?? '---' }}</div>
+                                    {{ $record->usuario->name ?? '---' }}
+                                </div>
                             </div>
 
                             <div class="flex flex-col">
@@ -1871,20 +1909,23 @@
                                 <span
                                     class="text-[8px] font-bold text-slate-400 uppercase tracking-widest leading-none">CANTIDAD</span>
                                 <div class="text-[11px] font-black text-slate-800 leading-tight">S/
-                                    {{ $fmtMoney($record->monto_abono) }}</div>
+                                    {{ $fmtMoney($record->monto_abono) }}
+                                </div>
                             </div>
 
                             <div class="flex flex-col">
                                 <span
                                     class="text-[8px] font-bold text-slate-400 uppercase tracking-widest leading-none">DETALLE</span>
                                 <div class="text-[11px] font-black text-slate-800 leading-tight">
-                                    {{ $primerConcepto?->tipo_concepto ?? 'Efectivo' }}</div>
+                                    {{ $primerConcepto?->tipo_concepto ?? 'Efectivo' }}
+                                </div>
                             </div>
                             <div class="flex flex-col text-right">
                                 <span
                                     class="text-[8px] font-bold text-slate-400 uppercase tracking-widest leading-none">MONTO</span>
                                 <div class="text-[11px] font-black text-slate-800 leading-tight">S/
-                                    {{ $fmtMoney($record->monto_abono) }}</div>
+                                    {{ $fmtMoney($record->monto_abono) }}
+                                </div>
                             </div>
                         </div>
 

@@ -82,7 +82,7 @@ class CreateAbonos extends CreateRecord
     public function mount(): void
     {
         parent::mount();
-            $this->currentRutaId = Session::get('selected_ruta_id');
+        $this->currentRutaId = Session::get('selected_ruta_id');
 
         // Inicializar fechas
         $this->aplicarPeriodo();
@@ -94,7 +94,7 @@ class CreateAbonos extends CreateRecord
 
         // Obtener lista de todos los clientes de la ruta (para poder mostrar los que no tienen crédito en rojo)
         $this->clientes = Clientes::where('activo', true)
-            ->when($this->currentRutaId, function($query) {
+            ->when($this->currentRutaId, function ($query) {
                 $query->where('id_ruta', $this->currentRutaId);
             })
             ->orderBy('nombre')
@@ -104,7 +104,7 @@ class CreateAbonos extends CreateRecord
 
         // Identificar cuáles SÍ tienen créditos activos
         $this->clientesActivos = Clientes::whereHas('creditos', fn($q) => $q->where('saldo_actual', '>', 0))
-            ->when($this->currentRutaId, function($query) {
+            ->when($this->currentRutaId, function ($query) {
                 $query->where('id_ruta', $this->currentRutaId);
             })
             ->pluck('id_cliente', 'id_cliente')
@@ -328,7 +328,7 @@ class CreateAbonos extends CreateRecord
             ->with(['cliente', 'usuario', 'conceptosabonos', 'credito'])
             ->where('id_ruta', $rutaId)
             ->when($this->cliente_id, fn($q) => $q->where('id_cliente', $this->cliente_id))
-            ->when($this->tipoConceptoFiltro, function($q) {
+            ->when($this->tipoConceptoFiltro, function ($q) {
                 $q->whereHas('conceptosabonos', fn($sq) => $sq->where('tipo_concepto', $this->tipoConceptoFiltro));
             })
             ->when($this->fechaDesde, fn($q) => $q->whereDate('fecha_pago', '>=', $this->fechaDesde))
@@ -390,7 +390,6 @@ class CreateAbonos extends CreateRecord
                 ->title('Abono eliminado')
                 ->success()
                 ->send();
-
         } catch (\Exception $e) {
             DB::rollBack();
             Notification::make()
@@ -807,7 +806,7 @@ class CreateAbonos extends CreateRecord
         $cuota = $credito->es_adicional ? (float) $credito->porcentaje_interes : (float) $credito->valor_cuota;
         $abonos = (int) $credito->abonos->where('es_devolucion', false)->count();
         $totalAbonado = (float) $credito->abonos
-            ->reduce(fn ($carry, $abono) => $carry + ($abono->es_devolucion ? -1 : 1) * (float) $abono->monto_abono, 0);
+            ->reduce(fn($carry, $abono) => $carry + ($abono->es_devolucion ? -1 : 1) * (float) $abono->monto_abono, 0);
         $pagadas = $abonos;
         $pendientes = max(0, (int) ($credito->numero_cuotas ?? 0) - $pagadas);
         $diasTranscurridos = $credito->fecha_credito
@@ -833,10 +832,10 @@ class CreateAbonos extends CreateRecord
             'dias_transcurridos' => $diasTranscurridos,
             'dias_vencidos' => $diasVencidos,
             'documento' => $cliente->numero_documento ?: '-',
-            'fecha_credito' => optional($credito->fecha_credito)->format('d M Y') ?: '-',
-            'fecha_vencimiento' => optional($credito->fecha_vencimiento)->format('d M Y') ?: '-',
+            'fecha_credito' => optional($credito->fecha_credito)->format('d/m/Y') ?: '-',
+            'fecha_vencimiento' => optional($credito->fecha_vencimiento)->format('d/m/Y') ?: '-',
             'fecha_vencimiento_vencida' => $fechaVencimientoVencida,
-            'ultimo_pago' => optional($credito->abonos->first()?->fecha_pago)->format('d M Y') ?: '-',
+            'ultimo_pago' => optional($credito->abonos->first()?->fecha_pago)->format('d/m/Y') ?: '-',
             'valor_credito' => (float) $credito->valor_credito,
             'porcentaje' => (float) $credito->porcentaje_interes,
             'dias' => (int) ($credito->dias_plazo ?? 0),
@@ -1013,10 +1012,10 @@ class CreateAbonos extends CreateRecord
     public function updatedData($value, $key): void
     {
         if (blank($value)) {
-                data_set($this->data, 'monto_abono', null);
-                data_set($this->data, 'conceptosabonos.0.monto', null);
-                return;
-            }
+            data_set($this->data, 'monto_abono', null);
+            data_set($this->data, 'conceptosabonos.0.monto', null);
+            return;
+        }
 
         if ($key === 'nombres_yape_del_dia') {
             $yapeCliente = $value ? \App\Models\YapeCliente::find($value) : null;
@@ -1227,7 +1226,7 @@ class CreateAbonos extends CreateRecord
         $abonosQuery->orderBy('fecha_pago', 'desc');
 
         $abonos = $abonosQuery->get()
-            ->filter(fn ($abono) => auth()->user()?->can('view', $abono))
+            ->filter(fn($abono) => auth()->user()?->can('view', $abono))
             ->map(function ($abono) {
                 $yapeNombre = null;
                 if ($abono->id_yape_cliente) {
@@ -1256,7 +1255,7 @@ class CreateAbonos extends CreateRecord
             })->values()->toArray();
 
         $this->viewerItems = $abonos;
-        $this->viewerIndex = collect($abonos)->search(fn ($a) => $a['id'] === $recordId) ?? 0;
+        $this->viewerIndex = collect($abonos)->search(fn($a) => $a['id'] === $recordId) ?? 0;
         if ($this->viewerIndex < 0) {
             $this->viewerIndex = 0;
         }
@@ -1422,7 +1421,7 @@ class CreateAbonos extends CreateRecord
             }
         }
 
-       // $id_ruta = $this->obtenerIdRutaUsuario();
+        // $id_ruta = $this->obtenerIdRutaUsuario();
         $montoAbono = round((float) ($data['monto_abono'] ?? 0), 2);
 
         // Obtener el concepto "Abono" de la tabla conceptos
