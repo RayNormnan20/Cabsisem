@@ -19,6 +19,7 @@ use App\Models\Edificio;
 use App\Models\Movimiento;
 use App\Models\Oficina;
 use App\Models\PagoAlquiler;
+use App\Models\PlanillaRecaudadorAlquiler;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
 use Illuminate\Support\Facades\Gate;
 use App\Models\User;
@@ -41,6 +42,7 @@ use App\Policies\OficinaPolicy;
 use App\Policies\PagoAlquilerPolicy;
 use App\Policies\CreditosVencidosPolicy;
 use App\Policies\PlanillaRecaudadorPolicy;
+use App\Policies\PlanillaRecaudadorAlquilerPolicy;
 use App\Policies\ReportesCristianoPolicy;
 use App\Policies\RutaPolicy;
 use App\Policies\TrasladarClientePolicy;
@@ -68,6 +70,7 @@ class AuthServiceProvider extends ServiceProvider
             Oficina::class => OficinaPolicy::class,
             PagoAlquiler::class => PagoAlquilerPolicy::class,
             PlanillaRecaudador::class => PlanillaRecaudadorPolicy::class,
+            PlanillaRecaudadorAlquiler::class => PlanillaRecaudadorAlquilerPolicy::class,
             'ReportesCristian' => ReportesCristianoPolicy::class,
             CreditosVencidos::class => CreditosVencidosPolicy::class,
             Ruta::class => RutaPolicy::class,
