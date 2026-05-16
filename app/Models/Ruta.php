@@ -163,38 +163,48 @@ public function usuarios()
 
     public function estaCerradaParaRegistrar(?Carbon $now = null): bool
     {
-        if (! (bool) ($this->activa ?? false)) {
-            return true;
+        $activa = (bool) ($this->activa ?? false);
+        $cierreHorarioActivo = (bool) ($this->cierre_horario_activo ?? false);
+
+        if ($activa) {
+            return false;
         }
 
-        if (! (bool) ($this->cierre_horario_activo ?? false)) {
-            return false;
+        if (! $cierreHorarioActivo) {
+            return true;
         }
 
         $desde = $this->cierre_hora_desde;
         $hasta = $this->cierre_hora_hasta;
 
         if ($desde === null || $hasta === null) {
-            return false;
+            return true;
         }
 
         $desde = (int) $desde;
         $hasta = (int) $hasta;
 
         if ($desde < 0 || $desde > 23 || $hasta < 0 || $hasta > 23) {
-            return false;
+            return true;
         }
 
         $hour = ($now ?? now())->hour;
 
         if ($desde === $hasta) {
-            return false;
+            return true;
         }
 
         if ($desde < $hasta) {
-            return $hour >= $desde && $hour < $hasta;
+            $enRango = $hour >= $desde && $hour < $hasta;
+        } else {
+            $enRango = $hour >= $desde || $hour < $hasta;
         }
 
-        return $hour >= $desde || $hour < $hasta;
+        if (! $enRango) {
+            $this->forceFill(['activa' => true])->save();
+            return false;
+        }
+
+        return true;
     }
 }
