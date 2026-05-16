@@ -93,8 +93,9 @@
                 .pagos-alquiler-form-desktop { display: none !important; }
                 .pagos-alquiler-desktop { display: none !important; }
                 .pagos-alquiler-mobile { display: block !important; }
-                .pa-create-pago-alquiler-page { margin-top: -16px; }
-                .pa-create-pago-alquiler-body { margin-top: -12px; }
+                .pa-create-pago-alquiler-page .filament-header { display: none !important; }
+                .pa-create-pago-alquiler-page { margin-top: -36px; }
+                .pa-create-pago-alquiler-body { margin-top: -24px; }
             }
             @endif
 
@@ -102,6 +103,9 @@
                 .pagos-alquiler-form-desktop { display: none !important; }
                 .pagos-alquiler-desktop { display: none !important; }
                 .pagos-alquiler-mobile { display: block !important; }
+                .pa-create-pago-alquiler-page .filament-header { display: none !important; }
+                .pa-create-pago-alquiler-page { margin-top: -36px; }
+                .pa-create-pago-alquiler-body { margin-top: -24px; }
             @endif
         </style>
 
@@ -191,8 +195,8 @@
                     .pa-mobile-summary__row {
                         display: grid;
                         grid-template-columns: 1fr auto;
-                        gap: 10px;
-                        padding: 8px 0;
+                        gap: 8px;
+                        padding: 6px 0;
                         border-top: 1px solid #f1f5f9;
                         align-items: center;
                     }
@@ -204,13 +208,13 @@
                     .pa-mobile-summary__label {
                         color: #64748b;
                         font-weight: 700;
-                        font-size: 12px;
+                        font-size: 13px;
                     }
 
                     .pa-mobile-summary__value {
                         color: #0f172a;
                         font-weight: 900;
-                        font-size: 12px;
+                        font-size: 13px;
                         text-align: right;
                     }
 
@@ -459,53 +463,52 @@
                             </div>
                         </div>
 
-                        <div class="pa-mobile-summary" x-data="{ open: false }">
-                            <div class="pa-mobile-summary__header">
-                                <div class="pa-mobile-summary__title">
-                                    {{ $alquilerInfo ? $inquilinoNombre : '---' }}
-                                </div>
-                                <button type="button" x-on:click="open = !open">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="pa-mobile-summary__chev" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-                                    </svg>
-                                </button>
-                            </div>
-                            <div class="pa-mobile-summary__rows" x-show="open" x-cloak>
+                        @php
+                            $hasAlquilerInfo = (bool) $alquilerInfo;
+                            $precioMensualDisplay = $hasAlquilerInfo ? (float) $precioMensual : 0;
+                            $saldoDisplay = $hasAlquilerInfo ? (float) $deudaTotal : 0;
+                            $garantiaPagadaDisplay = $hasAlquilerInfo ? (float) (data_get($this->garantiaData, 'pagado') ?? 0) : 0;
+                            $contratoRegistrado = $hasAlquilerInfo ? !empty($alquilerInfo->contrato_path) : null;
+                            $videoRegistrado = $hasAlquilerInfo ? !empty($alquilerInfo->video_path) : null;
+                            $modalidad = ! $hasAlquilerInfo
+                                ? '---'
+                                : ($alquilerInfo->tipo_alquiler === null
+                                    ? '---'
+                                    : (((int) $alquilerInfo->tipo_alquiler) === 1 ? 'F.' : 'NO F.'));
+                        @endphp
+                        <div class="pa-mobile-summary">
+                            <div class="pa-mobile-summary__rows">
                                 <div class="pa-mobile-summary__row">
-                                    <div class="pa-mobile-summary__label">Edificio / Depto</div>
-                                    <div class="pa-mobile-summary__value">{{ $alquilerInfo ? ($edificioNombre . ' - ' . $deptoNumero) : '---' }}</div>
-                                </div>
-                                <div class="pa-mobile-summary__row">
-                                    <div class="pa-mobile-summary__label">Estado</div>
-                                    <div class="pa-mobile-summary__value">{{ $alquilerInfo ? strtoupper($estadoAlquiler ?? '---') : '---' }}</div>
-                                </div>
-                                <div class="pa-mobile-summary__row">
-                                    <div class="pa-mobile-summary__label">Inicio</div>
-                                    <div class="pa-mobile-summary__value">{{ $alquilerInfo ? $fechaInicioAlq : '---' }}</div>
+                                    <div class="pa-mobile-summary__label">Nombre</div>
+                                    <div class="pa-mobile-summary__value">{{ $hasAlquilerInfo ? $inquilinoNombre : '---' }}</div>
                                 </div>
                                 <div class="pa-mobile-summary__row">
-                                    <div class="pa-mobile-summary__label">Fin</div>
-                                    <div class="pa-mobile-summary__value">{{ $alquilerInfo ? $fechaFinAlq : '---' }}</div>
+                                    <div class="pa-mobile-summary__label">Fecha de ingreso</div>
+                                    <div class="pa-mobile-summary__value">{{ $hasAlquilerInfo ? $fechaInicioAlq : '---' }}</div>
                                 </div>
                                 <div class="pa-mobile-summary__row">
-                                    <div class="pa-mobile-summary__label">Próximo pago</div>
-                                    <div class="pa-mobile-summary__value">{{ $alquilerInfo ? $proximoPago : '---' }}</div>
+                                    <div class="pa-mobile-summary__label">Alquiler</div>
+                                    <div class="pa-mobile-summary__value">S/ {{ number_format($precioMensualDisplay, 2) }}</div>
                                 </div>
                                 <div class="pa-mobile-summary__row">
-                                    <div class="pa-mobile-summary__label">Días atraso</div>
-                                    <div class="pa-mobile-summary__value">{{ $alquilerInfo ? $diasAtraso : 0 }}</div>
+                                    <div class="pa-mobile-summary__label">Saldo</div>
+                                    <div class="pa-mobile-summary__value">S/ {{ number_format($saldoDisplay, 2) }}</div>
                                 </div>
                                 <div class="pa-mobile-summary__row">
-                                    <div class="pa-mobile-summary__label">Precio mensual</div>
-                                    <div class="pa-mobile-summary__value">S/ {{ number_format($alquilerInfo ? $precioMensual : 0, 2) }}</div>
+                                    <div class="pa-mobile-summary__label">Garantía cancelada</div>
+                                    <div class="pa-mobile-summary__value">S/ {{ number_format($garantiaPagadaDisplay, 2) }}</div>
                                 </div>
                                 <div class="pa-mobile-summary__row">
-                                    <div class="pa-mobile-summary__label">Garantía</div>
-                                    <div class="pa-mobile-summary__value">S/ {{ number_format($alquilerInfo ? $depositoGarantia : 0, 2) }}</div>
+                                    <div class="pa-mobile-summary__label">Contrato registrado</div>
+                                    <div class="pa-mobile-summary__value">{{ $hasAlquilerInfo ? ($contratoRegistrado ? 'SI' : 'NO') : '---' }}</div>
                                 </div>
                                 <div class="pa-mobile-summary__row">
-                                    <div class="pa-mobile-summary__label">Deuda total</div>
-                                    <div class="pa-mobile-summary__value">S/ {{ number_format($alquilerInfo ? $deudaTotal : 0, 2) }}</div>
+                                    <div class="pa-mobile-summary__label">Video</div>
+                                    <div class="pa-mobile-summary__value">{{ $hasAlquilerInfo ? ($videoRegistrado ? 'SI' : 'NO') : '---' }}</div>
+                                </div>
+                                <div class="pa-mobile-summary__row">
+                                    <div class="pa-mobile-summary__label">Modalidad</div>
+                                    <div class="pa-mobile-summary__value">{{ $modalidad }}</div>
                                 </div>
                             </div>
                         </div>
@@ -929,13 +932,26 @@
                             @endphp
                             <div class="space-y-3">
                                 @forelse($alqsList as $alquilerItem)
-                                    <div class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+                                    @php
+                                        $alquilerNombre = $alquilerItem->inquilino?->nombre_completo ?? '---';
+                                        $fechaIngreso = $alquilerItem->fecha_inicio ? \Carbon\Carbon::parse($alquilerItem->fecha_inicio)->format('d/m/Y') : '---';
+                                        $precioAlquiler = (float) ($alquilerItem->precio_mensual ?? 0);
+                                        $saldoAlquiler = (float) ($alquilerItem->deuda_total ?? 0);
+                                        $garantiaCancelada = (float) (data_get($alquilerItem, 'garantia_pagada') ?? data_get($alquilerItem, 'garantia_pagada_sum_monto_pagado') ?? 0);
+                                        $contratoRegistrado = !empty($alquilerItem->contrato_path);
+                                        $videoRegistrado = !empty($alquilerItem->video_path);
+                                        $modalidad = $alquilerItem->tipo_alquiler === null
+                                            ? '---'
+                                            : (((int) $alquilerItem->tipo_alquiler) === 1 ? 'F.' : 'NO F.');
+
+                                        $borderColor = ($alquilerItem->estado_alquiler === 'finalizado')
+                                            ? '#f97316'
+                                            : (($alquilerItem->estado_alquiler === 'activo') ? '#3b82f6' : '#cbd5e1');
+                                    @endphp
+                                    <div class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden" style="border-left: 4px solid {{ $borderColor }};">
                                         <div class="px-4 py-3 bg-white border-b border-slate-100 flex items-start justify-between gap-3">
-                                            <div class="min-w-0">
-                                                <div class="text-[13px] font-black text-slate-900 truncate">
-                                                    {{ $alquilerItem->departamento?->edificio?->nombre ?? 'Edificio' }} - {{ $alquilerItem->departamento?->numero_departamento ?? 'S/N' }}
-                                                </div>
-                                                <div class="mt-0.5 text-[11px] font-bold text-slate-500 truncate">{{ $alquilerItem->inquilino?->nombre_completo ?? 'Cliente' }}</div>
+                                            <div class="min-w-0 text-[13px] font-black text-slate-900 truncate">
+                                                {{ $alquilerItem->departamento?->edificio?->nombre ?? 'Edificio' }} - {{ $alquilerItem->departamento?->numero_departamento ?? 'S/N' }}
                                             </div>
                                             <span class="shrink-0 text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full {{ $alquilerItem->estado_alquiler === 'activo' ? 'bg-green-100 text-green-800' : 'bg-slate-100 text-slate-700' }}">
                                                 {{ strtoupper($alquilerItem->estado_alquiler ?? '---') }}
@@ -943,12 +959,22 @@
                                         </div>
                                         <div class="px-4 py-3 text-[12px]">
                                             <div class="grid grid-cols-2 gap-y-2">
-                                                <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Inicio</div>
-                                                <div class="text-right text-slate-900 font-black">{{ $alquilerItem->fecha_inicio ? \Carbon\Carbon::parse($alquilerItem->fecha_inicio)->format('d/m/Y') : '-' }}</div>
-                                                <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Fin</div>
-                                                <div class="text-right text-slate-900 font-black">{{ $alquilerItem->fecha_fin ? \Carbon\Carbon::parse($alquilerItem->fecha_fin)->format('d/m/Y') : '-' }}</div>
-                                                <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Precio</div>
-                                                <div class="text-right text-slate-900 font-black">S/ {{ number_format((float) ($alquilerItem->precio_mensual ?? 0), 2) }}</div>
+                                                <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Nombre</div>
+                                                <div class="text-right text-slate-900 font-black">{{ $alquilerNombre }}</div>
+                                                <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Fecha de ingreso</div>
+                                                <div class="text-right text-slate-900 font-black">{{ $fechaIngreso }}</div>
+                                                <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Alquiler</div>
+                                                <div class="text-right text-slate-900 font-black">S/ {{ number_format($precioAlquiler, 2) }}</div>
+                                                <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Saldo</div>
+                                                <div class="text-right text-slate-900 font-black">S/ {{ number_format($saldoAlquiler, 2) }}</div>
+                                                <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Garantía cancelada</div>
+                                                <div class="text-right text-slate-900 font-black">S/ {{ number_format($garantiaCancelada, 2) }}</div>
+                                                <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Contrato registrado</div>
+                                                <div class="text-right text-slate-900 font-black">{{ $contratoRegistrado ? 'SI' : 'NO' }}</div>
+                                                <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Video</div>
+                                                <div class="text-right text-slate-900 font-black">{{ $videoRegistrado ? 'SI' : 'NO' }}</div>
+                                                <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Modalidad</div>
+                                                <div class="text-right text-slate-900 font-black">{{ $modalidad }}</div>
                                             </div>
                                         </div>
                                     </div>

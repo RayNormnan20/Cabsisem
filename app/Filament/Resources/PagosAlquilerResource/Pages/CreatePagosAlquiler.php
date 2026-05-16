@@ -408,6 +408,7 @@ class CreatePagosAlquiler extends CreateRecord
 
         return Alquiler::query()
             ->with(['departamento.edificio', 'inquilino'])
+            ->withSum(['pagos as garantia_pagada' => fn ($q) => $q->where('tipo_pago', 'garantia')], 'monto_pagado')
             ->when($inquilinoId, fn ($q) => $q->where('id_cliente_alquiler', $inquilinoId))
             ->orderByDesc('id_alquiler')
             ->limit(60)

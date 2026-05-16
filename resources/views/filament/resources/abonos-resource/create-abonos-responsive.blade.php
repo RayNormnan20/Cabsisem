@@ -1614,7 +1614,7 @@
                             border-radius: 12px;
                             box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
                             overflow: hidden;
-                            border-left: 4px solid #3b82f6;
+                            border-left: 4px solid transparent;
                         }
 
                         .abonos-creditos-responsive .credito-header {
@@ -1750,7 +1750,7 @@
                     $puedeEditar = auth()->user()?->can('Actualizar Creditos') ?? false;
                     @endphp
 
-                    <div class="credito-item">
+                    <div class="credito-item" style="border-left-color: {{ $estadoActivo ? '#3b82f6' : '#f97316' }};">
                         <div class="credito-header">
                             <div class="credito-cliente">
                                 <div>{{ $record->cliente->nombre_completo ?? 'Sin cliente' }}</div>
