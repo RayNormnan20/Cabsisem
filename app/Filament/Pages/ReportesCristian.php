@@ -283,11 +283,11 @@ class ReportesCristian extends Page implements HasForms
 
         if ($user && ($user->hasRole('Administrador') || $user->hasRole('Super Administrador'))) {
             // Admin y Super Admin: todas las rutas activas
-            $rutas = \App\Models\Ruta::where('activa', true)->pluck('nombre', 'nombre');
+            $rutas = \App\Models\Ruta::pluck('nombre', 'nombre');
         } else {
             // Otros roles: solo rutas asignadas al usuario
             $rutas = $user
-                ? $user->rutas()->where('activa', true)->pluck('nombre', 'nombre')
+                ? $user->rutas()->pluck('nombre', 'nombre')
                 : collect();
         }
 
