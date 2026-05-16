@@ -414,7 +414,7 @@
 
                                 <div class="space-y-2 max-h-60 overflow-y-auto">
                                     @php
-                                    $todasLasRutas = \App\Models\Ruta::where('activa', true)->get();
+                                    $todasLasRutas = \App\Models\Ruta::all();
                                     @endphp
 
                                     @foreach($todasLasRutas as $ruta)

@@ -21,7 +21,7 @@ class ModalWithSelect extends Component
     {
         $user = auth()->user();
 
-        $this->rutas = $user->rutas()->where('activa', true)->get();
+        $this->rutas = $user->rutas()->get();
     }
 
     
