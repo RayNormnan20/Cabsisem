@@ -5,6 +5,7 @@ namespace App\Filament\Resources\PlanillaRecaudadorAlquileresResource\Pages;
 use App\Filament\Resources\PlanillaRecaudadorAlquileresResource;
 use App\Http\Livewire\Traits\RouteValidation;
 use App\Models\PlanillaRecaudadorAlquiler;
+use App\Models\Edificio;
 use App\Models\Ruta;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Filament\Resources\Pages\ListRecords;
@@ -19,9 +20,10 @@ class ListPlanillaRecaudadorAlquileres extends ListRecords
 
     protected static string $resource = PlanillaRecaudadorAlquileresResource::class;
 
-    public ?string $ordenarPor = 'ruta';
+    public ?string $ordenarPor = 'nombre';
     public ?string $estadoAlquiler = 'activos';
     public ?string $rutaId = null;
+    public $edificioId = null;
     public bool $filtrosValidos = true;
 
     public function updatedRutaId($value): void
@@ -39,6 +41,9 @@ class ListPlanillaRecaudadorAlquileres extends ListRecords
 
         Session::put('selected_ruta_id', $ruta->id_ruta);
         Session::put('selected_ruta_name', $ruta->nombre_completo ?? $ruta->nombre);
+        $this->edificioId = null;
+        $this->resetPage();
+        $this->emitSelf('$refresh');
     }
 
     public function updatedOrdenarPor(): void
@@ -49,6 +54,13 @@ class ListPlanillaRecaudadorAlquileres extends ListRecords
 
     public function updatedEstadoAlquiler(): void
     {
+        $this->resetPage();
+        $this->emitSelf('$refresh');
+    }
+
+    public function updatedEdificioId($value = null): void
+    {
+        $this->edificioId = is_numeric($value) ? (int) $value : null;
         $this->resetPage();
         $this->emitSelf('$refresh');
     }
@@ -96,11 +108,20 @@ class ListPlanillaRecaudadorAlquileres extends ListRecords
 
     protected function getHeader(): View
     {
+        $edificios = Edificio::query()
+            ->where('activo', true)
+            ->when($this->rutaId, fn ($q) => $q->where('id_ruta', $this->rutaId))
+            ->orderBy('nombre')
+            ->pluck('nombre', 'id_edificio')
+            ->toArray();
+
         return view('filament.resources.planilla-recaudador-alquileres-resource.header', [
             'rutas' => Ruta::all(),
+            'edificios' => $edificios,
             'ordenarPor' => $this->ordenarPor,
             'estadoAlquiler' => $this->estadoAlquiler,
             'rutaId' => $this->rutaId,
+            'edificioId' => $this->edificioId,
             'filtrosValidos' => $this->filtrosValidos,
         ]);
     }
@@ -131,14 +152,25 @@ class ListPlanillaRecaudadorAlquileres extends ListRecords
             $query->where('estado_alquiler', 'finalizado');
         }
 
+        $edificioId = is_numeric($this->edificioId) ? (int) $this->edificioId : null;
+        if ($edificioId) {
+            $query->whereHas('departamento', function ($q) {
+                $q->where('id_edificio', $edificioId);
+            });
+        }
+
         switch ($this->ordenarPor) {
             case 'fecha':
                 $query->orderByDesc('fecha_proximo_pago')->orderByDesc('id_alquiler');
                 break;
             case 'nombre':
-                $query->orderBy('id_cliente_alquiler')->orderByDesc('id_alquiler');
+                $query
+                    ->leftJoin('clientes_alquiler as ca', 'alquileres.id_cliente_alquiler', '=', 'ca.id_cliente_alquiler')
+                    ->select('alquileres.*')
+                    ->orderBy('ca.nombre')
+                    ->orderBy('ca.apellido')
+                    ->orderByDesc('alquileres.id_alquiler');
                 break;
-            case 'ruta':
             default:
                 $query->orderBy('id_departamento')->orderByDesc('id_alquiler');
                 break;

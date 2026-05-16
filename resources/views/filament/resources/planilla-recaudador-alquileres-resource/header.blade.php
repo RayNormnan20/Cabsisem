@@ -83,7 +83,6 @@
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">Orden de Ruta</label>
             <select wire:model="ordenarPor"
                 class="w-full border-gray-300 dark:border-gray-600 rounded-md shadow-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
-                <option value="ruta">Orden de Ruta</option>
                 <option value="fecha">Fecha</option>
                 <option value="nombre">Nombre del Cliente</option>
             </select>
@@ -96,6 +95,17 @@
                 <option value="activos">Activos</option>
                 <option value="finalizados">Finalizados</option>
                 <option value="todos">Todos</option>
+            </select>
+        </div>
+
+        <div class="w-64">
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">Edificio</label>
+            <select wire:model="edificioId"
+                class="w-full border-gray-300 dark:border-gray-600 rounded-md shadow-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
+                <option value="">Todos</option>
+                @foreach(($edificios ?? []) as $id => $nombre)
+                    <option value="{{ $id }}">{{ $nombre }}</option>
+                @endforeach
             </select>
         </div>
     </div>
