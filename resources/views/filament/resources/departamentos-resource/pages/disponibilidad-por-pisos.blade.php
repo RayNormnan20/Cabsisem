@@ -1,14 +1,14 @@
 <x-filament::page>
     <div class="space-y-6">
         <!-- Selector de Edificio -->
-        <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+        <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-6">
             <div class="flex items-center justify-between">
                 <div class="flex items-center space-x-4">
-                    <label for="edificio-select" class="text-sm font-medium text-gray-700">
+                    <label for="edificio-select" class="text-sm font-medium text-gray-700 dark:text-gray-300">
                         Seleccionar Edificio:
                     </label>
                     <select id="edificio-select" wire:model="selectedEdificio"
-                        class="block w-64 rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm">
+                        class="block w-64 rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm">
                         <option value="">-- Seleccione un edificio --</option>
                         @foreach($edificios as $id => $nombre)
                         <option value="{{ $id }}">{{ $nombre }}</option>
@@ -17,7 +17,7 @@
                 </div>
 
                 @if($selectedEdificio)
-                <div class="text-sm text-gray-500">
+                <div class="text-sm text-gray-500 dark:text-gray-400">
                     Total de pisos: {{ count($departamentosPorPiso) }}
                 </div>
                 @endif
@@ -27,18 +27,18 @@
         @if($selectedEdificio && !empty($departamentosPorPiso))
         <!-- Título -->
         <div class="text-center">
-            <h2 class="text-2xl font-bold text-gray-900 mb-6">
+            <h2 class="text-2xl font-bold text-gray-900 dark:text-white mb-6">
                 Disponibilidad por Pisos - {{ $edificios[$selectedEdificio] }}
             </h2>
         </div>
 
         <!-- Departamentos por Piso -->
-        <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+        <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-6">
             <div class="space-y-6">
                 @foreach($departamentosPorPiso as $piso => $departamentos)
                 <div class="flex items-start space-x-6">
                     <!-- Etiqueta del Piso -->
-                    <div class="bg-gray-900 text-white px-3 py-2 rounded-lg min-w-[60px] text-center flex-shrink-0">
+                    <div class="bg-gray-900 dark:bg-gray-700 text-white px-3 py-2 rounded-lg min-w-[60px] text-center flex-shrink-0">
                         <div class="text-xs font-medium uppercase tracking-wide">PISO</div>
                         <div class="text-lg font-bold">{{ $piso }}</div>
                     </div>
@@ -72,7 +72,7 @@
 
                             <!-- Tooltip -->
                             <div
-                                class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-white text-gray-800 text-xs rounded-lg shadow-lg border border-gray-200 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none z-[99999] whitespace-nowrap">
+                                class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-200 text-xs rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none z-[99999] whitespace-nowrap">
                                 <div class="font-bold">Departamento Nro. {{ $departamento['numero_departamento'] }}
                                 </div>
                                 <div class="text-xs mt-1">
@@ -89,7 +89,7 @@
                                             {{ $departamento['metros_cuadrados'] ?? '0' }}m2</div>
                                     </div>
                                     <div class="mt-1">
-                                        <div class="font-bold text-orange-600">INMUEBLES EN OPERACIÓN</div>
+                                        <div class="font-bold text-orange-600 dark:text-orange-400">INMUEBLES EN OPERACIÓN</div>
                                         <div class="text-left"><span class="font-bold">Departamento:</span>
                                             {{ $departamento['numero_departamento'] }}</div>
                                         <div class="text-left"><span class="font-bold">Precio:</span> S/
@@ -119,11 +119,11 @@
                                                 {{ number_format((float) ($alquiler['garantia_pagada'] ?? 0), 2) }}</div>
                                             
                                             @if($deudaGarantia > 0)
-                                            <div class="text-left text-orange-600 font-bold"><span class="font-bold">Deuda Garantía:</span> S/
+                                            <div class="text-left text-orange-600 dark:text-orange-400 font-bold"><span class="font-bold">Deuda Garantía:</span> S/
                                                 {{ number_format($deudaGarantia, 2) }}</div>
                                             @endif
                                             
-                                            <div class="text-left text-red-600 font-bold"><span class="font-bold">Deuda Actual:</span> S/
+                                            <div class="text-left text-red-600 dark:text-red-400 font-bold"><span class="font-bold">Deuda Actual:</span> S/
                                                 {{ number_format($alquiler['deuda_total'] ?? 0, 2) }}</div>
                                             @endif
                                         </div>
@@ -131,7 +131,7 @@
                                 </div>
                                 <!-- Flecha del tooltip -->
                                 <div
-                                    class="absolute top-full left-1/2 transform -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-l-transparent border-r-transparent border-t-white">
+                                    class="absolute top-full left-1/2 transform -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-l-transparent border-r-transparent border-t-white dark:border-t-gray-800">
                                 </div>
                             </div>
                         </div>
@@ -143,17 +143,17 @@
         </div>
 
         <!-- Leyenda de Estados -->
-        <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-            <h3 class="text-lg font-semibold text-gray-900 mb-6">Leyenda de Estados</h3>
+        <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+            <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-6">Leyenda de Estados</h3>
             <div class="flex flex-wrap gap-4 justify-start">
                 @foreach($estadosColores as $estado => $color)
                 @php
                 $backgroundStyle = $this->getBackgroundStyle($color);
                 @endphp
 
-                <div class="flex items-center space-x-3 p-3 bg-gray-50 rounded-lg">
+                <div class="flex items-center space-x-3 p-3 bg-gray-50 dark:bg-gray-700 rounded-lg">
                     <div class="w-6 h-6 rounded-lg shadow-sm" style="{{ $backgroundStyle }}"></div>
-                    <span class="text-sm font-medium text-gray-700">{{ $estado }}</span>
+                    <span class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ $estado }}</span>
                 </div>
                 @endforeach
             </div>
@@ -196,60 +196,60 @@
 
         <!-- Tabla de Listado de Departamentos -->
         @if($selectedEdificio && !empty($todosDepartamentos))
-        <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+        <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-6">
             <div class="mb-4">
-                <h3 class="text-lg font-semibold text-gray-900">Listado de Departamentos -
+                <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Listado de Departamentos -
                     {{ $edificios[$selectedEdificio] }}</h3>
-                <p class="text-sm text-gray-500">Total de departamentos: {{ count($todosDepartamentos) }}</p>
+                <p class="text-sm text-gray-500 dark:text-gray-400">Total de departamentos: {{ count($todosDepartamentos) }}</p>
             </div>
 
             <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-gray-200">
-                    <thead class="bg-gray-50">
+                <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                    <thead class="bg-gray-50 dark:bg-gray-700">
                         <tr>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">#
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">#
                             </th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                                 Número</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                                 Piso</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                                 Cuartos</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                                 Baños</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                                 Precio</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                                 Estado</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                                 M²</th>
                         </tr>
                     </thead>
-                    <tbody class="bg-white divide-y divide-gray-200">
+                    <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
                         @foreach($todosDepartamentos as $departamento)
-                        <tr class="hover:bg-gray-50">
-                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                        <tr class="hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-300">
                                 {{ $departamento['id_departamento'] }}</td>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-gray-200">
                                 {{ $departamento['numero_departamento'] }}</td>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{{ $departamento['piso'] }}
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-300">{{ $departamento['piso'] }}
                             </td>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{{ $departamento['cuartos'] }}
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-300">{{ $departamento['cuartos'] }}
                             </td>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{{ $departamento['banos'] }}
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-300">{{ $departamento['banos'] }}
                             </td>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">S/
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-300">S/
                                 {{ number_format($departamento['precio_alquiler'] ?? 0, 2) }}</td>
                             <td class="px-6 py-4 whitespace-nowrap">
                                 @php
                                 $estado = $departamento['estado']['nombre'] ?? 'Disponible';
                                 $colorClass = match($estado) {
-                                'Disponible' => 'bg-green-100 text-green-800',
-                                'Ocupado' => 'bg-red-100 text-red-800',
-                                'Mantenimiento' => 'bg-yellow-100 text-yellow-800',
-                                'Reservado' => 'bg-blue-100 text-blue-800',
-                                'Desocupado' => 'bg-gray-100 text-gray-800',
-                                default => 'bg-gray-100 text-gray-800'
+                                'Disponible' => 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400',
+                                'Ocupado' => 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400',
+                                'Mantenimiento' => 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400',
+                                'Reservado' => 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
+                                'Desocupado' => 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300',
+                                default => 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300'
                                 };
                                 @endphp
                                 <span
@@ -257,7 +257,7 @@
                                     {{ $estado }}
                                 </span>
                             </td>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-300">
                                 {{ $departamento['metros_cuadrados'] ?? '0' }}m²</td>
                         </tr>
                         @endforeach
@@ -270,11 +270,11 @@
 
     <!-- Modal para mostrar foto del departamento -->
     <div id="departmentModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 flex items-center justify-center">
-        <div class="bg-white rounded-lg max-w-5xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+        <div class="bg-white dark:bg-gray-800 rounded-lg max-w-5xl w-full mx-4 max-h-[90vh] overflow-y-auto">
             <div class="p-6">
                 <div class="flex justify-between items-center mb-4">
-                    <h3 class="text-lg font-semibold text-gray-900" id="modalTitle">Departamento</h3>
-                    <button onclick="closeDepartmentModal()" class="text-gray-400 hover:text-gray-600">
+                    <h3 class="text-lg font-semibold text-gray-900 dark:text-white" id="modalTitle">Departamento</h3>
+                    <button onclick="closeDepartmentModal()" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                 d="M6 18L18 6M6 6l12 12"></path>
@@ -282,7 +282,7 @@
                     </button>
                 </div>
 
-                <div id="modalContent">
+                <div id="modalContent" class="dark:text-gray-300">
                     <!-- El contenido se llenará dinámicamente -->
                 </div>
             </div>
@@ -290,17 +290,17 @@
     </div>
 
     <div id="pdfViewerModal" class="fixed inset-0 bg-black bg-opacity-60 hidden z-[60] flex items-center justify-center">
-        <div class="bg-white rounded-lg w-full max-w-6xl mx-4 h-[90vh] flex flex-col overflow-hidden">
-            <div class="flex items-center justify-between px-6 py-4 border-b border-gray-200">
-                <h3 class="text-lg font-semibold text-gray-900">Contrato PDF</h3>
-                <button type="button" onclick="closePdfViewer()" class="text-gray-400 hover:text-gray-600">
+        <div class="bg-white dark:bg-gray-800 rounded-lg w-full max-w-6xl mx-4 h-[90vh] flex flex-col overflow-hidden">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+                <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Contrato PDF</h3>
+                <button type="button" onclick="closePdfViewer()" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                             d="M6 18L18 6M6 6l12 12"></path>
                     </svg>
                 </button>
             </div>
-            <div class="flex-1 bg-gray-100">
+            <div class="flex-1 bg-gray-100 dark:bg-gray-900">
                 <iframe id="pdfViewerFrame" class="w-full h-full" src=""></iframe>
             </div>
         </div>

@@ -956,6 +956,206 @@
         color: #fff;
     }
 
+    /* DARK MODE SUPPORT */
+    .dark .abono-phone-shell {
+        background: #111827;
+    }
+
+    .dark .abono-phone-header {
+        color: #e2e8f0;
+    }
+
+    .dark .abono-phone-card {
+        background: #1f2937;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
+    }
+
+    .dark .abono-phone-summary__name {
+        color: #f8fafc;
+    }
+
+    .dark .abono-phone-summary__row {
+        border-bottom-color: #374151;
+    }
+
+    .dark .abono-phone-summary__label {
+        color: #94a3b8;
+    }
+
+    .dark .abono-phone-summary__value {
+        color: #f1f5f9;
+    }
+
+    .dark .payment-method-chip {
+        background: #374151;
+        border-color: #4b5563;
+        color: #94a3b8;
+    }
+
+    .dark .payment-method-chip.active {
+        background: #0c4a6e;
+        border-color: #0ea5e9;
+        color: #7dd3fc;
+    }
+
+    .dark .abono-phone-payment {
+        background: #1f2937;
+    }
+
+    .dark .abono-phone-payment__label {
+        background: #374151;
+        color: #cbd5e1;
+    }
+
+    .dark .abono-phone-method-sheet {
+        background: #1f2937;
+    }
+
+    .dark .abono-phone-method-head {
+        background: #111827;
+        border-bottom-color: #374151;
+    }
+
+    .dark .abono-phone-method-title {
+        color: #94a3b8;
+    }
+
+    .dark .abono-phone-method-close {
+        background: #374151;
+        border-color: #4b5563;
+        color: #e2e8f0;
+    }
+
+    .dark .abono-phone-method-item {
+        background: #1f2937;
+        color: #f1f5f9;
+    }
+
+    .dark .abono-phone-method-item.is-active {
+        background: #0c4a6e;
+        border-color: #0ea5e9;
+        color: #7dd3fc;
+    }
+
+    .dark .abono-phone-method-item.is-disabled {
+        background: #111827;
+        color: #4b5563;
+    }
+
+    .dark .abono-phone-payment__value {
+        border-bottom-color: #4b5563;
+        color: #38bdf8;
+    }
+
+    .dark .abono-phone-payment__history {
+        background: linear-gradient(180deg, #374151 0%, #1f2937 100%);
+        border-color: #4b5563;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 1px 3px rgba(0, 0, 0, 0.3);
+    }
+
+    .dark .abono-phone-payment__status-item {
+        background: #1f2937;
+        border-color: #4b5563;
+        color: #f1f5f9;
+    }
+
+    .dark .abono-phone-input,
+    .dark .abono-phone-select,
+    .dark .abono-phone-textarea {
+        background: #1f2937;
+        border-color: #4b5563;
+        color: #f1f5f9;
+    }
+
+    .dark .abono-phone-upload {
+        background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+        border-color: #3b82f6;
+    }
+
+    .dark .abono-phone-upload__trigger {
+        background: #1f2937;
+        border-color: #334155;
+        color: #60a5fa;
+    }
+
+    .dark .abono-phone-upload__icon {
+        background: #1e3a8a;
+        color: #3b82f6;
+    }
+
+    .dark .abono-phone-switch-button {
+        background: #1f2937;
+        border-color: #4b5563;
+        color: #f1f5f9;
+    }
+
+    .dark .abono-phone-switch-button--active {
+        background: linear-gradient(135deg, #064e3b 0%, #065f46 100%);
+        border-color: #10b981;
+        color: #d1fae5;
+    }
+
+    .dark .abono-phone-switch-button__indicator {
+        background: #374151;
+        border-color: #4b5563;
+    }
+
+    .dark .abono-phone-modal__card {
+        background: #1f2937;
+        color: #f1f5f9;
+    }
+
+    .dark .abono-phone-modal__title {
+        color: #f8fafc;
+    }
+
+    .dark .abono-phone-modal__text {
+        color: #94a3b8;
+    }
+
+    .dark .abono-phone-modal__button--cancel {
+        background: #374151;
+        border-color: #4b5563;
+        color: #e2e8f0;
+    }
+
+    /* Créditos Responsive Dark Mode */
+    .dark .abonos-creditos-responsive .credito-item {
+        background: #1f2937;
+    }
+
+    .dark .abonos-creditos-responsive .credito-header {
+        background: #111827;
+        border-bottom-color: #374151;
+    }
+
+    .dark .abonos-creditos-responsive .credito-cliente {
+        color: #f1f5f9;
+    }
+
+    .dark .abonos-creditos-responsive .estado-activo {
+        background-color: #064e3b;
+        color: #a7f3d0;
+    }
+
+    .dark .abonos-creditos-responsive .estado-pagado {
+        background-color: #7f1d1d;
+        color: #fecaca;
+    }
+
+    .dark .abonos-creditos-responsive .credito-value {
+        color: #f1f5f9;
+    }
+
+    .dark .abonos-creditos-responsive .credito-detalle {
+        background: #111827;
+        color: #94a3b8;
+    }
+
+    .dark .abonos-creditos-responsive .credito-actions {
+        border-top-color: #374151;
+    }
+
     @media (max-width: 430px) {
         .abono-phone-payment__value {
             font-size: 44px !important;
@@ -1047,7 +1247,7 @@
                     }
                 }">
                         <button @click="if (!canSelect) return; open = !open" type="button" :disabled="!canSelect"
-                            class="w-full flex items-center justify-between px-3 py-2 border border-gray-300 rounded-lg shadow-sm bg-white text-gray-900 text-sm text-left focus:ring-1 focus:ring-primary-500 transition-all active:bg-gray-50"
+                            class="w-full flex items-center justify-between px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg shadow-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm text-left focus:ring-1 focus:ring-primary-500 transition-all active:bg-gray-50 dark:active:bg-gray-700"
                             :style="!canSelect ? 'opacity:.65; cursor:not-allowed;' : ''">
                             <span x-text="selectedClienteName" class="block truncate"
                                 :class="selectedClienteId && !clientesActivos[selectedClienteId] ? 'text-red-600 font-bold' : 'font-medium'"></span>
@@ -1058,21 +1258,21 @@
                         </button>
 
                         <div x-show="open" @click.away="open = false" x-cloak
-                            class="absolute z-[60] mt-1 w-full left-0 bg-white border border-gray-300 rounded-lg shadow-xl max-h-80 overflow-hidden">
-                            <div class="p-2 border-b border-gray-200">
+                            class="absolute z-[60] mt-1 w-full left-0 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg shadow-xl max-h-80 overflow-hidden">
+                            <div class="p-2 border-b border-gray-200 dark:border-gray-700">
                                 <input x-model="search" type="text" placeholder="Buscar cliente..."
-                                    class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:ring-1 focus:ring-primary-500">
+                                    class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-1 focus:ring-primary-500">
                             </div>
                             <div class="max-h-60 overflow-y-auto">
                                 <button @click="selectCliente('')" type="button"
-                                    class="w-full px-3 py-2 text-left text-sm hover:bg-gray-100"
-                                    :class="{ 'bg-primary-50 text-primary-600 font-bold': selectedClienteId === null }">
+                                    class="w-full px-3 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-700 dark:text-gray-100"
+                                    :class="{ 'bg-primary-50 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400 font-bold': selectedClienteId === null }">
                                     Todos los clientes
                                 </button>
                                 <template x-for="[id, nombre] in Object.entries(filteredClientes)" :key="id">
                                     <button @click="selectCliente(id)" type="button"
-                                        class="w-full px-3 py-2 text-left text-sm hover:bg-gray-100"
-                                        :class="{ 'bg-primary-50 text-primary-600 font-bold': selectedClienteId == id }">
+                                        class="w-full px-3 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-700 dark:text-gray-100"
+                                        :class="{ 'bg-primary-50 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400 font-bold': selectedClienteId == id }">
                                         <span x-text="nombre"
                                             :class="!clientesActivos[id] ? 'text-red-500 font-medium' : ''"></span>
                                     </button>
@@ -1253,14 +1453,14 @@
                         </div>
                     </div>
                     @if($esModoConcepto)
-                    <div class="mt-2 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
+                    <div class="mt-2 bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm p-4 space-y-3">
                         <div class="grid grid-cols-1 gap-3">
                             <div>
                                 <label
-                                    class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Monto</label>
+                                    class="block text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-1">Monto</label>
                                 <input type="number" step="0.01" min="0.01"
                                     wire:model.defer="mobileConceptoAbonoForm.monto"
-                                    class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm font-black text-slate-900 focus:border-primary-500 focus:ring-primary-500"
+                                    class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm font-black text-slate-900 dark:text-slate-100 bg-white dark:bg-gray-700 focus:border-primary-500 focus:ring-primary-500"
                                     placeholder="0.00" />
                                 @error('mobileConceptoAbonoForm.monto')
                                 <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
@@ -1268,15 +1468,15 @@
                             </div>
                             <div>
                                 <label
-                                    class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Fecha</label>
+                                    class="block text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-1">Fecha</label>
                                 <input type="date" wire:model.live="mobileConceptoAbonoForm.fecha_concepto"
-                                    class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm font-medium text-slate-800 focus:border-primary-500 focus:ring-primary-500" />
+                                    class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm font-medium text-slate-800 dark:text-slate-200 bg-white dark:bg-gray-700 focus:border-primary-500 focus:ring-primary-500" />
                             </div>
                             <div>
                                 <label
-                                    class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Observación</label>
+                                    class="block text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-1">Observación</label>
                                 <input type="text" wire:model.defer="mobileConceptoAbonoForm.referencia"
-                                    class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm font-medium text-slate-800 focus:border-primary-500 focus:ring-primary-500"
+                                    class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm font-medium text-slate-800 dark:text-slate-200 bg-white dark:bg-gray-700 focus:border-primary-500 focus:ring-primary-500"
                                     placeholder="Observación" />
                             </div>
                         </div>
@@ -1540,25 +1740,25 @@
                 <div class="mb-6">
                     <div class="relative w-full" x-data="{ open: false }">
                         <button @click="open = !open" type="button"
-                            class="w-full flex items-center justify-center gap-2 px-3 py-3 border border-gray-300 rounded-lg bg-white shadow-sm text-sm text-gray-900 hover:bg-gray-50 transition-all active:scale-95">
+                            class="w-full flex items-center justify-center gap-2 px-3 py-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 shadow-sm text-sm text-gray-900 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-700 transition-all active:scale-95">
                             <svg class="w-4 h-4 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                     d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                             </svg>
-                            <span class="text-[12px] font-black uppercase tracking-widest text-slate-600">
+                            <span class="text-[12px] font-black uppercase tracking-widest text-slate-600 dark:text-slate-400">
                                 {{ $fechaDesde ? \Carbon\Carbon::parse($fechaDesde)->format('d M Y') : 'Inicio' }} -
                                 {{ $fechaHasta ? \Carbon\Carbon::parse($fechaHasta)->format('d M Y') : 'Fin' }}
                             </span>
                         </button>
 
                         <div x-show="open" @click.away="open = false" x-cloak
-                            class="absolute top-full left-0 z-[60] mt-2 w-full rounded-2xl shadow-2xl bg-white ring-1 ring-black ring-opacity-5 p-5 space-y-4 border border-gray-100">
+                            class="absolute top-full left-0 z-[60] mt-2 w-full rounded-2xl shadow-2xl bg-white dark:bg-gray-800 ring-1 ring-black ring-opacity-5 p-5 space-y-4 border border-gray-100 dark:border-gray-700">
                             <div>
                                 <label
-                                    class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">Seleccionar
+                                    class="block text-[10px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-2">Seleccionar
                                     Período:</label>
                                 <select wire:model.live="periodoSeleccionado"
-                                    class="w-full border-gray-300 rounded-xl shadow-sm bg-white text-gray-900 text-sm focus:ring-primary-500 focus:border-primary-500">
+                                    class="w-full border-gray-300 dark:border-gray-600 rounded-xl shadow-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 text-sm focus:ring-primary-500 focus:border-primary-500">
                                     <option value="hoy">Hoy</option>
                                     <option value="ayer">Ayer</option>
                                     <option value="semana_actual">Esta semana</option>
@@ -1571,14 +1771,14 @@
                             </div>
                             <div class="grid grid-cols-2 gap-3">
                                 <div class="space-y-1">
-                                    <span class="text-[9px] font-bold text-gray-400 uppercase ml-1">Desde</span>
+                                    <span class="text-[9px] font-bold text-gray-400 dark:text-gray-500 uppercase ml-1">Desde</span>
                                     <input type="date" wire:model.live="fechaDesde"
-                                        class="w-full border-gray-300 rounded-xl text-xs focus:ring-primary-500" />
+                                        class="w-full border-gray-300 dark:border-gray-600 rounded-xl text-xs bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-primary-500" />
                                 </div>
                                 <div class="space-y-1">
-                                    <span class="text-[9px] font-bold text-gray-400 uppercase ml-1">Hasta</span>
+                                    <span class="text-[9px] font-bold text-gray-400 dark:text-gray-500 uppercase ml-1">Hasta</span>
                                     <input type="date" wire:model.live="fechaHasta"
-                                        class="w-full border-gray-300 rounded-xl text-xs focus:ring-primary-500" />
+                                        class="w-full border-gray-300 dark:border-gray-600 rounded-xl text-xs bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-primary-500" />
                                 </div>
                             </div>
                         </div>
@@ -1587,17 +1787,17 @@
                 @endif
 
                 <div class="flex items-center justify-between mb-4">
-                    <h2 class="text-[13px] font-black text-slate-400 uppercase tracking-widest">
+                    <h2 class="text-[13px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest">
                         {{ $mobileListadoTab === 'creditos' ? 'Listado de Créditos' : 'Listado de Abonos' }}
                     </h2>
                     <div class="flex items-center gap-2">
                         <button type="button" wire:click="showMobileListadoAbonos"
-                            class="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest {{ $mobileListadoTab === 'abonos' ? 'bg-primary-600 text-white' : 'bg-white border border-gray-200 text-slate-600' }}">
+                            class="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest {{ $mobileListadoTab === 'abonos' ? 'bg-primary-600 text-white' : 'bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-slate-600 dark:text-slate-400' }}">
                             Abonos
                         </button>
                         <button type="button" wire:click="showMobileListadoCreditos" @if(! $mobileHasCliente) disabled
                             @endif
-                            class="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest {{ $mobileListadoTab === 'creditos' ? 'bg-primary-600 text-white' : 'bg-white border border-gray-200 text-slate-600' }}"
+                            class="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest {{ $mobileListadoTab === 'creditos' ? 'bg-primary-600 text-white' : 'bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-slate-600 dark:text-slate-400' }}"
                             style="{{ ! $mobileHasCliente ? 'opacity: .55; cursor: not-allowed; pointer-events: none;' : '' }}">
                             Créditos
                         </button>
@@ -1867,8 +2067,8 @@
                     </div>
                     @empty
                     <div
-                        class="flex flex-col items-center justify-center py-12 bg-white rounded-3xl border-2 border-dashed border-slate-100">
-                            <div class="text-[11px] font-black text-slate-400 uppercase tracking-widest">Sin créditos
+                        class="flex flex-col items-center justify-center py-12 bg-white dark:bg-gray-800 rounded-3xl border-2 border-dashed border-slate-100 dark:border-slate-700">
+                            <div class="text-[11px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest">Sin créditos
                             </div>
                     </div>
                     @endforelse
@@ -1895,10 +2095,10 @@
                     $formaPago = $formaPagoId ? \App\Models\TipoPago::find($formaPagoId)?->nombre : '---';
                     @endphp
                     <div
-                        class="bg-white rounded-xl shadow-md border border-gray-200 overflow-hidden transition-all active:scale-[0.99]">
+                        class="bg-white dark:bg-gray-800 rounded-xl shadow-md border border-gray-200 dark:border-gray-700 overflow-hidden transition-all active:scale-[0.99]">
                         <!-- Cabecera de la tarjeta -->
-                        <div class="px-4 py-2.5 border-b border-gray-100 flex justify-between items-center">
-                            <div class="text-[14px] font-black text-slate-800 tracking-tight">
+                        <div class="px-4 py-2.5 border-b border-gray-100 dark:border-gray-700 flex justify-between items-center">
+                            <div class="text-[14px] font-black text-slate-800 dark:text-slate-100 tracking-tight">
                                 {{ $record->cliente->nombre_completo ?? 'Cliente' }}
                             </div>
                             <span
@@ -1911,44 +2111,44 @@
                         <div class="p-2 grid grid-cols-2 gap-y-1 gap-x-4">
                             <div class="flex flex-col">
                                 <span
-                                    class="text-[8px] font-bold text-slate-400 uppercase tracking-widest leading-none">FECHA</span>
-                                <div class="text-[11px] font-black text-slate-800 leading-tight">
+                                    class="text-[8px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest leading-none">FECHA</span>
+                                <div class="text-[11px] font-black text-slate-800 dark:text-slate-100 leading-tight">
                                     {{ $record->fecha_pago->format('d/m/Y H:i') }}
                                 </div>
                             </div>
                             <div class="flex flex-col text-right">
                                 <span
-                                    class="text-[8px] font-bold text-slate-400 uppercase tracking-widest leading-none">USUARIO</span>
-                                <div class="text-[11px] font-black text-slate-800 leading-tight">
+                                    class="text-[8px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest leading-none">USUARIO</span>
+                                <div class="text-[11px] font-black text-slate-800 dark:text-slate-100 leading-tight">
                                     {{ $record->usuario->name ?? '---' }}
                                 </div>
                             </div>
 
                             <div class="flex flex-col">
                                 <span
-                                    class="text-[8px] font-bold text-slate-400 uppercase tracking-widest leading-none">FORMA
+                                    class="text-[8px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest leading-none">FORMA
                                     DE PAGO</span>
-                                <div class="text-[11px] font-black text-slate-800 leading-tight">{{ $formaPago }}</div>
+                                <div class="text-[11px] font-black text-slate-800 dark:text-slate-100 leading-tight">{{ $formaPago }}</div>
                             </div>
                             <div class="flex flex-col text-right">
                                 <span
-                                    class="text-[8px] font-bold text-slate-400 uppercase tracking-widest leading-none">CANTIDAD</span>
-                                <div class="text-[11px] font-black text-slate-800 leading-tight">S/
+                                    class="text-[8px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest leading-none">CANTIDAD</span>
+                                <div class="text-[11px] font-black text-slate-800 dark:text-slate-100 leading-tight">S/
                                     {{ $fmtMoney($record->monto_abono) }}
                                 </div>
                             </div>
 
                             <div class="flex flex-col">
                                 <span
-                                    class="text-[8px] font-bold text-slate-400 uppercase tracking-widest leading-none">DETALLE</span>
-                                <div class="text-[11px] font-black text-slate-800 leading-tight">
+                                    class="text-[8px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest leading-none">DETALLE</span>
+                                <div class="text-[11px] font-black text-slate-800 dark:text-slate-100 leading-tight">
                                     {{ $primerConcepto?->tipo_concepto ?? 'Efectivo' }}
                                 </div>
                             </div>
                             <div class="flex flex-col text-right">
                                 <span
-                                    class="text-[8px] font-bold text-slate-400 uppercase tracking-widest leading-none">MONTO</span>
-                                <div class="text-[11px] font-black text-slate-800 leading-tight">S/
+                                    class="text-[8px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest leading-none">MONTO</span>
+                                <div class="text-[11px] font-black text-slate-800 dark:text-slate-100 leading-tight">S/
                                     {{ $fmtMoney($record->monto_abono) }}
                                 </div>
                             </div>
@@ -1992,9 +2192,9 @@
                     </div>
                     @empty
                     <div
-                        class="flex flex-col items-center justify-center py-12 bg-white rounded-3xl border-2 border-dashed border-slate-100">
+                        class="flex flex-col items-center justify-center py-12 bg-white dark:bg-gray-800 rounded-3xl border-2 border-dashed border-slate-100 dark:border-slate-700">
                         <div class="text-4xl mb-2 opacity-20">💸</div>
-                        <div class="text-[11px] font-black text-slate-400 uppercase tracking-widest">Sin registros</div>
+                        <div class="text-[11px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest">Sin registros</div>
                     </div>
                     @endforelse
                     @endif
@@ -2004,7 +2204,7 @@
 
             @if($this->viewerOpen)
             <div class="fixed inset-0 z-[80] flex items-center justify-center bg-black bg-opacity-50" wire:ignore>
-                <div class="bg-white rounded-lg shadow-xl w-full max-w-3xl p-4">
+                <div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl w-full max-w-3xl p-4">
                     <div x-data="{
                         items: @js($this->viewerItems),
                         index: {{ $this->viewerIndex }},
@@ -2013,30 +2213,30 @@
                     }" class="space-y-4">
                         <div class="flex justify-between items-center mb-2">
                             <button type="button" @click="prev" :disabled="index === 0"
-                                class="px-3 py-2 bg-blue-600 text-white text-sm rounded disabled:bg-gray-300">Anterior</button>
-                            <span class="text-sm font-semibold">Comprobante <span x-text="index+1"></span> de <span
+                                class="px-3 py-2 bg-blue-600 text-white text-sm rounded disabled:bg-gray-300 dark:disabled:bg-gray-700">Anterior</button>
+                            <span class="text-sm font-semibold dark:text-gray-200">Comprobante <span x-text="index+1"></span> de <span
                                     x-text="items.length"></span></span>
                             <button type="button" @click="next" :disabled="index === items.length - 1"
-                                class="px-3 py-2 bg-blue-600 text-white text-sm rounded disabled:bg-gray-300">Siguiente</button>
+                                class="px-3 py-2 bg-blue-600 text-white text-sm rounded disabled:bg-gray-300 dark:disabled:bg-gray-700">Siguiente</button>
                         </div>
-                        <div class="grid grid-cols-3 gap-2 text-xs p-2 bg-gray-50 rounded">
+                        <div class="grid grid-cols-3 gap-2 text-xs p-2 bg-gray-50 dark:bg-gray-900 rounded">
                             <div>
-                                <p class="font-medium text-gray-500">Usuario</p>
-                                <p x-text="items[index].usuario"></p>
-                                <p class="font-medium text-gray-500 mt-2">Cliente</p>
-                                <p x-text="items[index].cliente"></p>
+                                <p class="font-medium text-gray-500 dark:text-gray-400">Usuario</p>
+                                <p x-text="items[index].usuario" class="dark:text-gray-300"></p>
+                                <p class="font-medium text-gray-500 dark:text-gray-400 mt-2">Cliente</p>
+                                <p x-text="items[index].cliente" class="dark:text-gray-300"></p>
                             </div>
                             <div>
-                                <p class="font-medium text-gray-500">Fecha</p>
-                                <p x-text="items[index].fecha"></p>
-                                <p class="font-medium text-gray-500 mt-2">Nombre Yape</p>
-                                <p x-text="items[index].yape_nombre" class="text-red-600 font-bold"></p>
+                                <p class="font-medium text-gray-500 dark:text-gray-400">Fecha</p>
+                                <p x-text="items[index].fecha" class="dark:text-gray-300"></p>
+                                <p class="font-medium text-gray-500 dark:text-gray-400 mt-2">Nombre Yape</p>
+                                <p x-text="items[index].yape_nombre" class="text-red-600 dark:text-red-400 font-bold"></p>
                             </div>
                             <div>
-                                <p class="font-medium text-gray-500">Métodos de pago</p>
-                                <p x-text="items[index].metodos"></p>
-                                <p class="font-medium text-gray-500">Monto</p>
-                                <p>S/ <span x-text="items[index].monto"></span></p>
+                                <p class="font-medium text-gray-500 dark:text-gray-400">Métodos de pago</p>
+                                <p x-text="items[index].metodos" class="dark:text-gray-300"></p>
+                                <p class="font-medium text-gray-500 dark:text-gray-400">Monto</p>
+                                <p class="dark:text-gray-300">S/ <span x-text="items[index].monto"></span></p>
                             </div>
                         </div>
                         <template x-if="items[index].url">
@@ -2046,11 +2246,11 @@
                             </div>
                         </template>
                         <template x-if="!items[index].url">
-                            <p class="text-center text-gray-400">No hay comprobante disponible</p>
+                            <p class="text-center text-gray-400 dark:text-gray-500">No hay comprobante disponible</p>
                         </template>
                     </div>
                     <div class="mt-4 flex justify-end gap-2">
-                        <button class="px-3 py-2 bg-gray-200 rounded" wire:click="closeComprobanteModal">Cerrar</button>
+                        <button class="px-3 py-2 bg-gray-200 dark:bg-gray-700 dark:text-gray-200 rounded" wire:click="closeComprobanteModal">Cerrar</button>
                     </div>
                 </div>
             </div>

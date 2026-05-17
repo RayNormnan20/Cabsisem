@@ -140,9 +140,10 @@ class ListPlanillaRecaudadorAlquileres extends ListRecords
             ])
             ->withSum(['pagos as suma_garantia' => fn ($q) => $q->where('tipo_pago', 'garantia')], 'monto_pagado');
 
-        if ($this->rutaId) {
-            $query->whereHas('inquilino', function ($q) {
-                $q->where('id_ruta', $this->rutaId);
+        $rutaId = is_numeric($this->rutaId) ? (int) $this->rutaId : null;
+        if ($rutaId) {
+            $query->whereHas('inquilino', function ($q) use ($rutaId) {
+                $q->where('id_ruta', $rutaId);
             });
         }
 
@@ -154,7 +155,7 @@ class ListPlanillaRecaudadorAlquileres extends ListRecords
 
         $edificioId = is_numeric($this->edificioId) ? (int) $this->edificioId : null;
         if ($edificioId) {
-            $query->whereHas('departamento', function ($q) {
+            $query->whereHas('departamento', function ($q) use ($edificioId) {
                 $q->where('id_edificio', $edificioId);
             });
         }

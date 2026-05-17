@@ -2,45 +2,45 @@
     <div class="space-y-4">
         <x-filament::card>
             <div class="px-4 pt-4 flex items-center justify-between">
-                <h2 class="text-lg font-semibold">Historial de Alquiler —
+                <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Historial de Alquiler —
                     {{ $this->departamento->edificio->nombre ?? 'N/A' }} /
                     {{ $this->departamento->numero_departamento }}</h2>
                 @if(!$this->tieneActivo)
                 <a href="{{ \App\Filament\Resources\AlquileresResource::getUrl('create') }}?prefillDepartamento={{ $this->departamento->id_departamento }}"
-                    class="px-3 py-2 bg-primary-600 hover:bg-primary-700 text-white text-sm rounded-md">Crear
+                    class="px-3 py-2 bg-primary-600 hover:bg-primary-700 text-white text-sm rounded-md shadow-sm">Crear
                     Alquiler</a>
                 @endif
             </div>
             <div class="p-4 overflow-x-auto">
-                <table class="min-w-full divide-y divide-gray-200">
-                    <thead class="bg-gray-50">
+                <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                    <thead class="bg-gray-50 dark:bg-gray-800">
                         <tr>
-                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                                 Cliente</th>
-                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                                 Inicio</th>
-                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                                 Fin</th>
-                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                                 Estado</th>
-                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                                 Precio</th>
-                            <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                                 Acciones</th>
                         </tr>
                     </thead>
-                    <tbody class="bg-white divide-y divide-gray-200">
+                    <tbody class="bg-white dark:bg-gray-900 divide-y divide-gray-200 dark:divide-gray-700">
                         @forelse($this->alquileres as $alquiler)
-                        <tr>
-                            <td class="px-4 py-2 text-sm text-gray-900">
+                        <tr class="hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
+                            <td class="px-4 py-2 text-sm text-gray-900 dark:text-gray-200">
                                 <button wire:click="verPagos({{ $alquiler->id_alquiler }})"
-                                    class="text-blue-600 hover:text-blue-800">
+                                    class="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 font-medium">
                                     {{ $alquiler->inquilino->nombre_completo ?? 'N/A' }}
                                 </button>
                             </td>
-                            <td class="px-4 py-2 text-sm text-gray-900">
+                            <td class="px-4 py-2 text-sm text-gray-900 dark:text-gray-300">
                                 {{ \Carbon\Carbon::parse($alquiler->fecha_inicio)->format('d/m/Y') }}</td>
-                            <td class="px-4 py-2 text-sm text-gray-900">
+                            <td class="px-4 py-2 text-sm text-gray-900 dark:text-gray-300">
                                 @php
                                     $fin = $alquiler->fecha_fin;
                                     if (!$fin && ($alquiler->estado_alquiler ?? null) === 'finalizado') {
@@ -49,31 +49,37 @@
                                 @endphp
                                 {{ $fin ? \Carbon\Carbon::parse($fin)->format('d/m/Y') : '—' }}
                             </td>
-                            <td class="px-4 py-2 text-sm text-gray-900">{{ ucfirst($alquiler->estado_alquiler) }}</td>
-                            <td class="px-4 py-2 text-sm text-gray-900">S/
+                            <td class="px-4 py-2 text-sm text-gray-900 dark:text-gray-300">
+                                <span class="px-2 py-0.5 rounded-full text-xs font-semibold {{ $alquiler->estado_alquiler === 'activo' ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400' : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300' }}">
+                                    {{ ucfirst($alquiler->estado_alquiler) }}
+                                </span>
+                            </td>
+                            <td class="px-4 py-2 text-sm text-gray-900 dark:text-gray-300 font-medium">S/
                                 {{ number_format($alquiler->precio_mensual, 2) }}</td>
-                            <td class="px-4 py-2 text-sm text-gray-900 text-right">
-                                @if($alquiler->estado_alquiler !== 'finalizado' && auth()->user()?->can('Actualizar Alquiler'))
-                                    <form method="POST" action="{{ route('alquileres.edit-from-historial', ['record' => $alquiler->id_alquiler]) }}" class="inline">
-                                        @csrf
-                                        <input type="hidden" name="return_url" value="{{ $this->returnUrl }}?alquilerId={{ $alquiler->id_alquiler }}">
-                                        <input type="hidden" name="departamento_id" value="{{ $this->departamento?->id_departamento }}">
-                                        <input type="hidden" name="alquiler_id" value="{{ $alquiler->id_alquiler }}">
-                                        <button type="submit" class="px-3 py-1 text-xs bg-gray-800 hover:bg-gray-900 text-white rounded">
-                                            Editar
-                                        </button>
-                                    </form>
-                                @endif
-                                @if($alquiler->estado_alquiler === 'activo')
-                                <button wire:click="abrirConfirmacion({{ $alquiler->id_alquiler }})"
-                                    class="px-3 py-1 text-xs bg-red-600 hover:bg-red-700 text-white rounded">Finalizar
-                                    Alquiler</button>
-                                @endif
+                            <td class="px-4 py-2 text-sm text-gray-900 dark:text-gray-300 text-right">
+                                <div class="flex justify-end gap-2">
+                                    @if($alquiler->estado_alquiler !== 'finalizado' && auth()->user()?->can('Actualizar Alquiler'))
+                                        <form method="POST" action="{{ route('alquileres.edit-from-historial', ['record' => $alquiler->id_alquiler]) }}" class="inline">
+                                            @csrf
+                                            <input type="hidden" name="return_url" value="{{ $this->returnUrl }}?alquilerId={{ $alquiler->id_alquiler }}">
+                                            <input type="hidden" name="departamento_id" value="{{ $this->departamento?->id_departamento }}">
+                                            <input type="hidden" name="alquiler_id" value="{{ $alquiler->id_alquiler }}">
+                                            <button type="submit" class="px-3 py-1 text-xs bg-gray-800 dark:bg-gray-700 hover:bg-gray-900 dark:hover:bg-gray-600 text-white rounded transition-colors shadow-sm">
+                                                Editar
+                                            </button>
+                                        </form>
+                                    @endif
+                                    @if($alquiler->estado_alquiler === 'activo')
+                                    <button wire:click="abrirConfirmacion({{ $alquiler->id_alquiler }})"
+                                        class="px-3 py-1 text-xs bg-red-600 hover:bg-red-700 text-white rounded transition-colors shadow-sm">Finalizar
+                                        Alquiler</button>
+                                    @endif
+                                </div>
                             </td>
                         </tr>
                         @empty
                         <tr>
-                            <td colspan="5" class="px-4 py-4 text-center text-sm text-gray-500">Sin registros</td>
+                            <td colspan="6" class="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-400">Sin registros</td>
                         </tr>
                         @endforelse
                     </tbody>
@@ -98,7 +104,7 @@
             @endphp
             <div class="px-4 pt-4 flex items-start justify-between gap-3">
                 <div>
-                    <h3 class="text-md font-semibold">Abonos del Cliente</h3>
+                    <h3 class="text-md font-semibold text-gray-900 dark:text-white">Abonos del Cliente</h3>
                     @if($alquilerInicio || $alquilerFin)
                         <div class="mt-1 inline-flex items-center gap-2 rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900 ring-1 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-200 dark:ring-amber-500/30">
                             <span>Ingreso:</span>
@@ -111,54 +117,54 @@
                 </div>
             </div>
             <div class="p-4 overflow-x-auto">
-                <table class="min-w-full divide-y divide-gray-200">
-                    <thead class="bg-gray-50">
+                <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                    <thead class="bg-gray-50 dark:bg-gray-800">
                         <tr>
-                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                                 Fecha</th>
-                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                                 Monto</th>
-                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                                 Método</th>
-                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                                 Tipo</th>
-                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                                 Mes</th>
-                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                                 Usuario</th>
-                            <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                                 Comprobantes</th>
-                            <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                                 Acciones</th>
                         </tr>
                     </thead>
-                    <tbody class="bg-white divide-y divide-gray-200">
+                    <tbody class="bg-white dark:bg-gray-900 divide-y divide-gray-200 dark:divide-gray-700">
                         @forelse($this->pagosCliente as $pago)
-                        <tr>
-                            <td class="px-4 py-2 text-sm text-gray-900">
+                        <tr class="hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
+                            <td class="px-4 py-2 text-sm text-gray-900 dark:text-gray-300">
                                 {{ \Carbon\Carbon::parse($pago['fecha_pago'])->format('d/m/Y') }}</td>
-                            <td class="px-4 py-2 text-sm text-gray-900">S/ {{ number_format($pago['monto_pagado'], 2) }}
+                            <td class="px-4 py-2 text-sm text-gray-900 dark:text-gray-200 font-medium">S/ {{ number_format($pago['monto_pagado'], 2) }}
                             </td>
-                            <td class="px-4 py-2 text-sm text-gray-900">
+                            <td class="px-4 py-2 text-sm text-gray-900 dark:text-gray-300">
                                 @php
                                 $metodo = (string) ($pago['metodo_pago'] ?? '');
                                 $metodoLabel = $metodo === 'efectivo' ? 'Efectivo' : ucfirst($metodo);
                                 @endphp
                                 {{ $metodoLabel }}
                             </td>
-                            <td class="px-4 py-2 text-sm text-gray-900">
+                            <td class="px-4 py-2 text-sm text-gray-900 dark:text-gray-300">
                                 @php
                                 $tipo = (string) ($pago['tipo_pago'] ?? 'alquiler');
                                 $tipoLabel = $tipo === 'garantia' ? 'Garantía' : 'Alquiler';
                                 $tipoClass = $tipo === 'garantia'
-                                    ? 'bg-yellow-100 text-yellow-800'
-                                    : 'bg-blue-100 text-blue-800';
+                                    ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400'
+                                    : 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400';
                                 @endphp
                                 <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium {{ $tipoClass }}">
                                     {{ $tipoLabel }}
                                 </span>
                             </td>
-                            <td class="px-4 py-2 text-sm text-gray-900">
+                            <td class="px-4 py-2 text-sm text-gray-900 dark:text-gray-300">
                                 @php
                                 $meses = [
                                 1 => 'Enero', 2 => 'Febrero', 3 => 'Marzo', 4 => 'Abril',
@@ -171,24 +177,24 @@
                                 @endphp
                                 {{ $mesTexto }}
                             </td>
-                            <td class="px-4 py-2 text-sm text-gray-900">
+                            <td class="px-4 py-2 text-sm text-gray-900 dark:text-gray-300">
                                 {{ $pago['usuario_registro']['name'] ?? ($pago['usuarioRegistro']['name'] ?? 'N/A') }}
                             </td>
-                            <td class="px-4 py-2 text-sm text-gray-900 text-right">
+                            <td class="px-4 py-2 text-sm text-gray-900 dark:text-gray-300 text-right">
                                 @php
                                 $tieneFotos = !empty($pago['foto_1_path']) || !empty($pago['foto_2_path']) ||
                                 !empty($pago['foto_3_path']);
                                 @endphp
                                 @if($tieneFotos)
                                 <button wire:click="abrirFotosPago({{ $pago['id_pago_alquiler'] }})"
-                                    class="inline-flex items-center px-2 py-1 text-xs rounded bg-blue-600 hover:bg-blue-700 text-white">
+                                    class="inline-flex items-center px-2 py-1 text-xs rounded bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-colors">
                                     Ver fotos
                                 </button>
                                 @else
                                 —
                                 @endif
                             </td>
-                            <td class="px-4 py-2 text-sm text-gray-900 text-right">
+                            <td class="px-4 py-2 text-sm text-gray-900 dark:text-gray-300 text-right">
                                 <div class="inline-flex items-center gap-2">
                                     @if($this->puedeModificarPagos && auth()->user()?->can('Editar Abono Historial Alquiler Dep'))
                                     <form method="POST"
@@ -200,14 +206,14 @@
                                         <input type="hidden" name="alquiler_id"
                                             value="{{ $this->alquilerSeleccionadoId }}">
                                         <button type="submit"
-                                            class="px-2 py-1 text-xs rounded bg-gray-800 hover:bg-gray-900 text-white">
+                                            class="px-2 py-1 text-xs rounded bg-gray-800 dark:bg-gray-700 hover:bg-gray-900 dark:hover:bg-gray-600 text-white shadow-sm transition-colors">
                                             Editar
                                         </button>
                                     </form>
                                     @endif
                                     @if($this->puedeModificarPagos && auth()->user()?->can('Eliminar Abono Historial Alquiler Dep'))
                                     <button wire:click="confirmarEliminarPago({{ $pago['id_pago_alquiler'] }})"
-                                        class="px-2 py-1 text-xs rounded bg-red-600 hover:bg-red-700 text-white">
+                                        class="px-2 py-1 text-xs rounded bg-red-600 hover:bg-red-700 text-white shadow-sm transition-colors">
                                         Eliminar
                                     </button>
                                     @endif
@@ -216,7 +222,7 @@
                         </tr>
                         @empty
                         <tr>
-                            <td colspan="8" class="px-4 py-4 text-center text-sm text-gray-500">Sin abonos</td>
+                            <td colspan="8" class="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-400">Sin abonos</td>
                         </tr>
                         @endforelse
                     </tbody>
