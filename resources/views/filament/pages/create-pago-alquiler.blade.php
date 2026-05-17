@@ -172,13 +172,26 @@
                         border-width: 1px !important;
                     }
 
+                    .dark .pagos-alquiler-mobile .border-slate-200,
+                    .dark .pagos-alquiler-mobile .border-gray-200 {
+                        border-color: #334155 !important;
+                    }
+
                     .pagos-alquiler-mobile .border-slate-100 {
                         border-color: #cbd5e1 !important;
+                    }
+
+                    .dark .pagos-alquiler-mobile .border-slate-100 {
+                        border-color: #334155 !important;
                     }
 
                     .pagos-alquiler-mobile .border-sky-300 {
                         border-color: #93c5fd !important;
                         border-width: 1px !important;
+                    }
+
+                    .dark .pagos-alquiler-mobile .border-sky-300 {
+                        border-color: #0ea5e9 !important;
                     }
 
                     .pa-mobile-summary {
@@ -188,6 +201,11 @@
                         overflow: hidden;
                     }
 
+                    .dark .pa-mobile-summary {
+                        background: #1e293b;
+                        border-color: #334155;
+                    }
+
                     .pa-mobile-summary__header {
                         padding: 12px 14px;
                         display: flex;
@@ -195,6 +213,11 @@
                         justify-content: space-between;
                         border-bottom: 1px solid #e5e7eb;
                         background: #fff;
+                    }
+
+                    .dark .pa-mobile-summary__header {
+                        background: #1e293b;
+                        border-color: #334155;
                     }
 
                     .pa-mobile-summary__title {
@@ -208,6 +231,10 @@
                         max-width: 75%;
                     }
 
+                    .dark .pa-mobile-summary__title {
+                        color: #f1f5f9;
+                    }
+
                     .pa-mobile-summary__chev {
                         color: #0ea5e9;
                         width: 18px;
@@ -219,6 +246,10 @@
                         background: #fff;
                     }
 
+                    .dark .pa-mobile-summary__rows {
+                        background: #1e293b;
+                    }
+
                     .pa-mobile-summary__row {
                         display: grid;
                         grid-template-columns: 1fr auto;
@@ -226,6 +257,10 @@
                         padding: 6px 0;
                         border-top: 1px solid #f1f5f9;
                         align-items: center;
+                    }
+
+                    .dark .pa-mobile-summary__row {
+                        border-color: #334155;
                     }
 
                     .pa-mobile-summary__row:first-child {
@@ -238,11 +273,19 @@
                         font-size: 13px;
                     }
 
+                    .dark .pa-mobile-summary__label {
+                        color: #94a3b8;
+                    }
+
                     .pa-mobile-summary__value {
                         color: #0f172a;
                         font-weight: 900;
                         font-size: 13px;
                         text-align: right;
+                    }
+
+                    .dark .pa-mobile-summary__value {
+                        color: #f1f5f9;
                     }
 
                     .pa-mobile-pill {
@@ -290,6 +333,12 @@
                         box-shadow: 0 12px 30px rgba(15, 23, 42, .12);
                     }
 
+                    .dark .pa-mobile-dropdown__menu {
+                        background: #1e293b;
+                        border-color: #334155;
+                        box-shadow: 0 12px 30px rgba(0, 0, 0, .4);
+                    }
+
                     .pa-mobile-dropdown__item {
                         width: 100%;
                         text-align: left;
@@ -303,6 +352,12 @@
                         border-top: 1px solid #f1f5f9;
                     }
 
+                    .dark .pa-mobile-dropdown__item {
+                        color: #f1f5f9;
+                        background: #1e293b;
+                        border-color: #334155;
+                    }
+
                     .pa-mobile-dropdown__item:first-child {
                         border-top: 0;
                     }
@@ -310,6 +365,11 @@
                     .pa-mobile-dropdown__item--active {
                         background: #f0fdf4;
                         color: #16a34a;
+                    }
+
+                    .dark .pa-mobile-dropdown__item--active {
+                        background: #064e3b;
+                        color: #34d399;
                     }
 
                     .pa-mobile-switches {
@@ -334,10 +394,22 @@
                         color: #0f172a;
                     }
 
+                    .dark .pa-mobile-switch {
+                        background: #1e293b;
+                        border-color: #334155;
+                        color: #f1f5f9;
+                    }
+
                     .pa-mobile-switch--active {
                         border-color: #fb7185;
                         background: #fff1f2;
                         color: #be123c;
+                    }
+
+                    .dark .pa-mobile-switch--active {
+                        border-color: #be123c;
+                        background: #4c0519;
+                        color: #fda4af;
                     }
 
                     .pa-mobile-switch__text {
@@ -362,10 +434,22 @@
                         color: #0f172a;
                     }
 
+                    .dark .pa-mobile-switch__badge {
+                        border-color: #475569;
+                        background: #334155;
+                        color: #f1f5f9;
+                    }
+
                     .pa-mobile-switch__badge--off {
                         background: #f1f5f9;
                         color: #334155;
                         border-color: #cbd5e1;
+                    }
+
+                    .dark .pa-mobile-switch__badge--off {
+                        background: #1e293b;
+                        color: #94a3b8;
+                        border-color: #334155;
                     }
 
                     .pa-mobile-switch__badge--on {
@@ -384,6 +468,10 @@
                         place-items: center;
                     }
 
+                    .dark .pa-mobile-switch__dot {
+                        border-color: #475569;
+                    }
+
                     .pa-mobile-switch--active .pa-mobile-switch__dot {
                         border-color: #fb7185;
                         background: #fb7185;
@@ -397,7 +485,7 @@
                 </style>
                 @endonce
 
-                <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+                <div class="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-sm overflow-hidden">
                         @php
                             $selectedAlquilerIdMobile = (int) (data_get($this->data, 'id_alquiler') ?? 0);
                             $alquilerInfo = $selectedAlquilerIdMobile
@@ -459,7 +547,7 @@
                         <div class="space-y-1">
                             <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Alquiler</div>
                             <button type="button" @click="openAlquiler = !openAlquiler"
-                                class="w-full flex items-center justify-between px-3 py-3 border border-slate-200 rounded-xl bg-white text-left text-sm font-semibold text-slate-800">
+                                class="w-full flex items-center justify-between px-3 py-3 border border-slate-200 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-700 text-left text-sm font-semibold text-slate-800 dark:text-gray-200">
                                 <span class="truncate" x-text="selectedAlquilerLabel"></span>
                                 <svg class="w-5 h-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -470,19 +558,19 @@
                             @enderror
 
                             <div x-show="openAlquiler" x-cloak @click.away="openAlquiler = false"
-                                class="mt-2 w-full bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden">
-                                <div class="p-2 border-b border-slate-100">
+                                class="mt-2 w-full bg-white dark:bg-gray-700 border border-slate-200 dark:border-gray-600 rounded-xl shadow-lg overflow-hidden">
+                                <div class="p-2 border-b border-slate-100 dark:border-gray-600">
                                     <input type="text" x-model="searchAlquiler" placeholder="Buscar..."
-                                        class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm">
+                                        class="w-full px-3 py-2 border border-slate-200 dark:border-gray-600 rounded-lg text-sm dark:bg-gray-800 dark:text-gray-200">
                                 </div>
                                 <div class="max-h-56 overflow-y-auto">
                                     <button type="button" @click="selectAlquiler(null)"
-                                        class="w-full px-3 py-2 text-left text-sm hover:bg-slate-50">
+                                        class="w-full px-3 py-2 text-left text-sm hover:bg-slate-50 dark:hover:bg-gray-600 dark:text-gray-200">
                                         -- Seleccionar alquiler --
                                     </button>
                                     <template x-for="[id, label] in Object.entries(filteredAlquileres)" :key="id">
                                         <button type="button" @click="selectAlquiler(id)"
-                                            class="w-full px-3 py-2 text-left text-sm hover:bg-slate-50">
+                                            class="w-full px-3 py-2 text-left text-sm hover:bg-slate-50 dark:hover:bg-gray-600 dark:text-gray-200">
                                             <span x-text="label"></span>
                                         </button>
                                     </template>
@@ -567,7 +655,7 @@
                         <div class="space-y-1">
                             <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Fecha de pago</div>
                             <input type="date" wire:model.defer="data.fecha_pago"
-                                class="w-full border border-slate-200 rounded-xl px-3 py-3 text-sm font-semibold text-slate-800 bg-white">
+                                class="w-full border border-slate-200 dark:border-gray-600 rounded-xl px-3 py-3 text-sm font-semibold text-slate-800 dark:text-gray-200 bg-white dark:bg-gray-700">
                             @error('data.fecha_pago')
                                 <div class="text-xs text-red-600 font-semibold">{{ $message }}</div>
                             @enderror
@@ -606,7 +694,7 @@
                                     -
                                 </button>
                                 <input type="number" step="0.01" min="0" wire:model.defer="data.monto_pagado" x-model.number="monto"
-                                    class="flex-1 min-w-0 h-10 border-2 border-slate-500 rounded-xl px-3 text-center text-2xl font-black text-slate-800 bg-white">
+                                    class="flex-1 min-w-0 h-10 border-2 border-slate-500 dark:border-gray-500 rounded-xl px-3 text-center text-2xl font-black text-slate-800 dark:text-gray-200 bg-white dark:bg-gray-700">
                                 <button type="button"
                                     class="w-10 h-10 rounded-xl bg-sky-500 text-white text-2xl font-black shadow-sm"
                                     wire:click="incrementMontoPago">
@@ -682,13 +770,13 @@
                             ];
                         @endphp
 
-                        <div class="rounded-xl border border-slate-200 bg-white p-3 space-y-3">
+                        <div class="rounded-xl border border-slate-200 dark:border-gray-600 bg-white dark:bg-gray-800 p-3 space-y-3">
                             <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Período</div>
                             <div class="grid grid-cols-2 gap-3">
                                 <div class="space-y-1">
                                     <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Mes</div>
                                     <select wire:model.live="data.mes_correspondiente"
-                                        class="w-full border border-slate-200 rounded-xl px-3 py-3 text-sm font-semibold text-slate-800 bg-white">
+                                        class="w-full border border-slate-200 dark:border-gray-600 rounded-xl px-3 py-3 text-sm font-semibold text-slate-800 dark:text-gray-200 bg-white dark:bg-gray-700">
                                         @foreach($meses as $k => $v)
                                             <option value="{{ $k }}">{{ $v }}</option>
                                         @endforeach
@@ -700,7 +788,7 @@
                                 <div class="space-y-1">
                                     <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Año</div>
                                     <input type="number" min="2020" max="2050" wire:model.live="data.ano_correspondiente"
-                                        class="w-full border border-slate-200 rounded-xl px-3 py-3 text-sm font-semibold text-slate-800">
+                                        class="w-full border border-slate-200 dark:border-gray-600 rounded-xl px-3 py-3 text-sm font-semibold text-slate-800 dark:text-gray-200 bg-white dark:bg-gray-700">
                                     @error('data.ano_correspondiente')
                                         <div class="text-xs text-red-600 font-semibold">{{ $message }}</div>
                                     @enderror
@@ -711,16 +799,16 @@
                         <div class="space-y-1">
                             <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Observaciones</div>
                             <textarea rows="3" wire:model.defer="data.observaciones"
-                                class="w-full border border-slate-200 rounded-xl px-3 py-3 text-sm font-semibold text-slate-800"
+                                class="w-full border border-slate-200 dark:border-gray-600 rounded-xl px-3 py-3 text-sm font-semibold text-slate-800 dark:text-gray-200 bg-white dark:bg-gray-700"
                                 placeholder="Escribe un comentario u observación"></textarea>
                         </div>
 
-                        <div class="rounded-xl border border-slate-200 bg-white p-3 space-y-3">
+                        <div class="rounded-xl border border-slate-200 dark:border-gray-600 bg-white dark:bg-gray-800 p-3 space-y-3">
                             <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Fotos</div>
                             <div class="space-y-2">
-                                <div x-cloak x-show="isUploadingPago" class="w-full rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-center">
-                                    <div class="text-[12px] font-black text-slate-700">Subiendo imagen... <span x-text="uploadProgress + '%'"></span></div>
-                                    <div class="text-[10px] font-bold text-slate-500">Espera un momento para registrar</div>
+                                <div x-cloak x-show="isUploadingPago" class="w-full rounded-xl border border-sky-200 bg-sky-50 dark:bg-sky-900/30 px-4 py-3 text-center">
+                                    <div class="text-[12px] font-black text-slate-700 dark:text-sky-300">Subiendo imagen... <span x-text="uploadProgress + '%'"></span></div>
+                                    <div class="text-[10px] font-bold text-slate-500 dark:text-sky-400">Espera un momento para registrar</div>
                                 </div>
                                 @php
                                     $foto1 = $this->mobileFoto1Upload;
@@ -740,7 +828,7 @@
                                     <label class="block">
                                         <input id="pa-foto-1" type="file" accept="image/png,image/jpeg,image/jpg" wire:model="mobileFoto1Upload" class="hidden">
                                         @if($foto1Url)
-                                            <div x-cloak x-show="!isUploadingPago" class="relative w-full overflow-hidden rounded-xl border border-slate-200 bg-white">
+                                            <div x-cloak x-show="!isUploadingPago" class="relative w-full overflow-hidden rounded-xl border border-slate-200 dark:border-gray-600 bg-white dark:bg-gray-700">
                                                 <img src="{{ $foto1Url }}" alt="Foto 1" class="w-full h-44 object-cover">
                                                 <button type="button" wire:click="clearMobileFoto(1)"
                                                     class="absolute top-2 right-2 w-9 h-9 rounded-full bg-black/70 text-white font-black text-lg">
@@ -748,9 +836,9 @@
                                                 </button>
                                             </div>
                                         @else
-                                            <div class="w-full rounded-xl border border-dashed border-sky-300 bg-sky-50 px-4 py-4 text-center">
-                                                <div class="text-[12px] font-black text-slate-700">Seleccionar imagen</div>
-                                                <div class="text-[10px] font-bold text-slate-500">PNG o JPG</div>
+                                            <div class="w-full rounded-xl border border-dashed border-sky-300 bg-sky-50 dark:bg-sky-900/20 px-4 py-4 text-center">
+                                                <div class="text-[12px] font-black text-slate-700 dark:text-sky-300">Seleccionar imagen</div>
+                                                <div class="text-[10px] font-bold text-slate-500 dark:text-sky-400">PNG o JPG</div>
                                             </div>
                                         @endif
                                     </label>
@@ -758,7 +846,7 @@
                                     <label class="block">
                                         <input id="pa-foto-2" type="file" accept="image/png,image/jpeg,image/jpg" wire:model="mobileFoto2Upload" class="hidden">
                                         @if($foto2Url)
-                                            <div x-cloak x-show="!isUploadingPago" class="relative w-full overflow-hidden rounded-xl border border-slate-200 bg-white">
+                                            <div x-cloak x-show="!isUploadingPago" class="relative w-full overflow-hidden rounded-xl border border-slate-200 dark:border-gray-600 bg-white dark:bg-gray-700">
                                                 <img src="{{ $foto2Url }}" alt="Foto 2" class="w-full h-44 object-cover">
                                                 <button type="button" wire:click="clearMobileFoto(2)"
                                                     class="absolute top-2 right-2 w-9 h-9 rounded-full bg-black/70 text-white font-black text-lg">
@@ -766,9 +854,9 @@
                                                 </button>
                                             </div>
                                         @else
-                                            <div class="w-full rounded-xl border border-dashed border-sky-300 bg-sky-50 px-4 py-4 text-center">
-                                                <div class="text-[12px] font-black text-slate-700">Seleccionar imagen</div>
-                                                <div class="text-[10px] font-bold text-slate-500">PNG o JPG</div>
+                                            <div class="w-full rounded-xl border border-dashed border-sky-300 bg-sky-50 dark:bg-sky-900/20 px-4 py-4 text-center">
+                                                <div class="text-[12px] font-black text-slate-700 dark:text-sky-300">Seleccionar imagen</div>
+                                                <div class="text-[10px] font-bold text-slate-500 dark:text-sky-400">PNG o JPG</div>
                                             </div>
                                         @endif
                                     </label>
@@ -776,7 +864,7 @@
                                     <label class="block">
                                         <input id="pa-foto-3" type="file" accept="image/png,image/jpeg,image/jpg" wire:model="mobileFoto3Upload" class="hidden">
                                         @if($foto3Url)
-                                            <div x-cloak x-show="!isUploadingPago" class="relative w-full overflow-hidden rounded-xl border border-slate-200 bg-white">
+                                            <div x-cloak x-show="!isUploadingPago" class="relative w-full overflow-hidden rounded-xl border border-slate-200 dark:border-gray-600 bg-white dark:bg-gray-700">
                                                 <img src="{{ $foto3Url }}" alt="Foto 3" class="w-full h-44 object-cover">
                                                 <button type="button" wire:click="clearMobileFoto(3)"
                                                     class="absolute top-2 right-2 w-9 h-9 rounded-full bg-black/70 text-white font-black text-lg">
@@ -784,9 +872,9 @@
                                                 </button>
                                             </div>
                                         @else
-                                            <div class="w-full rounded-xl border border-dashed border-sky-300 bg-sky-50 px-4 py-4 text-center">
-                                                <div class="text-[12px] font-black text-slate-700">Seleccionar imagen</div>
-                                                <div class="text-[10px] font-bold text-slate-500">PNG o JPG</div>
+                                            <div class="w-full rounded-xl border border-dashed border-sky-300 bg-sky-50 dark:bg-sky-900/20 px-4 py-4 text-center">
+                                                <div class="text-[12px] font-black text-slate-700 dark:text-sky-300">Seleccionar imagen</div>
+                                                <div class="text-[10px] font-bold text-slate-500 dark:text-sky-400">PNG o JPG</div>
                                             </div>
                                         @endif
                                     </label>
@@ -802,17 +890,17 @@
         </div>
 
             <div id="pa-mobile-listado-anchor" class="md:hidden mt-6 -mx-3">
-                <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
-                    <div class="px-3 pt-4 pb-3 border-b border-gray-100">
+                <div class="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-sm overflow-hidden">
+                    <div class="px-3 pt-4 pb-3 border-b border-gray-100 dark:border-gray-700">
                         <div class="flex items-center justify-between gap-3">
                             <div class="text-[11px] font-black text-slate-400 uppercase tracking-widest">Listado</div>
-                            <div class="grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
+                            <div class="grid grid-cols-2 gap-2 rounded-xl bg-slate-100 dark:bg-gray-700 p-1">
                                 <button type="button" data-pa-mobile-tab="abonos" wire:click="setMobileListadoTab('abonos')"
-                                    class="h-8 px-3 rounded-lg text-[10px] font-black uppercase tracking-widest {{ $this->mobileListadoTab === 'abonos' ? 'bg-blue-600 text-white shadow-sm' : 'bg-transparent text-slate-600' }}">
+                                    class="h-8 px-3 rounded-lg text-[10px] font-black uppercase tracking-widest {{ $this->mobileListadoTab === 'abonos' ? 'bg-blue-600 text-white shadow-sm' : 'bg-transparent text-slate-600 dark:text-gray-400' }}">
                                     Abonos
                                 </button>
                                 <button type="button" data-pa-mobile-tab="alquileres" wire:click="setMobileListadoTab('alquileres')"
-                                    class="h-8 px-3 rounded-lg text-[10px] font-black uppercase tracking-widest {{ $this->mobileListadoTab === 'alquileres' ? 'bg-blue-600 text-white shadow-sm' : 'bg-transparent text-slate-600' }}">
+                                    class="h-8 px-3 rounded-lg text-[10px] font-black uppercase tracking-widest {{ $this->mobileListadoTab === 'alquileres' ? 'bg-blue-600 text-white shadow-sm' : 'bg-transparent text-slate-600 dark:text-gray-400' }}">
                                     Alquileres
                                 </button>
                             </div>
@@ -826,13 +914,13 @@
 
                         <div class="mt-3" x-data="{ openFilters: false }">
                             <button type="button" x-on:click="openFilters = !openFilters"
-                                class="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-left">
+                                class="w-full rounded-xl border border-slate-200 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-3 text-left">
                                 <div class="flex items-center justify-between gap-3">
                                     <div class="min-w-0">
-                                        <div class="text-[12px] font-black text-slate-800 truncate">
+                                        <div class="text-[12px] font-black text-slate-800 dark:text-gray-200 truncate">
                                             {{ $mobileDesdeLabel }} - {{ $mobileHastaLabel }}
                                         </div>
-                                        <div class="mt-0.5 text-[11px] font-bold text-slate-500 truncate">
+                                        <div class="mt-0.5 text-[11px] font-bold text-slate-500 dark:text-gray-400 truncate">
                                             {{ $mobileTipoFechaLabel }}
                                         </div>
                                     </div>
@@ -842,11 +930,11 @@
                                 </div>
                             </button>
 
-                            <div class="mt-2 rounded-xl border border-slate-200 bg-white p-3 space-y-3" x-show="openFilters" x-cloak>
+                            <div class="mt-2 rounded-xl border border-slate-200 dark:border-gray-600 bg-white dark:bg-gray-700 p-3 space-y-3" x-show="openFilters" x-cloak>
                                 <div class="space-y-1">
                                     <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Período</div>
                                     <select wire:model="mobilePeriodoSeleccionado"
-                                        class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 bg-white">
+                                        class="w-full border border-slate-200 dark:border-gray-600 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 dark:text-gray-200 bg-white dark:bg-gray-800">
                                         <option value="hoy">Hoy</option>
                                         <option value="ayer">Ayer</option>
                                         <option value="esta_semana">Esta semana</option>
@@ -861,7 +949,7 @@
                                 <div class="space-y-1">
                                     <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Tipo de fecha</div>
                                     <select wire:model="mobileTipoFecha"
-                                        class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 bg-white">
+                                        class="w-full border border-slate-200 dark:border-gray-600 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 dark:text-gray-200 bg-white dark:bg-gray-800">
                                         <option value="created_at">Fecha de registro</option>
                                         <option value="fecha_pago">Fecha de pago</option>
                                     </select>
@@ -871,18 +959,18 @@
                                     <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Rango personalizado</div>
                                     <div class="grid grid-cols-2 gap-2">
                                         <input type="date" wire:model="mobileDesde"
-                                            class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 bg-white">
+                                            class="w-full border border-slate-200 dark:border-gray-600 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 dark:text-gray-200 bg-white dark:bg-gray-800">
                                         <input type="date" wire:model="mobileHasta"
-                                            class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 bg-white">
+                                            class="w-full border border-slate-200 dark:border-gray-600 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 dark:text-gray-200 bg-white dark:bg-gray-800">
                                     </div>
                                 </div>
 
                                 <div class="flex items-center justify-between">
                                     <button type="button" wire:click="resetMobileListadoFilters"
-                                        class="text-[11px] font-black text-slate-500">
+                                        class="text-[11px] font-black text-slate-500 dark:text-gray-400">
                                         Limpiar filtros
                                     </button>
-                                    <div class="text-[11px] font-black text-slate-500">
+                                    <div class="text-[11px] font-black text-slate-500 dark:text-gray-400">
                                         {{ $this->mobileTipoFecha === 'created_at' ? 'Filtrar por fecha de registro' : 'Filtrar por fecha de pago' }}
                                     </div>
                                 </div>
@@ -915,11 +1003,11 @@
                                         $actionsCount = ($canEditPago ? 1 : 0) + ($canViewFotos ? 1 : 0) + ($canDeletePago ? 1 : 0);
                                         $actionsGrid = $actionsCount >= 3 ? 'grid-cols-3' : ($actionsCount === 2 ? 'grid-cols-2' : 'grid-cols-1');
                                     @endphp
-                                    <div class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-                                        <div class="px-3 py-3 bg-slate-50 border-b border-slate-100 flex items-center justify-between gap-3">
+                                    <div class="rounded-2xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-sm overflow-hidden">
+                                        <div class="px-3 py-3 bg-slate-50 dark:bg-gray-700 border-b border-slate-100 dark:border-gray-600 flex items-center justify-between gap-3">
                                             <div class="min-w-0">
-                                                <div class="text-[12px] font-black text-slate-800 truncate">{{ $edificio }} - {{ $depto }}</div>
-                                                <div class="text-[11px] font-bold text-slate-500 truncate">{{ $cliente }}</div>
+                                                <div class="text-[12px] font-black text-slate-800 dark:text-gray-200 truncate">{{ $edificio }} - {{ $depto }}</div>
+                                                <div class="text-[11px] font-bold text-slate-500 dark:text-gray-400 truncate">{{ $cliente }}</div>
                                             </div>
                                             <div class="text-right">
                                                 <div class="text-[13px] font-black text-emerald-600">S/ {{ number_format((float) $pago->monto_pagado, 2) }}</div>
@@ -928,20 +1016,20 @@
                                         </div>
                                         <div class="px-3 py-3 space-y-2 text-[12px]">
                                             <div class="flex justify-between">
-                                                <span class="text-slate-500 font-semibold">Fecha</span>
-                                                <span class="text-slate-800 font-black">{{ $fechaPago }}</span>
+                                                <span class="text-slate-500 dark:text-gray-400 font-semibold">Fecha</span>
+                                                <span class="text-slate-800 dark:text-gray-200 font-black">{{ $fechaPago }}</span>
                                             </div>
                                             <div class="flex justify-between">
-                                                <span class="text-slate-500 font-semibold">Período</span>
-                                                <span class="text-slate-800 font-black">{{ $periodo }}</span>
+                                                <span class="text-slate-500 dark:text-gray-400 font-semibold">Período</span>
+                                                <span class="text-slate-800 dark:text-gray-200 font-black">{{ $periodo }}</span>
                                             </div>
                                             <div class="flex justify-between">
-                                                <span class="text-slate-500 font-semibold">Método</span>
-                                                <span class="text-slate-800 font-black">{{ strtoupper($metodo) }}</span>
+                                                <span class="text-slate-500 dark:text-gray-400 font-semibold">Método</span>
+                                                <span class="text-slate-800 dark:text-gray-200 font-black">{{ strtoupper($metodo) }}</span>
                                             </div>
                                             <div class="flex justify-between">
-                                                <span class="text-slate-500 font-semibold">Registrado</span>
-                                                <span class="text-slate-800 font-black">{{ $registrado }}</span>
+                                                <span class="text-slate-500 dark:text-gray-400 font-semibold">Registrado</span>
+                                                <span class="text-slate-800 dark:text-gray-200 font-black">{{ $registrado }}</span>
                                             </div>
                                         </div>
                                         <div class="px-3 pb-4">
@@ -975,8 +1063,8 @@
                                         </div>
                                     </div>
                                 @empty
-                                    <div class="flex flex-col items-center justify-center py-10 bg-white rounded-2xl border-2 border-dashed border-slate-100">
-                                        <div class="text-[11px] font-black text-slate-400 uppercase tracking-widest">Sin registros</div>
+                                    <div class="flex flex-col items-center justify-center py-10 bg-white dark:bg-gray-800 rounded-2xl border-2 border-dashed border-slate-100 dark:border-gray-700">
+                                        <div class="text-[11px] font-black text-slate-400 dark:text-gray-500 uppercase tracking-widest">Sin registros</div>
                                     </div>
                                 @endforelse
 
@@ -1038,37 +1126,37 @@
                                             ? '#f97316'
                                             : (($alquilerItem->estado_alquiler === 'activo') ? '#3b82f6' : '#cbd5e1');
                                     @endphp
-                                    <div class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden" style="border-left: 4px solid {{ $borderColor }};">
-                                        <div class="px-4 py-3 bg-white border-b border-slate-100 flex items-start justify-between gap-3">
-                                            <div class="min-w-0 text-[13px] font-black text-slate-900 truncate">
+                                    <div class="rounded-2xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-sm overflow-hidden" style="border-left: 4px solid {{ $borderColor }};">
+                                        <div class="px-4 py-3 bg-white dark:bg-gray-700 border-b border-slate-100 dark:border-gray-600 flex items-start justify-between gap-3">
+                                            <div class="min-w-0 text-[13px] font-black text-slate-900 dark:text-gray-100 truncate">
                                                 {{ $alquilerItem->departamento?->edificio?->nombre ?? 'Edificio' }} - {{ $alquilerItem->departamento?->numero_departamento ?? 'S/N' }}
                                             </div>
-                                            <span class="shrink-0 text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full {{ $alquilerItem->estado_alquiler === 'activo' ? 'bg-green-100 text-green-800' : 'bg-slate-100 text-slate-700' }}">
+                                            <span class="shrink-0 text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full {{ $alquilerItem->estado_alquiler === 'activo' ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400' : 'bg-slate-100 text-slate-700 dark:bg-gray-600 dark:text-gray-300' }}">
                                                 {{ strtoupper($alquilerItem->estado_alquiler ?? '---') }}
                                             </span>
                                         </div>
                                         <div class="px-4 py-3 text-[12px]">
                                             <div class="grid grid-cols-2 gap-y-2">
                                                 <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Nombre</div>
-                                                <div class="text-right text-slate-900 font-black">{{ $alquilerNombre }}</div>
+                                                <div class="text-right text-slate-900 dark:text-gray-200 font-black">{{ $alquilerNombre }}</div>
                                                 <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Fecha de ingreso</div>
-                                                <div class="text-right text-slate-900 font-black">{{ $fechaIngreso }}</div>
+                                                <div class="text-right text-slate-900 dark:text-gray-200 font-black">{{ $fechaIngreso }}</div>
                                                 <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Alquiler</div>
-                                                <div class="text-right text-slate-900 font-black">S/ {{ number_format($precioAlquiler, 2) }}</div>
+                                                <div class="text-right text-slate-900 dark:text-gray-200 font-black">S/ {{ number_format($precioAlquiler, 2) }}</div>
                                                 <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Saldo</div>
-                                                <div class="text-right text-slate-900 font-black">S/ {{ number_format($saldoAlquiler, 2) }}</div>
+                                                <div class="text-right text-slate-900 dark:text-gray-200 font-black">S/ {{ number_format($saldoAlquiler, 2) }}</div>
                                                 <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Garantía cancelada</div>
-                                                <div class="text-right text-slate-900 font-black">S/ {{ number_format($garantiaCancelada, 2) }}</div>
+                                                <div class="text-right text-slate-900 dark:text-gray-200 font-black">S/ {{ number_format($garantiaCancelada, 2) }}</div>
                                                 <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Contrato registrado</div>
                                                 <div class="text-right">
                                                     @if($contratoRegistrado)
                                                         <button type="button" 
                                                            x-on:click="openPdf('{{ asset('storage/' . $alquilerItem->contrato_path) }}')"
-                                                           class="inline-flex items-center px-2 py-0.5 rounded-md bg-blue-100 text-blue-700 text-[10px] font-black uppercase tracking-widest border border-blue-200 hover:bg-blue-200 transition-colors">
+                                                           class="inline-flex items-center px-2 py-0.5 rounded-md bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 text-[10px] font-black uppercase tracking-widest border border-blue-200 dark:border-blue-800 hover:bg-blue-200 dark:hover:bg-blue-900/50 transition-colors">
                                                             VER PDF
                                                         </button>
                                                     @else
-                                                        <span class="text-slate-400 font-black text-[10px]">NO</span>
+                                                        <span class="text-slate-400 dark:text-gray-500 font-black text-[10px]">NO</span>
                                                     @endif
                                                 </div>
                                                 <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Video</div>
@@ -1076,26 +1164,26 @@
                                                     @if($videoRegistrado)
                                                         <button type="button" 
                                                             x-on:click="$dispatch('open-video-modal', { url: '{{ asset('storage/' . $alquilerItem->video_path) }}' })"
-                                                            class="inline-flex items-center px-2 py-0.5 rounded-md bg-purple-100 text-purple-700 text-[10px] font-black uppercase tracking-widest border border-purple-200 hover:bg-purple-200 transition-colors">
+                                                            class="inline-flex items-center px-2 py-0.5 rounded-md bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-400 text-[10px] font-black uppercase tracking-widest border border-purple-200 dark:border-purple-800 hover:bg-purple-200 dark:hover:bg-purple-900/50 transition-colors">
                                                             VER VIDEO
                                                         </button>
                                                     @else
-                                                        <span class="text-slate-400 font-black text-[10px]">NO</span>
+                                                        <span class="text-slate-400 dark:text-gray-500 font-black text-[10px]">NO</span>
                                                     @endif
                                                 </div>
                                                 <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Modalidad</div>
-                                                <div class="text-right text-slate-900 font-black">{{ $modalidad }}</div>
+                                                <div class="text-right text-slate-900 dark:text-gray-200 font-black">{{ $modalidad }}</div>
                                             </div>
                                         </div>
                                     </div>
                                 @empty
                                     @if($this->selectedAlquilerId)
-                                        <div class="flex flex-col items-center justify-center py-10 bg-white rounded-2xl border-2 border-dashed border-slate-100">
-                                            <div class="text-[11px] font-black text-slate-400 uppercase tracking-widest">Sin registros</div>
+                                        <div class="flex flex-col items-center justify-center py-10 bg-white dark:bg-gray-800 rounded-2xl border-2 border-dashed border-slate-100 dark:border-gray-700">
+                                            <div class="text-[11px] font-black text-slate-400 dark:text-gray-500 uppercase tracking-widest">Sin registros</div>
                                         </div>
                                     @else
-                                        <div class="flex flex-col items-center justify-center py-10 bg-white rounded-2xl border-2 border-dashed border-slate-100">
-                                            <div class="text-[11px] font-black text-slate-400 uppercase tracking-widest">Selecciona un alquiler</div>
+                                        <div class="flex flex-col items-center justify-center py-10 bg-white dark:bg-gray-800 rounded-2xl border-2 border-dashed border-slate-100 dark:border-gray-700">
+                                            <div class="text-[11px] font-black text-slate-400 dark:text-gray-500 uppercase tracking-widest">Selecciona un alquiler</div>
                                         </div>
                                     @endif
                                 @endforelse
@@ -1147,9 +1235,9 @@
              x-on:open-video-modal.window="showVideoModal = true; videoUrl = $event.detail.url"
              x-cloak
              class="fixed inset-0 z-[100] flex items-center justify-center bg-black bg-opacity-75 p-4">
-            <div class="bg-white rounded-2xl shadow-xl w-full max-w-2xl overflow-hidden" x-on:click.away="showVideoModal = false; videoUrl = null">
-                <div class="px-4 py-3 border-b border-slate-100 flex justify-between items-center">
-                    <h3 class="font-black text-slate-800 text-sm uppercase">Vista de Video</h3>
+            <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-2xl overflow-hidden" x-on:click.away="showVideoModal = false; videoUrl = null">
+                <div class="px-4 py-3 border-b border-slate-100 dark:border-gray-700 flex justify-between items-center">
+                    <h3 class="font-black text-slate-800 dark:text-gray-200 text-sm uppercase">Vista de Video</h3>
                     <button type="button" x-on:click="showVideoModal = false; videoUrl = null" class="text-slate-400 hover:text-slate-600">
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                     </button>
@@ -1167,9 +1255,9 @@
              x-cloak
              class="fixed inset-0 z-[100] flex items-center justify-center bg-black bg-opacity-75 p-4">
             <div class="bg-white rounded-2xl shadow-xl w-full max-w-4xl h-[90vh] flex flex-col overflow-hidden" x-on:click.away="closePdf()">
-                <div class="px-4 py-3 border-b border-slate-100 flex justify-between items-center bg-white">
+                <div class="px-4 py-3 border-b border-slate-100 dark:border-gray-700 flex justify-between items-center bg-white dark:bg-gray-800">
                     <div class="flex items-center gap-3">
-                        <h3 class="font-black text-slate-800 text-sm uppercase">Vista de Contrato</h3>
+                        <h3 class="font-black text-slate-800 dark:text-gray-200 text-sm uppercase">Vista de Contrato</h3>
                         <template x-if="pdfUrl">
                             <a x-bind:href="pdfUrl" target="_blank" class="bg-blue-600 text-white px-2 py-1 rounded text-[10px] font-black uppercase tracking-widest">
                                 Abrir en otra pestaña
@@ -1180,13 +1268,13 @@
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                     </button>
                 </div>
-                <div class="flex-1 bg-slate-100 relative">
+                <div class="flex-1 bg-slate-100 dark:bg-gray-900 relative">
                     <template x-if="pdfBlobUrl">
                         <iframe x-bind:src="pdfBlobUrl" class="w-full h-full border-none"></iframe>
                     </template>
                     <template x-if="!pdfBlobUrl && pdfUrl">
                         <div class="flex items-center justify-center h-full">
-                            <div class="text-slate-500 font-bold text-sm">Cargando contrato...</div>
+                            <div class="text-slate-500 dark:text-gray-400 font-bold text-sm">Cargando contrato...</div>
                         </div>
                     </template>
                 </div>
@@ -1224,7 +1312,7 @@
                                     <div class="flex items-center gap-2">
                                         <span class="text-xs font-bold text-slate-500 uppercase tracking-widest">Período:</span>
                                         <select wire:model="mobilePeriodoSeleccionado"
-                                            class="border border-slate-200 rounded-lg px-3 py-1 text-sm font-semibold text-slate-800 bg-white">
+                                            class="border border-slate-200 dark:border-gray-600 rounded-lg px-3 py-1 text-sm font-semibold text-slate-800 dark:text-gray-200 bg-white dark:bg-gray-700">
                                             <option value="hoy">Hoy</option>
                                             <option value="ayer">Ayer</option>
                                             <option value="esta_semana">Esta semana</option>
@@ -1238,16 +1326,16 @@
                                     <div class="flex items-center gap-2">
                                         <span class="text-xs font-bold text-slate-500 uppercase tracking-widest">Fecha:</span>
                                         <select wire:model="mobileTipoFecha"
-                                            class="border border-slate-200 rounded-lg px-3 py-1 text-sm font-semibold text-slate-800 bg-white">
+                                            class="border border-slate-200 dark:border-gray-600 rounded-lg px-3 py-1 text-sm font-semibold text-slate-800 dark:text-gray-200 bg-white dark:bg-gray-700">
                                             <option value="created_at">Registro</option>
                                             <option value="fecha_pago">Pago</option>
                                         </select>
                                     </div>
                                     @if($mobilePeriodoSeleccionado === 'personalizado')
                                         <div class="flex items-center gap-2">
-                                            <input type="date" wire:model="mobileDesde" class="border border-slate-200 rounded-lg px-2 py-1 text-sm font-semibold text-slate-800">
+                                            <input type="date" wire:model="mobileDesde" class="border border-slate-200 dark:border-gray-600 rounded-lg px-2 py-1 text-sm font-semibold text-slate-800 dark:text-gray-200 bg-white dark:bg-gray-700">
                                             <span class="text-slate-400">-</span>
-                                            <input type="date" wire:model="mobileHasta" class="border border-slate-200 rounded-lg px-2 py-1 text-sm font-semibold text-slate-800">
+                                            <input type="date" wire:model="mobileHasta" class="border border-slate-200 dark:border-gray-600 rounded-lg px-2 py-1 text-sm font-semibold text-slate-800 dark:text-gray-200 bg-white dark:bg-gray-700">
                                         </div>
                                     @endif
                                 </div>
@@ -1380,6 +1468,11 @@
                                 width: 100%;
                             }
 
+                            .dark .resumen-item {
+                                background: #1e293b;
+                                box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+                            }
+
                             .resumen-header {
                                 background: #f8f9fa;
                                 border-bottom: 1px solid #e9ecef;
@@ -1389,10 +1482,19 @@
                                 align-items: center;
                             }
 
+                            .dark .resumen-header {
+                                background: #334155;
+                                border-color: #475569;
+                            }
+
                             .resumen-mes {
                                 font-weight: 600;
                                 font-size: 0.9rem;
                                 color: #2c3e50;
+                            }
+
+                            .dark .resumen-mes {
+                                color: #f1f5f9;
                             }
 
                             .resumen-estado {
@@ -1418,9 +1520,17 @@
                                 font-weight: 500;
                             }
 
+                            .dark .resumen-label {
+                                color: #94a3b8;
+                            }
+
                             .resumen-value {
                                 color: #2c3e50;
                                 font-weight: 600;
+                            }
+
+                            .dark .resumen-value {
+                                color: #f1f5f9;
                             }
 
                             .desktop-resumen-table {
