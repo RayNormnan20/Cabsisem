@@ -71,6 +71,7 @@ class CreatePagosAlquiler extends CreateRecord
         data_set($this->data, 'es_garantia', false);
         data_set($this->data, 'tipo_pago', 'alquiler');
 
+        $this->mobileEditingPagoId = null;
         $this->mobileFoto1Upload = null;
         $this->mobileFoto2Upload = null;
         $this->mobileFoto3Upload = null;
@@ -84,6 +85,7 @@ class CreatePagosAlquiler extends CreateRecord
         data_set($this->data, 'id_alquiler', null);
         $this->selectedAlquilerId = null;
         $this->mobileFiltrarAlquilerSeleccionado = false;
+        $this->mobileEditingPagoId = null;
 
         $this->pagosMensuales = [];
         $this->detallesPagos = [];
@@ -187,7 +189,7 @@ class CreatePagosAlquiler extends CreateRecord
 
     public function updatedMobilePeriodoSeleccionado($value): void
     {
-        $allowed = ['hoy', 'ayer', 'ultimos_7', 'mes_actual', 'personalizado'];
+        $allowed = ['hoy', 'ayer', 'esta_semana', 'semana_pasada', 'ultimas_2_semanas', 'este_mes', 'mes_pasado', 'personalizado'];
         $periodo = in_array((string) $value, $allowed, true) ? (string) $value : 'hoy';
         $this->mobilePeriodoSeleccionado = $periodo;
 
@@ -203,14 +205,29 @@ class CreatePagosAlquiler extends CreateRecord
             $this->mobileHasta = $y->format('Y-m-d');
             return;
         }
-        if ($periodo === 'ultimos_7') {
-            $this->mobileDesde = $today->copy()->subDays(6)->format('Y-m-d');
-            $this->mobileHasta = $today->format('Y-m-d');
+        if ($periodo === 'esta_semana') {
+            $this->mobileDesde = $today->copy()->startOfWeek()->format('Y-m-d');
+            $this->mobileHasta = $today->copy()->endOfWeek()->format('Y-m-d');
             return;
         }
-        if ($periodo === 'mes_actual') {
+        if ($periodo === 'semana_pasada') {
+            $this->mobileDesde = $today->copy()->subWeek()->startOfWeek()->format('Y-m-d');
+            $this->mobileHasta = $today->copy()->subWeek()->endOfWeek()->format('Y-m-d');
+            return;
+        }
+        if ($periodo === 'ultimas_2_semanas') {
+            $this->mobileDesde = $today->copy()->subWeeks(2)->startOfWeek()->format('Y-m-d');
+            $this->mobileHasta = $today->copy()->endOfWeek()->format('Y-m-d');
+            return;
+        }
+        if ($periodo === 'este_mes') {
             $this->mobileDesde = $today->copy()->startOfMonth()->format('Y-m-d');
-            $this->mobileHasta = $today->format('Y-m-d');
+            $this->mobileHasta = $today->copy()->endOfMonth()->format('Y-m-d');
+            return;
+        }
+        if ($periodo === 'mes_pasado') {
+            $this->mobileDesde = $today->copy()->subMonth()->startOfMonth()->format('Y-m-d');
+            $this->mobileHasta = $today->copy()->subMonth()->endOfMonth()->format('Y-m-d');
             return;
         }
         if ($periodo === 'personalizado') {
@@ -221,6 +238,47 @@ class CreatePagosAlquiler extends CreateRecord
                 $this->mobileHasta = $today->format('Y-m-d');
             }
         }
+    }
+
+    public function getUsuariosResumen()
+    {
+        $query = $this->getMobilePagosQuery();
+        
+        $rows = $query->select([
+                'id_usuario_registro',
+                'tipo_pago',
+                'metodo_pago',
+                \Illuminate\Support\Facades\DB::raw('SUM(monto_pagado) as total_monto'),
+            ])
+            ->groupBy('id_usuario_registro', 'tipo_pago', 'metodo_pago')
+            ->get();
+
+        return $rows->groupBy('id_usuario_registro')->map(function ($items) {
+            $user = \App\Models\User::find($items->first()->id_usuario_registro);
+            $name = $user ? $user->name : 'Usuario';
+            
+            $efectivo = $items->filter(function ($r) {
+                return strcasecmp((string) $r->tipo_pago, 'alquiler') === 0
+                    && strcasecmp((string) $r->metodo_pago, 'efectivo') === 0;
+            })->sum('total_monto');
+            
+            $yape = $items->filter(function ($r) {
+                return strcasecmp((string) $r->tipo_pago, 'alquiler') === 0
+                    && strcasecmp((string) $r->metodo_pago, 'yape') === 0;
+            })->sum('total_monto');
+            
+            $garantia = $items->filter(function ($r) {
+                return strcasecmp((string) $r->tipo_pago, 'garantia') === 0;
+            })->sum('total_monto');
+            
+            return [
+                'name' => $name,
+                'efectivo' => (float) $efectivo,
+                'yape' => (float) $yape,
+                'garantia' => (float) $garantia,
+                'total' => (float) ($efectivo + $yape + $garantia),
+            ];
+        })->values();
     }
 
     public function updatedMobileDesde($value): void
@@ -268,6 +326,20 @@ class CreatePagosAlquiler extends CreateRecord
     public function updatedDataIdAlquiler($value): void
     {
         $alquilerId = is_numeric($value) ? (int) $value : null;
+        
+        // Siempre resetear el modo edición y los campos de pago al cambiar de alquiler
+        $this->mobileEditingPagoId = null;
+        data_set($this->data, 'metodo_pago', 'efectivo');
+        data_set($this->data, 'monto_pagado', 0);
+        data_set($this->data, 'referencia_pago', '');
+        data_set($this->data, 'observaciones', '');
+        data_set($this->data, 'es_garantia', false);
+        data_set($this->data, 'tipo_pago', 'alquiler');
+        $this->mobileFoto1Upload = null;
+        $this->mobileFoto2Upload = null;
+        $this->mobileFoto3Upload = null;
+        $this->mobileExistingFotoPaths = [];
+
         if (!$alquilerId) {
             $this->selectedAlquilerId = null;
             $this->mobileFiltrarAlquilerSeleccionado = false;
@@ -347,48 +419,48 @@ class CreatePagosAlquiler extends CreateRecord
         $this->mobileFiltrarAlquilerSeleccionado = ! $this->mobileFiltrarAlquilerSeleccionado;
     }
 
-    public function getMobilePagosListadoProperty()
+    public function getMobilePagosQuery()
     {
         $rutaId = $this->currentRutaId ?: Session::get('selected_ruta_id');
         $selectedAlquilerId = (int) (data_get($this->data, 'id_alquiler') ?? $this->selectedAlquilerId ?? 0);
 
-        $desde = $this->mobileDesde ?: now()->format('Y-m-d');
-        $hasta = $this->mobileHasta ?: $desde;
+        $desde = $this->mobileDesde;
+        $hasta = $this->mobileHasta;
+        $tipoFecha = $this->mobileTipoFecha === 'fecha_pago' ? 'fecha_pago' : 'created_at';
+        
+        $query = PagoAlquiler::query();
+        $query->whereIn('tipo_pago', ['alquiler', 'garantia']);
 
-        try {
-            $desde = Carbon::parse($desde)->format('Y-m-d');
-        } catch (\Throwable $e) {
-            $desde = now()->format('Y-m-d');
+        if ($rutaId) {
+            $query->whereHas('alquiler.departamento', function ($dq) use ($rutaId) {
+                $dq->where('id_ruta', $rutaId);
+            });
         }
 
-        try {
-            $hasta = Carbon::parse($hasta)->format('Y-m-d');
-        } catch (\Throwable $e) {
-            $hasta = $desde;
+        if ($selectedAlquilerId > 0) {
+            $query->where('id_alquiler', $selectedAlquilerId);
         }
 
-        if ($desde > $hasta) {
-            $tmp = $desde;
-            $desde = $hasta;
-            $hasta = $tmp;
+        if ($desde) {
+            $query->whereDate($tipoFecha, '>=', $desde);
+        }
+        if ($hasta) {
+            $query->whereDate($tipoFecha, '<=', $hasta);
         }
 
+        return $query;
+    }
+
+    public function getMobilePagosListadoProperty()
+    {
         $tipoFecha = $this->mobileTipoFecha === 'created_at' ? 'created_at' : 'fecha_pago';
-
-        $query = PagoAlquiler::query()
+        
+        return $this->getMobilePagosQuery()
             ->with(['alquiler.departamento.edificio', 'alquiler.inquilino', 'usuarioRegistro'])
-            ->when($rutaId, function ($q) use ($rutaId) {
-                $q->whereHas('alquiler.departamento', function ($dq) use ($rutaId) {
-                    $dq->where('id_ruta', $rutaId);
-                });
-            })
-            ->when($selectedAlquilerId > 0, fn ($q) => $q->where('id_alquiler', $selectedAlquilerId))
-            ->whereDate($tipoFecha, '>=', $desde)
-            ->whereDate($tipoFecha, '<=', $hasta)
             ->orderByDesc($tipoFecha)
-            ->orderByDesc('id_pago_alquiler');
-
-        return $query->limit(60)->get();
+            ->orderByDesc('id_pago_alquiler')
+            ->limit(60)
+            ->get();
     }
 
     public function getMobileAlquileresListadoProperty()
@@ -833,9 +905,15 @@ class CreatePagosAlquiler extends CreateRecord
     // Método alternativo para Filament
     protected function afterStateUpdated($component, $state): void
     {
-        if ($component === 'data.id_alquiler' && $state) {
-            $this->selectedAlquilerId = $state;
-            $this->loadResumenData($state);
+        if ($component === 'data.id_alquiler') {
+            if ($state) {
+                $this->selectedAlquilerId = $state;
+                $this->loadResumenData($state);
+            } else {
+                $this->clearSelectedAlquilerSessionAndState();
+                data_set($this->data, 'metodo_pago', 'efectivo');
+                data_set($this->data, 'monto_pagado', 0);
+            }
         }
 
         if (in_array($component, ['data.monto_pagado', 'data.es_garantia', 'data.mes_correspondiente', 'data.ano_correspondiente'])) {

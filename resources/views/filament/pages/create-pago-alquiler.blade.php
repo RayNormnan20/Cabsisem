@@ -798,9 +798,12 @@
                                         class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 bg-white">
                                         <option value="hoy">Hoy</option>
                                         <option value="ayer">Ayer</option>
-                                        <option value="ultimos_7">Últimos 7 días</option>
-                                        <option value="mes_actual">Mes actual</option>
-                                        <option value="personalizado">Rango personalizado</option>
+                                        <option value="esta_semana">Esta semana</option>
+                                        <option value="semana_pasada">Semana pasada</option>
+                                        <option value="ultimas_2_semanas">Últimas 2 semanas</option>
+                                        <option value="este_mes">Este mes</option>
+                                        <option value="mes_pasado">Mes pasado</option>
+                                        <option value="personalizado">Personalizado</option>
                                     </select>
                                 </div>
 
@@ -925,6 +928,42 @@
                                         <div class="text-[11px] font-black text-slate-400 uppercase tracking-widest">Sin registros</div>
                                     </div>
                                 @endforelse
+
+                                @if(count($pagosList) > 0)
+                                    <div class="mt-4 space-y-2">
+                                        @foreach($this->getUsuariosResumen() as $usuario)
+                                             <div class="bg-slate-50 dark:bg-gray-800/50 rounded-2xl p-3 border border-slate-100">
+                                                 <div class="mb-2">
+                                                     <span class="text-[13px] font-black text-slate-800 dark:text-gray-200">
+                                                         {{ $usuario['name'] }}
+                                                     </span>
+                                                 </div>
+                                                 <div class="flex flex-wrap gap-x-4 gap-y-1">
+                                                      @if(($usuario['efectivo'] ?? 0) > 0)
+                                                          <div class="flex items-center gap-1">
+                                                              <span class="text-[11px] font-black text-slate-500 uppercase tracking-widest">EFECTIVO:</span>
+                                                              <span class="text-[12px] font-black text-emerald-600">S/ {{ number_format($usuario['efectivo'], 2) }}</span>
+                                                          </div>
+                                                      @endif
+
+                                                      @if(($usuario['yape'] ?? 0) > 0)
+                                                          <div class="flex items-center gap-1">
+                                                              <span class="text-[11px] font-black text-slate-500 uppercase tracking-widest">YAPE:</span>
+                                                              <span class="text-[12px] font-black text-purple-600">S/ {{ number_format($usuario['yape'], 2) }}</span>
+                                                          </div>
+                                                      @endif
+
+                                                      @if(($usuario['garantia'] ?? 0) > 0)
+                                                          <div class="flex items-center gap-1">
+                                                              <span class="text-[11px] font-black text-slate-500 uppercase tracking-widest">GARANTÍA:</span>
+                                                              <span class="text-[12px] font-black text-amber-600">S/ {{ number_format($usuario['garantia'], 2) }}</span>
+                                                          </div>
+                                                      @endif
+                                                  </div>
+                                             </div>
+                                         @endforeach
+                                    </div>
+                                @endif
                             </div>
                         @else
                             @php
@@ -1049,6 +1088,134 @@
 
             @if(! ($responsiveEnabled && $isMobileDevice))
                 <div id="pagos-alquiler-historial-anchor"></div>
+
+                <!-- Historial General de Pagos (Desktop) -->
+                <div class="space-y-6 mt-10">
+                    <x-filament::card>
+                        <div class="p-0">
+                            <div class="mb-4 px-4 pt-4 flex items-center justify-between">
+                                <h3 class="text-lg font-medium text-gray-900 dark:text-white">
+                                    Historial General de Pagos
+                                </h3>
+                                <div class="flex items-center gap-4">
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-xs font-bold text-slate-500 uppercase tracking-widest">Período:</span>
+                                        <select wire:model="mobilePeriodoSeleccionado"
+                                            class="border border-slate-200 rounded-lg px-3 py-1 text-sm font-semibold text-slate-800 bg-white">
+                                            <option value="hoy">Hoy</option>
+                                            <option value="ayer">Ayer</option>
+                                            <option value="esta_semana">Esta semana</option>
+                                            <option value="semana_pasada">Semana pasada</option>
+                                            <option value="ultimas_2_semanas">Últimas 2 semanas</option>
+                                            <option value="este_mes">Este mes</option>
+                                            <option value="mes_pasado">Mes pasado</option>
+                                            <option value="personalizado">Personalizado</option>
+                                        </select>
+                                    </div>
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-xs font-bold text-slate-500 uppercase tracking-widest">Fecha:</span>
+                                        <select wire:model="mobileTipoFecha"
+                                            class="border border-slate-200 rounded-lg px-3 py-1 text-sm font-semibold text-slate-800 bg-white">
+                                            <option value="created_at">Registro</option>
+                                            <option value="fecha_pago">Pago</option>
+                                        </select>
+                                    </div>
+                                    @if($mobilePeriodoSeleccionado === 'personalizado')
+                                        <div class="flex items-center gap-2">
+                                            <input type="date" wire:model="mobileDesde" class="border border-slate-200 rounded-lg px-2 py-1 text-sm font-semibold text-slate-800">
+                                            <span class="text-slate-400">-</span>
+                                            <input type="date" wire:model="mobileHasta" class="border border-slate-200 rounded-lg px-2 py-1 text-sm font-semibold text-slate-800">
+                                        </div>
+                                    @endif
+                                </div>
+                            </div>
+
+                            <div class="overflow-hidden shadow ring-1 ring-black ring-opacity-5 md:rounded-lg mx-4 mb-4">
+                                <table class="min-w-full divide-y divide-gray-300 dark:divide-gray-600">
+                                    <thead class="bg-gray-50 dark:bg-gray-800">
+                                        <tr>
+                                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">EDIFICIO/DEPTO</th>
+                                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">CLIENTE</th>
+                                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">REGISTRADO</th>
+                                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">FECHA</th>
+                                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">MONTO</th>
+                                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">PERÍODO</th>
+                                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">MÉTODO</th>
+                                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">TIPO</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="bg-white dark:bg-gray-900 divide-y divide-gray-200 dark:divide-gray-700">
+                                        @forelse($this->mobilePagosListado as $pago)
+                                            <tr>
+                                                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white">
+                                                    {{ $pago->alquiler?->departamento?->edificio?->nombre ?? 'Edificio' }} - {{ $pago->alquiler?->departamento?->numero_departamento ?? 'S/N' }}
+                                                </td>
+                                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
+                                                    {{ $pago->alquiler?->inquilino?->nombre_completo ?? 'Cliente' }}
+                                                </td>
+                                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
+                                                    {{ $pago->usuarioRegistro?->name ?? '---' }}
+                                                </td>
+                                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
+                                                    {{ $pago->fecha_pago ? \Carbon\Carbon::parse($pago->fecha_pago)->format('d/m/Y') : '---' }}
+                                                </td>
+                                                <td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-emerald-600">
+                                                    S/ {{ number_format((float) $pago->monto_pagado, 2) }}
+                                                </td>
+                                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
+                                                    {{ str_pad((int) $pago->mes_correspondiente, 2, '0', STR_PAD_LEFT) }}/{{ (int) $pago->ano_correspondiente }}
+                                                </td>
+                                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white uppercase">
+                                                    {{ $pago->metodo_pago }}
+                                                </td>
+                                                <td class="px-6 py-4 whitespace-nowrap text-sm">
+                                                    <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full {{ $pago->tipo_pago === 'garantia' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800' }}">
+                                                        {{ strtoupper($pago->tipo_pago ?? 'alquiler') }}
+                                                    </span>
+                                                </td>
+                                            </tr>
+                                        @empty
+                                            <tr>
+                                                <td colspan="8" class="px-6 py-4 text-center text-sm text-gray-500">No hay registros para este período</td>
+                                            </tr>
+                                        @endforelse
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <!-- Totales Desktop -->
+                            @if(count($this->mobilePagosListado) > 0)
+                                <div class="px-4 py-3 bg-gray-50 dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 flex flex-wrap gap-x-8 gap-y-4">
+                                    @foreach($this->getUsuariosResumen() as $usuario)
+                                        <div class="flex items-center gap-3 bg-white dark:bg-gray-900 rounded-lg px-4 py-2 shadow-sm border border-gray-200 dark:border-gray-700">
+                                            <span class="text-sm font-black text-gray-800 dark:text-gray-200">
+                                                {{ $usuario['name'] }}
+                                            </span>
+
+                                            @if(($usuario['efectivo'] ?? 0) > 0)
+                                                <span class="text-[12px] font-bold text-emerald-600">
+                                                    Efectivo: S/ {{ number_format($usuario['efectivo'], 2) }}
+                                                </span>
+                                            @endif
+
+                                            @if(($usuario['yape'] ?? 0) > 0)
+                                                <span class="text-[12px] font-bold text-purple-600">
+                                                    Yape: S/ {{ number_format($usuario['yape'], 2) }}
+                                                </span>
+                                            @endif
+
+                                            @if(($usuario['garantia'] ?? 0) > 0)
+                                                <span class="text-[12px] font-bold text-amber-600">
+                                                    Garantía: S/ {{ number_format($usuario['garantia'], 2) }}
+                                                </span>
+                                            @endif
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @endif
+                        </div>
+                    </x-filament::card>
+                </div>
 
                 <div id="resumen-footer" wire:key="resumen-footer"
                     x-show="!isMobile || tab === 'historial'" x-cloak>
