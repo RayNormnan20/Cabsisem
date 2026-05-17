@@ -32,7 +32,34 @@
         <div class="pa-create-pago-alquiler-body" x-data="{
             tab: 'historial',
             isMobile: false,
+            videoUrl: null,
+            showVideoModal: false,
+            pdfUrl: null,
+            pdfBlobUrl: null,
+            showPdfModal: false,
             forceMobileView: @js($responsiveEnabled && $useMobileView),
+
+            async openPdf(url) {
+                this.pdfUrl = url;
+                this.showPdfModal = true;
+                this.pdfBlobUrl = null;
+                try {
+                    const response = await fetch(url);
+                    const blob = await response.blob();
+                    this.pdfBlobUrl = URL.createObjectURL(blob);
+                } catch (e) {
+                    console.error('Error cargando PDF:', e);
+                    this.pdfBlobUrl = url; // Fallback al original
+                }
+            },
+            closePdf() {
+                this.showPdfModal = false;
+                if (this.pdfBlobUrl && this.pdfBlobUrl.startsWith('blob:')) {
+                    URL.revokeObjectURL(this.pdfBlobUrl);
+                }
+                this.pdfBlobUrl = null;
+                this.pdfUrl = null;
+            },
             livewireId: @js(method_exists($this, 'getId') ? $this->getId() : null),
             callLivewire(method, ...args) {
                 try {
@@ -500,11 +527,35 @@
                                 </div>
                                 <div class="pa-mobile-summary__row">
                                     <div class="pa-mobile-summary__label">Contrato registrado</div>
-                                    <div class="pa-mobile-summary__value">{{ $hasAlquilerInfo ? ($contratoRegistrado ? 'SI' : 'NO') : '---' }}</div>
+                                    <div class="pa-mobile-summary__value">
+                                        @if($hasAlquilerInfo && $contratoRegistrado)
+                                            <button type="button" 
+                                               x-on:click="openPdf('{{ asset('storage/' . $alquilerInfo->contrato_path) }}')"
+                                               class="inline-flex items-center px-2 py-0.5 rounded-md bg-blue-100 text-blue-700 text-[10px] font-black uppercase tracking-widest border border-blue-200">
+                                                VER PDF
+                                            </button>
+                                        @elseif($hasAlquilerInfo)
+                                            NO
+                                        @else
+                                            ---
+                                        @endif
+                                    </div>
                                 </div>
                                 <div class="pa-mobile-summary__row">
                                     <div class="pa-mobile-summary__label">Video</div>
-                                    <div class="pa-mobile-summary__value">{{ $hasAlquilerInfo ? ($videoRegistrado ? 'SI' : 'NO') : '---' }}</div>
+                                    <div class="pa-mobile-summary__value">
+                                        @if($hasAlquilerInfo && $videoRegistrado)
+                                            <button type="button" 
+                                                x-on:click="$dispatch('open-video-modal', { url: '{{ asset('storage/' . $alquilerInfo->video_path) }}' })"
+                                                class="inline-flex items-center px-2 py-0.5 rounded-md bg-purple-100 text-purple-700 text-[10px] font-black uppercase tracking-widest border border-purple-200">
+                                                VER VIDEO
+                                            </button>
+                                        @elseif($hasAlquilerInfo)
+                                            NO
+                                        @else
+                                            ---
+                                        @endif
+                                    </div>
                                 </div>
                                 <div class="pa-mobile-summary__row">
                                     <div class="pa-mobile-summary__label">Modalidad</div>
@@ -938,28 +989,28 @@
                                                          {{ $usuario['name'] }}
                                                      </span>
                                                  </div>
-                                                 <div class="flex flex-wrap gap-x-4 gap-y-1">
-                                                      @if(($usuario['efectivo'] ?? 0) > 0)
-                                                          <div class="flex items-center gap-1">
-                                                              <span class="text-[11px] font-black text-slate-500 uppercase tracking-widest">EFECTIVO:</span>
-                                                              <span class="text-[12px] font-black text-emerald-600">S/ {{ number_format($usuario['efectivo'], 2) }}</span>
-                                                          </div>
-                                                      @endif
-
-                                                      @if(($usuario['yape'] ?? 0) > 0)
-                                                          <div class="flex items-center gap-1">
-                                                              <span class="text-[11px] font-black text-slate-500 uppercase tracking-widest">YAPE:</span>
-                                                              <span class="text-[12px] font-black text-purple-600">S/ {{ number_format($usuario['yape'], 2) }}</span>
-                                                          </div>
-                                                      @endif
-
-                                                      @if(($usuario['garantia'] ?? 0) > 0)
-                                                          <div class="flex items-center gap-1">
-                                                              <span class="text-[11px] font-black text-slate-500 uppercase tracking-widest">GARANTÍA:</span>
-                                                              <span class="text-[12px] font-black text-amber-600">S/ {{ number_format($usuario['garantia'], 2) }}</span>
-                                                          </div>
-                                                      @endif
-                                                  </div>
+                                                 <div class="flex items-center gap-x-3 flex-nowrap overflow-x-auto pb-1 no-scrollbar">
+                                                       @if(($usuario['efectivo'] ?? 0) > 0)
+                                                           <div class="flex items-center gap-0.5 whitespace-nowrap">
+                                                               <span class="text-[10px] font-black text-slate-400 uppercase tracking-tighter">EFECTIVO:</span>
+                                                               <span class="text-[11px] font-black text-emerald-600">S/{{ number_format($usuario['efectivo'], 2) }}</span>
+                                                           </div>
+                                                       @endif
+ 
+                                                       @if(($usuario['yape'] ?? 0) > 0)
+                                                           <div class="flex items-center gap-0.5 whitespace-nowrap">
+                                                               <span class="text-[10px] font-black text-slate-400 uppercase tracking-tighter">YAPE:</span>
+                                                               <span class="text-[11px] font-black text-purple-600">S/{{ number_format($usuario['yape'], 2) }}</span>
+                                                           </div>
+                                                       @endif
+ 
+                                                       @if(($usuario['garantia'] ?? 0) > 0)
+                                                           <div class="flex items-center gap-0.5 whitespace-nowrap">
+                                                               <span class="text-[10px] font-black text-slate-400 uppercase tracking-tighter">GARANTÍA:</span>
+                                                               <span class="text-[11px] font-black text-amber-600">S/{{ number_format($usuario['garantia'], 2) }}</span>
+                                                           </div>
+                                                       @endif
+                                                   </div>
                                              </div>
                                          @endforeach
                                     </div>
@@ -1009,9 +1060,29 @@
                                                 <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Garantía cancelada</div>
                                                 <div class="text-right text-slate-900 font-black">S/ {{ number_format($garantiaCancelada, 2) }}</div>
                                                 <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Contrato registrado</div>
-                                                <div class="text-right text-slate-900 font-black">{{ $contratoRegistrado ? 'SI' : 'NO' }}</div>
+                                                <div class="text-right">
+                                                    @if($contratoRegistrado)
+                                                        <button type="button" 
+                                                           x-on:click="openPdf('{{ asset('storage/' . $alquilerItem->contrato_path) }}')"
+                                                           class="inline-flex items-center px-2 py-0.5 rounded-md bg-blue-100 text-blue-700 text-[10px] font-black uppercase tracking-widest border border-blue-200 hover:bg-blue-200 transition-colors">
+                                                            VER PDF
+                                                        </button>
+                                                    @else
+                                                        <span class="text-slate-400 font-black text-[10px]">NO</span>
+                                                    @endif
+                                                </div>
                                                 <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Video</div>
-                                                <div class="text-right text-slate-900 font-black">{{ $videoRegistrado ? 'SI' : 'NO' }}</div>
+                                                <div class="text-right">
+                                                    @if($videoRegistrado)
+                                                        <button type="button" 
+                                                            x-on:click="$dispatch('open-video-modal', { url: '{{ asset('storage/' . $alquilerItem->video_path) }}' })"
+                                                            class="inline-flex items-center px-2 py-0.5 rounded-md bg-purple-100 text-purple-700 text-[10px] font-black uppercase tracking-widest border border-purple-200 hover:bg-purple-200 transition-colors">
+                                                            VER VIDEO
+                                                        </button>
+                                                    @else
+                                                        <span class="text-slate-400 font-black text-[10px]">NO</span>
+                                                    @endif
+                                                </div>
                                                 <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Modalidad</div>
                                                 <div class="text-right text-slate-900 font-black">{{ $modalidad }}</div>
                                             </div>
@@ -1070,6 +1141,58 @@
             @endif
 
         @endif
+
+        <!-- Modal para Video -->
+        <div x-show="showVideoModal" 
+             x-on:open-video-modal.window="showVideoModal = true; videoUrl = $event.detail.url"
+             x-cloak
+             class="fixed inset-0 z-[100] flex items-center justify-center bg-black bg-opacity-75 p-4">
+            <div class="bg-white rounded-2xl shadow-xl w-full max-w-2xl overflow-hidden" x-on:click.away="showVideoModal = false; videoUrl = null">
+                <div class="px-4 py-3 border-b border-slate-100 flex justify-between items-center">
+                    <h3 class="font-black text-slate-800 text-sm uppercase">Vista de Video</h3>
+                    <button type="button" x-on:click="showVideoModal = false; videoUrl = null" class="text-slate-400 hover:text-slate-600">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                </div>
+                <div class="p-2 bg-black">
+                    <template x-if="videoUrl">
+                        <video x-bind:src="videoUrl" controls class="w-full max-h-[70vh]" autoplay></video>
+                    </template>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal para PDF -->
+        <div x-show="showPdfModal" 
+             x-cloak
+             class="fixed inset-0 z-[100] flex items-center justify-center bg-black bg-opacity-75 p-4">
+            <div class="bg-white rounded-2xl shadow-xl w-full max-w-4xl h-[90vh] flex flex-col overflow-hidden" x-on:click.away="closePdf()">
+                <div class="px-4 py-3 border-b border-slate-100 flex justify-between items-center bg-white">
+                    <div class="flex items-center gap-3">
+                        <h3 class="font-black text-slate-800 text-sm uppercase">Vista de Contrato</h3>
+                        <template x-if="pdfUrl">
+                            <a x-bind:href="pdfUrl" target="_blank" class="bg-blue-600 text-white px-2 py-1 rounded text-[10px] font-black uppercase tracking-widest">
+                                Abrir en otra pestaña
+                            </a>
+                        </template>
+                    </div>
+                    <button type="button" x-on:click="closePdf()" class="text-slate-400 hover:text-slate-600">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                </div>
+                <div class="flex-1 bg-slate-100 relative">
+                    <template x-if="pdfBlobUrl">
+                        <iframe x-bind:src="pdfBlobUrl" class="w-full h-full border-none"></iframe>
+                    </template>
+                    <template x-if="!pdfBlobUrl && pdfUrl">
+                        <div class="flex items-center justify-center h-full">
+                            <div class="text-slate-500 font-bold text-sm">Cargando contrato...</div>
+                        </div>
+                    </template>
+                </div>
+            </div>
+        </div>
+
         <div class="space-y-6 pagos-alquiler-desktop">
             <!-- Formulario principal -->
             <div class="pagos-alquiler-form-desktop">
