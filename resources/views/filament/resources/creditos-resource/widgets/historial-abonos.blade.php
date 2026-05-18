@@ -13,7 +13,7 @@
 
             <div class="flex items-center space-x-2">
                 <span class="uppercase">Saldo Actual:</span>
-                <span class="{{ $ultimoSaldoPosterior < 0 ? 'text-red-600' : 'text-green-600' }} text-lg">
+                <span class="{{ $ultimoSaldoPosterior < 0 ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400' }} text-lg">
                     S/ {{ number_format($ultimoSaldoPosterior, 2) }}
                 </span>
             </div>

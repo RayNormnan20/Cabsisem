@@ -281,7 +281,7 @@ class HistorialAbonosWidget extends BaseWidget
     protected function getTableRecordClassesUsing(): ?\Closure
     {
         return function ($record) {
-            return $record->tipo_registro === 'credito' ? 'bg-gray-100 font-semibold' : null;
+            return $record->tipo_registro === 'credito' ? 'bg-gray-100 dark:bg-gray-800 font-semibold' : null;
         };
     }
 

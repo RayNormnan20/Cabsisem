@@ -10,6 +10,58 @@
                     min-height: 100vh;
                 }
 
+                /* DARK MODE SUPPORT */
+                .dark .historial-abonos-mobile {
+                    background-color: #111827;
+                }
+
+                .dark .abono-item {
+                    background: #1f2937;
+                    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+                }
+
+                .dark .abono-header {
+                    background: #111827;
+                    border-bottom-color: #374151;
+                }
+
+                .dark .abono-tipo {
+                    color: #e2e8f0;
+                }
+
+                .dark .abono-label {
+                    color: #94a3b8;
+                }
+
+                .dark .abono-value {
+                    color: #f1f5f9;
+                }
+
+                .dark .abono-saldo {
+                    background: #1e3a8a;
+                }
+
+                .dark .saldo-label {
+                    color: #94a3b8;
+                }
+
+                .dark .saldo-value {
+                    color: #60a5fa;
+                }
+
+                .dark .total-section {
+                    background: #1f2937;
+                    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+                }
+
+                .dark .total-label {
+                    color: #94a3b8;
+                }
+
+                .dark .empty-state {
+                    color: #94a3b8;
+                }
+
                 .mobile-header {
                     background: linear-gradient(135deg, #4a90e2, #357abd);
                     color: white;
