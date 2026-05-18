@@ -11,7 +11,7 @@ $vistaActual = ($vista ?? 'actual') === 'cancelados_hoy' ? 'cancelados_hoy' : 'a
         {{-- Botón anterior --}}
         <button type="button"
             onclick="window.location.href='{{ $vistaActual === 'cancelados_hoy' ? route('filament.resources.creditos.cancelados') : route('filament.resources.creditos.index') }}{{ $anteriorId ? ('?cliente_id=' . $anteriorId) : '' }}'"
-            class="px-3 py-1 bg-gray-200 hover:bg-gray-300 text-sm rounded-md disabled:opacity-50"
+            class="px-3 py-1 bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-sm dark:text-gray-200 rounded-md disabled:opacity-50"
             @disabled($anteriorId===null)>
             ◀
         </button>
@@ -113,7 +113,7 @@ $vistaActual = ($vista ?? 'actual') === 'cancelados_hoy' ? 'cancelados_hoy' : 'a
         {{-- Botón siguiente --}}
         <button type="button"
             onclick="window.location.href='{{ $vistaActual === 'cancelados_hoy' ? route('filament.resources.creditos.cancelados') : route('filament.resources.creditos.index') }}{{ $siguienteId ? ('?cliente_id=' . $siguienteId) : '' }}'"
-            class="px-3 py-1 bg-gray-200 hover:bg-gray-300 text-sm rounded-md disabled:opacity-50"
+            class="px-3 py-1 bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-sm dark:text-gray-200 rounded-md disabled:opacity-50"
             @disabled($siguienteId===null)>
             ▶
         </button>
@@ -227,9 +227,9 @@ $cliente->loadMissing('creditos');
 @endphp
 
 {{-- ¡IMPORTANTE! Se ha eliminado 'overflow-hidden' de este div --}}
-<div class="bg-white rounded-lg shadow border border-gray-200 mb-6">
+<div class="bg-white dark:bg-gray-800 rounded-lg shadow border border-gray-200 dark:border-gray-700 mb-6">
     {{-- Encabezado con nombre y botones --}}
-    <div class="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
+    <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center">
         @php
         $tieneActivo = $cliente->creditos->where('saldo_actual', '>', 0)->isNotEmpty();
         @endphp
@@ -915,7 +915,7 @@ $cliente->loadMissing('creditos');
             {{-- Botón Editar Cliente protegido por policy --}}
             @can('update', $cliente)
             <a href="{{ route('filament.resources.clientes.edit', ['record' => $cliente->id_cliente]) }}"
-                class="inline-flex items-center px-3 py-1 border border-gray-300 text-sm leading-5 font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500">
+                class="inline-flex items-center px-3 py-1 border border-gray-300 dark:border-gray-600 text-sm leading-5 font-medium rounded-md text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500">
                 Editar Cliente
             </a>
             @endcan
@@ -940,7 +940,7 @@ $cliente->loadMissing('creditos');
                 <div class="relative inline-block text-left z-20">
                     <div>
                         <button type="button" @click="open = !open"
-                            class="inline-flex justify-center items-center rounded-md border border-gray-300 shadow-sm px-3 py-1 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500"
+                            class="inline-flex justify-center items-center rounded-md border border-gray-300 dark:border-gray-600 shadow-sm px-3 py-1 bg-white dark:bg-gray-700 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500"
                             id="menu-button" aria-expanded="true" aria-haspopup="true">
                             Acciones
                             <svg class="-mr-1 ml-2 h-5 w-5 text-gray-400" xmlns="http://www.w3.org/2000/svg"
@@ -958,13 +958,13 @@ $cliente->loadMissing('creditos');
                         x-transition:leave="transition ease-in duration-75"
                         x-transition:leave-start="transform opacity-100 scale-100"
                         x-transition:leave-end="transform opacity-0 scale-95"
-                        class="origin-top-right absolute right-0 mt-2 w-56 rounded-md shadow-lg bg-white ring-1 ring-black ring-opacity-5 focus:outline-none z-30"
+                        class="origin-top-right absolute right-0 mt-2 w-56 rounded-md shadow-lg bg-white dark:bg-gray-800 ring-1 ring-black ring-opacity-5 dark:ring-gray-700 focus:outline-none z-30"
                         role="menu" aria-orientation="vertical" aria-labelledby="menu-button" tabindex="-1">
                         <div class="py-1" role="none">
                             @if($cliente->creditos->isEmpty() || $cliente->creditos->every(fn($credito) =>
                             $credito->saldo_actual <= 0)) <a
                                 href="{{ route('filament.resources.creditos.create', ['cliente_id' => $cliente->id_cliente]) }}"
-                                class="text-gray-700 block px-4 py-2 text-sm hover:bg-gray-100" role="menuitem"
+                                class="text-gray-700 dark:text-gray-300 block px-4 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700" role="menuitem"
                                 tabindex="-1" id="menu-item-0">
                                 Nuevo Préstamo
                                 </a>
@@ -983,12 +983,12 @@ $cliente->loadMissing('creditos');
                                             fechaVencimiento: '{{ now()->format('Y-m-d') }}' // Fecha actual
                                         },
                                         false
-                                    )" class="text-gray-700 block px-4 py-2 text-sm hover:bg-gray-100" role="menuitem"
+                                    )" class="text-gray-700 dark:text-gray-300 block px-4 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700" role="menuitem"
                                     tabindex="-1" id="menu-item-1">
                                     Bajo Cuenta
                                 </a>
                                 <a href="#" @click.prevent="confirmCancellation()"
-                                    class="text-gray-700 block px-4 py-2 text-sm hover:bg-gray-100" role="menuitem"
+                                    class="text-gray-700 dark:text-gray-300 block px-4 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700" role="menuitem"
                                     tabindex="-1" id="menu-item-2">Cancelado</a>
                                 @endif
                                 <a href="#" @click.prevent="setDeactivationCredit(
@@ -1004,7 +1004,7 @@ $cliente->loadMissing('creditos');
                                                 fechaVencimiento: '{{ $creditoActivo->fecha_vencimiento ?? '' }}',
                                             },
                                             true
-                                    )" class="text-gray-700 block px-4 py-2 text-sm hover:bg-gray-100" role="menuitem">
+                                    )" class="text-gray-700 dark:text-gray-300 block px-4 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700" role="menuitem">
                                     Renovación
                                 </a>
 

@@ -292,6 +292,93 @@
             color: #374151;
             font-weight: 600;
         }
+
+        /* DARK MODE SUPPORT */
+        .dark .cv-shell {
+            background-color: #111827;
+        }
+
+        .dark .cv-title {
+            color: #f8fafc;
+        }
+
+        .dark .cv-search,
+        .dark .cv-periodo {
+            background: #1f2937;
+            border-color: #374151;
+            color: #f1f5f9;
+        }
+
+        .dark .cv-indicadores {
+            background: #1f2937;
+            border-color: #374151;
+        }
+
+        .dark .cv-dot {
+            color: #111827;
+            border-color: rgba(255, 255, 255, 0.1);
+        }
+
+        .dark .cv-card {
+            background: #1f2937;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
+        }
+
+        .dark .cv-card-header {
+            background: #111827;
+            border-bottom-color: #374151;
+        }
+
+        .dark .cv-card-title {
+            color: #f1f5f9;
+        }
+
+        .dark .cv-badge {
+            background: #2e1065;
+            color: #ddd6fe;
+        }
+
+        .dark .cv-name {
+            color: #f1f5f9;
+        }
+
+        .dark .cv-label {
+            color: #94a3b8;
+        }
+
+        .dark .cv-value {
+            color: #f1f5f9;
+        }
+
+        .dark .cv-actions {
+            border-top-color: #374151;
+        }
+
+        .dark .cv-empty {
+            background: #1f2937;
+            border-color: #374151;
+            color: #94a3b8;
+        }
+
+        .dark .cv-modal {
+            background: #1f2937;
+        }
+
+        .dark .cv-modal-header {
+            background: #1e3a8a;
+        }
+
+        .dark .cv-help-row {
+            border-bottom-color: #374151;
+        }
+
+        .dark .cv-help-text {
+            color: #e2e8f0;
+        }
+
+        .dark .cv-help-text .text-gray-500 {
+            color: #94a3b8;
+        }
         </style>
 
         <div class="cv-shell">
