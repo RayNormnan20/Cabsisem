@@ -45,7 +45,7 @@ class ResumenAlquilerResource extends Resource
 
     protected static function getNavigationLabel(): string
     {
-        return __('Historial Alquileres');
+        return __('Resumen Alquileres');
     }
 
     public static function getPluralLabel(): ?string
