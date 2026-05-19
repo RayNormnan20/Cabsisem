@@ -336,18 +336,27 @@ class HistorialAbonosWidget extends BaseWidget
                 ->icon('heroicon-o-pencil-alt')
                 ->color('primary')
                 ->tooltip('Editar Abono')
-                ->url(function ($record) {
-                    if ($record->tipo_registro === 'abono') {
-                        session([
-                            'return_to_credito_view' => true,
-                            'credito_id_return' => $this->record->id_credito
-                        ]);
+                ->visible(fn ($record) => $record->tipo_registro === 'abono' && auth()->user()->can('Actualizar Abonos') && ($this->record->saldo_actual > 0 || !$this->clienteTieneOtroCreditoActivo()))
+                ->action(function ($record) {
+                    $abono = Abonos::find($record->id_abono);
+                    $ruta = $abono?->ruta;
 
-                        return AbonosResource::getUrl('edit', ['record' => $record->id_abono]);
+                    if ($ruta && $ruta->estaCerradaParaRegistrar()) {
+                        Notification::make()
+                            ->title('Ruta cerrada')
+                            ->body('No se puede editar este abono cuando la ruta está cerrada.')
+                            ->danger()
+                            ->send();
+                        return;
                     }
-                    return null;
-                })
-                ->visible(fn ($record) => $record->tipo_registro === 'abono' && auth()->user()->can('Actualizar Abonos') && ($this->record->saldo_actual > 0 || !$this->clienteTieneOtroCreditoActivo())),
+
+                    session([
+                        'return_to_credito_view' => true,
+                        'credito_id_return' => $this->record->id_credito
+                    ]);
+
+                    return redirect(AbonosResource::getUrl('edit', ['record' => $record->id_abono]));
+                }),
 
             Tables\Actions\Action::make('delete')
                 ->label('')
@@ -359,6 +368,16 @@ class HistorialAbonosWidget extends BaseWidget
                 ->modalSubheading('¿Está seguro que desea eliminar este abono? Esta acción no se puede deshacer.')
                 ->modalButton('Sí, eliminar')
                 ->action(function ($record) {
+                    $ruta = Abonos::find($record->id_abono)?->ruta;
+                    if ($ruta && $ruta->estaCerradaParaRegistrar()) {
+                        Notification::make()
+                            ->title('Ruta cerrada')
+                            ->body('No se puede eliminar este abono cuando la ruta está cerrada.')
+                            ->danger()
+                            ->send();
+                        return;
+                    }
+
                     DB::transaction(function () use ($record) {
                         // Obtener el abono completo
                         $abono = Abonos::findOrFail($record->id_abono);
@@ -439,6 +458,16 @@ class HistorialAbonosWidget extends BaseWidget
                 ->modalButton('Sí, eliminar')
                 ->visible(fn ($record) => $record->tipo_registro === 'credito' && !$this->record->abonos()->exists() && auth()->user()->can('delete', $this->record))
                 ->action(function () {
+                    $ruta = $this->record->ruta ?? $this->record->cliente?->ruta;
+                    if ($ruta && $ruta->estaCerradaParaRegistrar()) {
+                        Notification::make()
+                            ->title('Ruta cerrada')
+                            ->body('No se puede eliminar este crédito cuando la ruta está cerrada.')
+                            ->danger()
+                            ->send();
+                        return;
+                    }
+
                     if ($this->record->abonos()->exists()) {
                         Notification::make()
                             ->title('No se puede eliminar el crédito')
@@ -495,6 +524,18 @@ class HistorialAbonosWidget extends BaseWidget
             ->where('saldo_actual', '>', 0)
             ->where('id_credito', '!=', $this->record->id_credito)
             ->exists();
+    }
+
+    private function rutaDelAbonoEstaCerrada($record): bool
+    {
+        if ($record->tipo_registro !== 'abono') {
+            return false;
+        }
+
+        $abono = Abonos::find($record->id_abono);
+        $ruta = $abono?->ruta;
+
+        return $ruta ? $ruta->estaCerradaParaRegistrar() : false;
     }
 
 

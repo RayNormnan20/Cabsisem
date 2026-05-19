@@ -419,6 +419,7 @@ Route::get('/admin/pagos-alquiler/get-resumen-data/{alquilerId}', function ($alq
 })->middleware(['auth'])->name('pagos-alquiler.get-resumen-data');
 
 Route::middleware(['auth'])->group(function () {
+    Route::get('/rutas/{ruta}/check-cerrada', [RutaController::class, 'checkCerrada'])->name('rutas.check-cerrada');
     // Rutas comunes
 
     // Rutas protegidas por política

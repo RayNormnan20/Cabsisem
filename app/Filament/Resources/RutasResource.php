@@ -212,7 +212,15 @@ class RutasResource extends Resource
                     ->color(fn (Ruta $record) => $record->activa ? 'danger' : 'success')
                     ->icon(fn (Ruta $record) => $record->activa ? 'heroicon-s-lock-closed' : 'heroicon-s-lock-open')
                     ->action(function (Ruta $record) {
-                        $record->activa = !$record->activa;
+                        $isOpening = !$record->activa;
+                        $record->activa = $isOpening;
+                        
+                        if (!$isOpening) {
+                            $record->ultimo_cierre_manual_at = now();
+                        } else {
+                            $record->ultimo_cierre_manual_at = null;
+                        }
+                        
                         $record->save();
                     }),
 

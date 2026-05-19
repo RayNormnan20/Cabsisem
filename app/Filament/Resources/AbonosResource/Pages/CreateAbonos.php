@@ -339,7 +339,18 @@ class CreateAbonos extends CreateRecord
 
     public function editMobileAbono($id)
     {
-        $abono = \App\Models\Abonos::findOrFail((int) $id);
+        $abono = \App\Models\Abonos::with(['ruta'])->findOrFail((int) $id);
+        
+        $ruta = $abono->ruta;
+        if ($ruta && $ruta->estaCerradaParaRegistrar()) {
+            Notification::make()
+                ->title('Ruta cerrada')
+                ->body('No se puede editar este abono cuando la ruta está cerrada.')
+                ->danger()
+                ->send();
+            return;
+        }
+
         if (!auth()->user()?->can('update', $abono)) {
             Notification::make()
                 ->title('No tienes permiso para editar')
@@ -355,7 +366,18 @@ class CreateAbonos extends CreateRecord
     {
         try {
             DB::beginTransaction();
-            $abono = \App\Models\Abonos::with(['credito'])->findOrFail((int) $id);
+            $abono = \App\Models\Abonos::with(['credito', 'ruta'])->findOrFail((int) $id);
+
+            $ruta = $abono->ruta;
+            if ($ruta && $ruta->estaCerradaParaRegistrar()) {
+                DB::rollBack();
+                Notification::make()
+                    ->title('Ruta cerrada')
+                    ->body('No se puede eliminar este abono cuando la ruta está cerrada.')
+                    ->danger()
+                    ->send();
+                return;
+            }
 
             if (!auth()->user()?->can('delete', $abono)) {
                 DB::rollBack();

@@ -150,4 +150,11 @@ class RutaController extends Controller
 
 
     }
+
+    public function checkCerrada(Ruta $ruta)
+    {
+        return response()->json([
+            'cerrada' => $ruta->estaCerradaParaRegistrar(),
+        ]);
+    }
 }

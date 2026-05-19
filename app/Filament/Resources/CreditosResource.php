@@ -1260,7 +1260,18 @@ class CreditosResource extends Resource
                     ->size('sm')
                     ->button()
                     ->tooltip('Eliminar Crédito')
-                    ->before(function ($record) {
+                    ->before(function ($record, $action) {
+                        // Validación de ruta cerrada
+                        $ruta = $record->cliente?->ruta;
+                        if ($ruta && $ruta->estaCerradaParaRegistrar()) {
+                            \Filament\Notifications\Notification::make()
+                                ->title('Ruta cerrada')
+                                ->body('No se puede eliminar este crédito cuando la ruta está cerrada.')
+                                ->danger()
+                                ->send();
+                            $action->halt();
+                        }
+
                         // Verificar que el crédito no tenga abonos
                         if ($record->abonos()->exists()) {
                             \Filament\Notifications\Notification::make()

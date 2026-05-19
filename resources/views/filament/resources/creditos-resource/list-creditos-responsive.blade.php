@@ -362,7 +362,50 @@
         </div>
 
         <!-- Diseño para móviles - Cards -->
-        <div class="mobile-creditos-container" x-data="{ showDeleteModal: false, deleteCreditoId: null }">
+        <div class="mobile-creditos-container" x-data="{ 
+            showDeleteModal: false, 
+            deleteCreditoId: null,
+            confirmDelete() {
+                const rutaId = {{ $this->clienteId ? (\App\Models\Clientes::find($this->clienteId)?->id_ruta ?? 'null') : 'null' }};
+                if (rutaId) {
+                    fetch(`/rutas/${rutaId}/check-cerrada`, {
+                        method: 'GET',
+                        headers: { 'Accept': 'application/json' }
+                    })
+                    .then(r => r.json())
+                    .then(res => {
+                        if (res.cerrada) {
+                            if (typeof window.filament !== 'undefined' && window.filament.notify) {
+                                window.filament.notify({
+                                    title: 'Ruta cerrada',
+                                    body: 'No se puede eliminar este crédito cuando la ruta está cerrada.',
+                                    status: 'danger',
+                                    duration: 6000
+                                });
+                            } else {
+                                window.dispatchEvent(new CustomEvent('notification-sent', {
+                                    detail: {
+                                        status: 'danger',
+                                        title: 'Ruta cerrada',
+                                        message: 'No se puede eliminar este crédito cuando la ruta está cerrada.'
+                                    }
+                                }));
+                            }
+                            this.showDeleteModal = false;
+                            this.deleteCreditoId = null;
+                            return;
+                        }
+                        this.$wire.deleteCredito(this.deleteCreditoId);
+                        this.showDeleteModal = false;
+                        this.deleteCreditoId = null;
+                    });
+                } else {
+                    this.$wire.deleteCredito(this.deleteCreditoId);
+                    this.showDeleteModal = false;
+                    this.deleteCreditoId = null;
+                }
+            }
+        }">
             @if($records && $records->count() > 0)
             @foreach($records as $record)
             @php
@@ -485,13 +528,7 @@
                         </button>
                         <button type="button"
                             class="px-4 py-2 rounded-md text-sm font-semibold bg-red-600 text-white hover:bg-red-700"
-                            x-on:click="
-                                if (deleteCreditoId) {
-                                    Livewire.emit('eliminarCredito', deleteCreditoId);
-                                }
-                                showDeleteModal = false;
-                                deleteCreditoId = null;
-                            ">
+                            x-on:click="confirmDelete()">
                             Sí, eliminar
                         </button>
                     </div>

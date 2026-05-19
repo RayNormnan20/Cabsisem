@@ -31,6 +31,7 @@ class Ruta extends Model
         'cierre_horario_activo',
         'cierre_hora_desde',
         'cierre_hora_hasta',
+        'ultimo_cierre_manual_at',
     ];
 
     protected $casts = [
@@ -44,6 +45,7 @@ class Ruta extends Model
         'cierre_horario_activo' => 'boolean',
         'cierre_hora_desde' => 'integer',
         'cierre_hora_hasta' => 'integer',
+        'ultimo_cierre_manual_at' => 'datetime',
     ];
 
     // Relación con Oficina
@@ -163,36 +165,24 @@ public function usuarios()
 
     public function estaCerradaParaRegistrar(?Carbon $now = null): bool
     {
+        $now = $now ?? now();
         $activa = (bool) ($this->activa ?? false);
         $cierreHorarioActivo = (bool) ($this->cierre_horario_activo ?? false);
 
-        if ($activa) {
-            return false;
-        }
-
         if (! $cierreHorarioActivo) {
-            return true;
+            return ! $activa;
         }
 
         $desde = $this->cierre_hora_desde;
         $hasta = $this->cierre_hora_hasta;
 
         if ($desde === null || $hasta === null) {
-            return true;
+            return ! $activa;
         }
 
         $desde = (int) $desde;
         $hasta = (int) $hasta;
-
-        if ($desde < 0 || $desde > 23 || $hasta < 0 || $hasta > 23) {
-            return true;
-        }
-
-        $hour = ($now ?? now())->hour;
-
-        if ($desde === $hasta) {
-            return true;
-        }
+        $hour = $now->hour;
 
         if ($desde < $hasta) {
             $enRango = $hour >= $desde && $hour < $hasta;
@@ -200,11 +190,38 @@ public function usuarios()
             $enRango = $hour >= $desde || $hour < $hasta;
         }
 
-        if (! $enRango) {
-            $this->forceFill(['activa' => true])->save();
-            return false;
+        // Si hay un cierre manual reciente, debe permanecer cerrada hasta el próximo 'hasta'
+        if ($this->ultimo_cierre_manual_at) {
+            $cierreManualAt = $this->ultimo_cierre_manual_at;
+            $proximoAbrirAt = $cierreManualAt->copy()->hour($hasta)->minute(0)->second(0);
+            if ($proximoAbrirAt->lessThanOrEqualTo($cierreManualAt)) {
+                $proximoAbrirAt->addDay();
+            }
+
+            if ($now->lessThan($proximoAbrirAt)) {
+                // Si aún no hemos llegado a la hora de apertura automática, respetamos el cierre
+                if ($activa) {
+                    $this->forceFill(['activa' => false])->save();
+                }
+                return true;
+            } else {
+                // Ya pasó el periodo de cierre manual, lo limpiamos para que siga el horario normal
+                $this->forceFill(['ultimo_cierre_manual_at' => null])->save();
+                $activa = $this->activa; // Recargar estado por si cambió arriba
+            }
         }
 
-        return true;
+        // Lógica de horario normal (Cierre Automático)
+        if ($enRango) {
+            if ($activa) {
+                $this->forceFill(['activa' => false])->save();
+            }
+            return true;
+        } else {
+            if (! $activa) {
+                $this->forceFill(['activa' => true])->save();
+            }
+            return false;
+        }
     }
 }

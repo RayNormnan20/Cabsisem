@@ -117,7 +117,17 @@ class RouteButton extends Component
             return;
         }
 
-        $ruta->activa = ! (bool) $ruta->activa;
+        $isOpening = ! (bool) $ruta->activa;
+        $ruta->activa = $isOpening;
+
+        if (! $isOpening) {
+            // Si estamos cerrando manualmente, guardamos el timestamp
+            $ruta->ultimo_cierre_manual_at = now();
+        } else {
+            // Si estamos abriendo manualmente, limpiamos el timestamp de cierre
+            $ruta->ultimo_cierre_manual_at = null;
+        }
+
         $ruta->save();
 
         $this->rutaActiva = (bool) $ruta->activa;

@@ -701,6 +701,16 @@ public static function table(Table $table): Table
                     ->color('primary')
                     ->size('lg')
                     ->action(function ($record) {
+                        $ruta = $record->ruta;
+                        if ($ruta && $ruta->estaCerradaParaRegistrar()) {
+                            Notification::make()
+                                ->title('Ruta cerrada')
+                                ->body('No se puede editar este abono cuando la ruta está cerrada.')
+                                ->danger()
+                                ->send();
+                            return;
+                        }
+
                         $credito = $record->credito;
                         $otroCreditoActivo = $credito?->obtenerOtroCreditoActivo();
 
@@ -933,6 +943,16 @@ public static function table(Table $table): Table
                         ->modalButton('Sí, eliminar')
                         ->visible(fn ($record) => auth()->user()->can('delete', $record))
                         ->action(function ($record) {
+                        $ruta = $record->ruta;
+                        if ($ruta && $ruta->estaCerradaParaRegistrar()) {
+                            Notification::make()
+                                ->title('Ruta cerrada')
+                                ->body('No se puede eliminar este abono cuando la ruta está cerrada.')
+                                ->danger()
+                                ->send();
+                            return;
+                        }
+
                         $credito = $record->credito()->first();
                         $otroCreditoActivo = $credito?->obtenerOtroCreditoActivo();
 

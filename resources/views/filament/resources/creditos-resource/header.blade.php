@@ -454,6 +454,33 @@ $cliente->loadMissing('creditos');
                     },
 
                     setDeactivationCredit(creditId, creditData, isRenewal = false) {
+                        // Validación de ruta cerrada
+                        const rutaId = {{ $cliente->id_ruta ?? 'null' }};
+                        if (rutaId) {
+                            fetch(`/rutas/${rutaId}/check-cerrada`, {
+                                method: 'GET',
+                                headers: {
+                                    'Accept': 'application/json',
+                                }
+                            })
+                            .then(r => r.json())
+                            .then(res => {
+                                if (res.cerrada) {
+                                    window.showFilamentNotification('danger', 'Ruta cerrada', 'No se puede realizar esta acción cuando la ruta está cerrada.');
+                                    return;
+                                }
+                                this._setDeactivationCredit(creditId, creditData, isRenewal);
+                            })
+                            .catch(e => {
+                                console.error('Error verificando estado de ruta:', e);
+                                this._setDeactivationCredit(creditId, creditData, isRenewal);
+                            });
+                        } else {
+                            this._setDeactivationCredit(creditId, creditData, isRenewal);
+                        }
+                    },
+
+                    _setDeactivationCredit(creditId, creditData, isRenewal = false) {
                        // console.log('data', creditData)
                         this.deactivatingCreditId = creditId;
 
@@ -839,6 +866,33 @@ $cliente->loadMissing('creditos');
                     },
 
                     confirmCancellation() {
+                        // Validación de ruta cerrada
+                        const rutaId = {{ $cliente->id_ruta ?? 'null' }};
+                        if (rutaId) {
+                            fetch(`/rutas/${rutaId}/check-cerrada`, {
+                                method: 'GET',
+                                headers: {
+                                    'Accept': 'application/json',
+                                }
+                            })
+                            .then(r => r.json())
+                            .then(res => {
+                                if (res.cerrada) {
+                                    window.showFilamentNotification('danger', 'Ruta cerrada', 'No se puede cancelar un crédito cuando la ruta está cerrada.');
+                                    return;
+                                }
+                                this._confirmCancellation();
+                            })
+                            .catch(e => {
+                                console.error('Error verificando estado de ruta:', e);
+                                this._confirmCancellation();
+                            });
+                        } else {
+                            this._confirmCancellation();
+                        }
+                    },
+
+                    _confirmCancellation() {
                         @php
                             $creditoActivo = $cliente->creditoActivo();
                         @endphp
@@ -909,6 +963,27 @@ $cliente->loadMissing('creditos');
 
                     hideRenovacionSteps() {
                         this.isShowingRenovacionSteps = false;
+                    },
+
+                    editCredit(creditId) {
+                        // Validación de ruta cerrada
+                        const rutaId = {{ $cliente->id_ruta ?? 'null' }};
+                        if (rutaId) {
+                            fetch(`/rutas/${rutaId}/check-cerrada`, {
+                                method: 'GET',
+                                headers: { 'Accept': 'application/json' }
+                            })
+                            .then(r => r.json())
+                            .then(res => {
+                                if (res.cerrada) {
+                                    window.showFilamentNotification('danger', 'Ruta cerrada', 'No se puede editar este crédito cuando la ruta está cerrada.');
+                                    return;
+                                }
+                                window.location.href = `/creditos/${creditId}/edit`;
+                            });
+                        } else {
+                            window.location.href = `/creditos/${creditId}/edit`;
+                        }
                     }
 
                 }" x-init="init()" class="flex items-center space-x-2">
@@ -931,7 +1006,7 @@ $cliente->loadMissing('creditos');
 
                 @if($creditoActivo)
                 @can('update', $creditoActivo)
-                <a href="{{ route('filament.resources.creditos.edit', ['record' => $creditoActivo->id_credito]) }}"
+                <a href="#" @click.prevent="editCredit({{ $creditoActivo->id_credito }})"
                     class="inline-flex items-center px-3 py-1 border border-transparent text-sm leading-5 font-medium rounded-md text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500">
                     Editar Crédito
                 </a>
