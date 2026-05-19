@@ -1077,7 +1077,7 @@
                                                          {{ $usuario['name'] }}
                                                      </span>
                                                  </div>
-                                                 <div class="flex items-center gap-x-3 flex-nowrap overflow-x-auto pb-1 no-scrollbar">
+                                                 <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
                                                        @if(($usuario['efectivo'] ?? 0) > 0)
                                                            <div class="flex items-center gap-0.5 whitespace-nowrap">
                                                                <span class="text-[10px] font-black text-slate-400 uppercase tracking-tighter">EFECTIVO:</span>
@@ -1096,6 +1096,13 @@
                                                            <div class="flex items-center gap-0.5 whitespace-nowrap">
                                                                <span class="text-[10px] font-black text-slate-400 uppercase tracking-tighter">GARANTÍA:</span>
                                                                <span class="text-[11px] font-black text-amber-600">S/{{ number_format($usuario['garantia'], 2) }}</span>
+                                                           </div>
+                                                       @endif
+
+                                                       @if(($usuario['total_e'] ?? 0) > 0)
+                                                           <div class="flex items-center gap-0.5 whitespace-nowrap pt-1 sm:pt-0 sm:border-l sm:pl-2 sm:ml-1 border-slate-200 w-full sm:w-auto border-t sm:border-t-0">
+                                                               <span class="text-[10px] font-black text-slate-400 uppercase tracking-tighter">TOTAL EFECTIVO:</span>
+                                                               <span class="text-[11px] font-black text-blue-600">S/{{ number_format($usuario['total_e'], 2) }}</span>
                                                            </div>
                                                        @endif
                                                    </div>
@@ -1298,6 +1305,7 @@
             </div>
 
             @if(! ($responsiveEnabled && $isMobileDevice))
+                {{-- 
                 <div id="pagos-alquiler-historial-anchor"></div>
 
                 <!-- Historial General de Pagos (Desktop) -->
@@ -1420,6 +1428,12 @@
                                                     Garantía: S/ {{ number_format($usuario['garantia'], 2) }}
                                                 </span>
                                             @endif
+
+                                            @if(($usuario['total_e'] ?? 0) > 0)
+                                                <span class="text-[12px] font-bold text-blue-600 border-l pl-2 ml-1 border-gray-300">
+                                                    Total EFECTIVO: S/ {{ number_format($usuario['total_e'], 2) }}
+                                                </span>
+                                            @endif
                                         </div>
                                     @endforeach
                                 </div>
@@ -1427,6 +1441,7 @@
                         </div>
                     </x-filament::card>
                 </div>
+                --}}
 
                 <div id="resumen-footer" wire:key="resumen-footer"
                     x-show="!isMobile || tab === 'historial'" x-cloak>

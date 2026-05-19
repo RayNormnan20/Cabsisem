@@ -270,12 +270,18 @@ class CreatePagosAlquiler extends CreateRecord
             $garantia = $items->filter(function ($r) {
                 return strcasecmp((string) $r->tipo_pago, 'garantia') === 0;
             })->sum('total_monto');
+
+            $garantiaEfectivo = $items->filter(function ($r) {
+                return strcasecmp((string) $r->tipo_pago, 'garantia') === 0
+                    && strcasecmp((string) $r->metodo_pago, 'efectivo') === 0;
+            })->sum('total_monto');
             
             return [
                 'name' => $name,
                 'efectivo' => (float) $efectivo,
                 'yape' => (float) $yape,
                 'garantia' => (float) $garantia,
+                'total_e' => (float) ($efectivo + $garantiaEfectivo),
                 'total' => (float) ($efectivo + $yape + $garantia),
             ];
         })->values();

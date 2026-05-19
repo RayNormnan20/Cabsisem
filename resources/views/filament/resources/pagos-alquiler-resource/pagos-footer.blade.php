@@ -23,6 +23,12 @@
                         Garantía: S/ {{ number_format($usuario['garantia'], 2) }}
                     </span>
                 @endif
+
+                @if(($usuario['total_e'] ?? 0) > 0)
+                    <span class="text-sm font-bold text-blue-700 dark:text-blue-400 border-l pl-3 ml-1 border-gray-300 dark:border-gray-600">
+                        Total Efectivo: S/ {{ number_format($usuario['total_e'], 2) }}
+                    </span>
+                @endif
             </div>
         @endforeach
     </div>
