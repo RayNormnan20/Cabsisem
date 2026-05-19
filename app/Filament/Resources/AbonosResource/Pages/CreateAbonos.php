@@ -755,7 +755,7 @@ class CreateAbonos extends CreateRecord
 
         $query = Creditos::query()->with(['abonos' => function ($query) {
             $query->latest('fecha_pago');
-        }]);
+        }, 'conceptosCredito']);
 
         if ($creditoId) {
             return $query->find($creditoId);
@@ -849,6 +849,7 @@ class CreateAbonos extends CreateRecord
             'atrasadas' => $atrasadas,
             'usuario_creador' => $credito->usuarioCreador?->name ?? '---',
             'suma_abonos' => $credito->abonos->where('es_devolucion', false)->sum('monto_abono'),
+            'entrega' => $credito->conceptosCredito->map(fn($c) => "{$c->tipo_concepto}: S/ " . number_format($c->monto, 2))->join(' | '),
         ];
     }
 

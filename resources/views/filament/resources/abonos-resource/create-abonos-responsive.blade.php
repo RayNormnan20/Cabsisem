@@ -272,11 +272,12 @@
     .abono-phone-summary__row--compact .abono-phone-summary__label {
         color: #64748b;
         font-size: 14px;
-        font-weight: 600;
+        font-weight: 900;
     }
 
     .abono-phone-summary__row--compact .abono-phone-summary__value {
         font-size: 18px;
+        font-weight: 900;
     }
 
         .abono-phone-summary__row--pair {
@@ -300,19 +301,28 @@
     .abono-phone-summary__label {
         color: #64748b;
         font-size: 14px;
-        font-weight: 600;
+        font-weight: 900;
     }
 
     .abono-phone-summary__value {
         color: #0f172a;
         font-size: 18px;
-        font-weight: 800;
+        font-weight: 900;
         text-align: right;
     }
 
     .abono-phone-summary__value--danger {
         color: #ef4444;
     }
+
+    /* Dias Vencidos Color Logic */
+    .abono-phone-summary__value--v-verde { color: #16a34a; font-weight: 900; }
+    .abono-phone-summary__value--v-amarillo { color: #d97706; font-weight: 900; }
+    .abono-phone-summary__value--v-rojo { color: #dc2626; font-weight: 900; }
+    .abono-phone-summary__value--v-morado { color: #7c3aed; font-weight: 900; }
+    .abono-phone-summary__value--v-gris { color: #4b5563; font-weight: 900; }
+
+
 
     /* Estilos para el selector de tipo de pago como chips */
     .payment-methods-grid {
@@ -979,12 +989,18 @@
     }
 
     .dark .abono-phone-summary__label {
-        color: #94a3b8;
+        color: #cbd5e1;
     }
 
     .dark .abono-phone-summary__value {
         color: #f1f5f9;
     }
+
+    .dark .abono-phone-summary__value--danger {
+        color: #f87171 !important;
+    }
+
+
 
     .dark .payment-method-chip {
         background: #374151;
@@ -1340,16 +1356,14 @@
                             <span class="abono-phone-summary__value">{{ $summary['atrasadas'] }}</span>
                         </div>
                         @endif
-                        <div class="abono-phone-summary__row--pair">
-                            <div class="abono-phone-summary__pair">
-                                <span class="abono-phone-summary__label">Dias Transcurridos</span>
-                                <span class="abono-phone-summary__value">{{ $summary['dias_transcurridos'] }}</span>
-                            </div>
-                            <div class="abono-phone-summary__pair abono-phone-summary__pair--right">
+                        <div class="abono-phone-summary__row abono-phone-summary__row--compact">
+                            <span class="abono-phone-summary__label">Dias Transcurridos</span>
+                            <span class="abono-phone-summary__value">{{ $summary['dias_transcurridos'] }}</span>
+                        </div>
+                        <div class="abono-phone-summary__row abono-phone-summary__row--compact">
                             <span class="abono-phone-summary__label">Dias vencidos</span>
                             <span
                                 class="abono-phone-summary__value {{ ($summary['dias_vencidos'] ?? 0) > 0 ? 'abono-phone-summary__value--danger' : '' }}">{{ $summary['dias_vencidos'] }}</span>
-                            </div>
                         </div>
                         <div class="abono-phone-summary__row abono-phone-summary__row--compact">
                             <span class="abono-phone-summary__label">Capital</span>
@@ -1381,6 +1395,11 @@
                         <div class="abono-phone-summary__row abono-phone-summary__row--compact">
                             <span class="abono-phone-summary__label">Fecha</span>
                             <span class="abono-phone-summary__value">{{ $summary['fecha_credito'] }}</span>
+                        </div>
+
+                        <div class="abono-phone-summary__row abono-phone-summary__row--compact">
+                            <span class="abono-phone-summary__label">Entrega</span>
+                            <span class="abono-phone-summary__value">{{ $summary['entrega'] ?? 'S/ 0.00' }}</span>
                         </div>
                     </div>
                 </div>
@@ -1857,30 +1876,6 @@
                             padding: 0.75rem 1rem;
                         }
 
-                        .abonos-creditos-responsive .credito-info {
-                            display: flex;
-                            justify-content: space-between;
-                            margin-bottom: 0.75rem;
-                            font-size: 0.85rem;
-                        }
-
-                        .abonos-creditos-responsive .credito-info-grid {
-                            display: grid;
-                            grid-template-columns: 1fr 1fr;
-                            gap: 1rem;
-                            margin-bottom: 0.75rem;
-                        }
-
-                        .abonos-creditos-responsive .credito-label {
-                            color: #7f8c8d;
-                            font-weight: 500;
-                        }
-
-                        .abonos-creditos-responsive .credito-value {
-                            color: #2c3e50;
-                            font-weight: 600;
-                        }
-
                         .abonos-creditos-responsive .credito-detalle {
                             background: #f8f9fa;
                             padding: 0.5rem;
@@ -1918,15 +1913,6 @@
                             background-color: #6b7280;
                             color: white;
                         }
-
-                        .abonos-creditos-responsive .fecha-vencida {
-                            color: #dc3545;
-                            font-weight: bold;
-                        }
-
-                        .abonos-creditos-responsive .fecha-normal {
-                            color: #28a745;
-                        }
                     </style>
                     @endonce
 
@@ -1961,103 +1947,70 @@
                         </div>
 
                         <div class="credito-body">
-                            <div class="credito-info-grid">
-                                <div class="credito-info">
-                                    <span class="credito-label">Días Transcurridos</span>
-                                    <span class="credito-value">{{ $diasTranscurridos }}</span>
-                                </div>
-                                <div class="credito-info">
-                                    <span class="credito-label">Días vencidos</span>
-                                    <span class="credito-value {{ $diasVencidos > 0 ? 'fecha-vencida' : '' }}">{{ $diasVencidos }}</span>
-                                </div>
+                            @php
+                            $entregaStr = $record->conceptosCredito->map(fn($c) => "{$c->tipo_concepto}: S/ " . number_format($c->monto, 2))->join(' | ');
+                            $saldoMostrar = $this->calculateDisplayedSaldo($record);
+                            @endphp
+
+                            <div class="abono-phone-summary__row abono-phone-summary__row--compact">
+                                <span class="abono-phone-summary__label">Días Transcurridos</span>
+                                <span class="abono-phone-summary__value">{{ $diasTranscurridos }}</span>
                             </div>
 
-                            <div class="credito-info-grid">
-                                <div class="credito-info">
-                                    <span class="credito-label">Capital</span>
-                                    <span class="credito-value">S/ {{ number_format((float) ($record->valor_credito ?? 0), 2) }}</span>
-                                </div>
-                                <div class="credito-info">
-                                    <span class="credito-label">Abonos</span>
-                                    <span class="credito-value">S/ {{ number_format($abonosSum, 2) }}</span>
-                                </div>
+                            <div class="abono-phone-summary__row abono-phone-summary__row--compact">
+                                <span class="abono-phone-summary__label">Días vencidos</span>
+                                <span class="abono-phone-summary__value {{ $diasVencidos > 0 ? 'abono-phone-summary__value--danger' : '' }}">{{ $diasVencidos }}</span>
                             </div>
 
-                            <div class="credito-info-grid">
-                                <div class="credito-info">
-                                    <span class="credito-label">Saldo</span>
-                                    <span class="credito-value">S/ {{ number_format((float) ($record->saldo_actual ?? 0), 2) }}</span>
-                                </div>
-                                <div class="credito-info">
-                                    <span class="credito-label">Interes %</span>
-                                    <span class="credito-value">{{ number_format((float) ($record->porcentaje_interes ?? 0)) }}%</span>
-                                </div>
+                            <div class="abono-phone-summary__row abono-phone-summary__row--compact">
+                                <span class="abono-phone-summary__label">Capital</span>
+                                <span class="abono-phone-summary__value">S/ {{ number_format((float) ($record->valor_credito ?? 0), 2) }}</span>
                             </div>
 
-                            <div class="credito-info-grid">
-                                <div class="credito-info">
-                                    <span class="credito-label">Tipo</span>
-                                    <span class="credito-value">{{ $diasPlazo ? ($diasPlazo . ' días') : '---' }}</span>
-                                </div>
-                                <div class="credito-info">
-                                    <span class="credito-label">Usuario</span>
-                                    <span class="credito-value">{{ optional($record->usuarioCreador)->name ?? '---' }}</span>
-                                </div>
+                            <div class="abono-phone-summary__row abono-phone-summary__row--compact">
+                                <span class="abono-phone-summary__label">Abonos</span>
+                                <span class="abono-phone-summary__value">S/ {{ number_format($abonosSum, 2) }}</span>
                             </div>
 
-                            <div class="credito-info">
-                                <span class="credito-label">Fecha</span>
-                                <span class="credito-value">{{ optional($record->fecha_credito)->format('d/m/Y') ?: '-' }}</span>
+                            <div class="abono-phone-summary__row abono-phone-summary__row--compact">
+                                <span class="abono-phone-summary__label">Saldo</span>
+                                <span class="abono-phone-summary__value">S/ {{ number_format($saldoMostrar, 2) }}</span>
                             </div>
 
-                            {{--
-                            <div class="credito-info">
-                                <span class="credito-label">Fecha Inicio:</span>
-                                <span class="credito-value">{{ optional($record->fecha_credito)->format('d/m/Y') ?: '-' }}</span>
+                            <div class="abono-phone-summary__row abono-phone-summary__row--compact">
+                                <span class="abono-phone-summary__label">Interes %</span>
+                                <span class="abono-phone-summary__value">{{ number_format((float) ($record->porcentaje_interes ?? 0)) }}%</span>
                             </div>
-                            <div class="credito-info">
-                                <span class="credito-label">Vencimiento:</span>
-                                <span class="credito-value {{ $vencida ? 'fecha-vencida' : 'fecha-normal' }}">
-                                    {{ optional($record->fecha_vencimiento)->format('d/m/Y') ?: '-' }}
-                                </span>
+
+                            <div class="abono-phone-summary__row abono-phone-summary__row--compact">
+                                <span class="abono-phone-summary__label">Tipo</span>
+                                <span class="abono-phone-summary__value">{{ $diasPlazo ? ($diasPlazo . ' días') : '---' }}</span>
                             </div>
-                            <div class="credito-info-grid">
-                                <div class="credito-info">
-                                    <span class="credito-label">Valor:</span>
-                                    <span class="credito-value">S/ {{ number_format((float) ($record->valor_credito ?? 0), 2) }}</span>
-                                </div>
-                                <div class="credito-info">
-                                    <span class="credito-label">Saldo:</span>
-                                    <span class="credito-value">S/ {{ number_format((float) ($record->saldo_actual ?? 0), 2) }}</span>
-                                </div>
+
+                            <div class="abono-phone-summary__row abono-phone-summary__row--compact">
+                                <span class="abono-phone-summary__label">Usuario</span>
+                                <span class="abono-phone-summary__value">{{ optional($record->usuarioCreador)->name ?? '---' }}</span>
                             </div>
-                            <div class="credito-info-grid">
-                                <div class="credito-info">
-                                    <span class="credito-label">Cuota:</span>
-                                    <span class="credito-value">
-                                        @if($record->es_adicional)
-                                            S/ {{ number_format((float) ($record->porcentaje_interes ?? 0), 2) }}
-                                        @else
-                                            S/ {{ number_format((float) ($record->valor_cuota ?? 0), 2) }}
-                                        @endif
-                                    </span>
-                                </div>
+
+                            <div class="abono-phone-summary__row abono-phone-summary__row--compact">
+                                <span class="abono-phone-summary__label">Fecha</span>
+                                <span class="abono-phone-summary__value">{{ optional($record->fecha_credito)->format('d/m/Y') ?: '-' }}</span>
                             </div>
-                            @if($record->conceptosCredito && $record->conceptosCredito->count() > 0)
-                                <div class="credito-detalle">
-                                    <strong>Detalle:</strong>
-                                    {{ $record->conceptosCredito->map(fn($c) => "{$c->tipo_concepto}: S/ " . number_format((float) $c->monto, 2))->join(' | ') }}
-                                </div>
-                            @endif
-                            --}}
+
+                            <div class="abono-phone-summary__row abono-phone-summary__row--compact">
+                                <span class="abono-phone-summary__label">Entrega</span>
+                                <span class="abono-phone-summary__value">{{ $entregaStr ?: '---' }}</span>
+                            </div>
 
                             <div class="credito-actions">
+                                {{--
                                 @if($puedeEditar)
                                 <a href="{{ \App\Filament\Resources\CreditosResource::getUrl('edit', ['record' => $record->id_credito]) }}"
                                     class="credito-action-btn btn-secondary" wire:navigate>
                                     Editar
                                 </a>
                                 @endif
+                                --}}
                                 <a href="{{ route('filament.resources.creditos.historial-credito', ['credito' => $record->id_credito]) }}"
                                     class="credito-action-btn btn-primary" wire:navigate>
                                     Ver Historial

@@ -285,7 +285,7 @@ class EditAbonos extends EditRecord
         return Creditos::query()
             ->with(['abonos' => function ($query) {
                 $query->latest('fecha_pago');
-            }])
+            }, 'conceptosCredito'])
             ->find($creditoId);
     }
 
@@ -341,6 +341,7 @@ class EditAbonos extends EditRecord
             'atrasadas' => $atrasadas,
             'usuario_creador' => $credito->usuarioCreador?->name ?? '---',
             'suma_abonos' => $credito->abonos->where('es_devolucion', false)->sum('monto_abono'),
+            'entrega' => $credito->conceptosCredito->map(fn($c) => "{$c->tipo_concepto}: S/ " . number_format($c->monto, 2))->join(' | '),
         ];
     }
 

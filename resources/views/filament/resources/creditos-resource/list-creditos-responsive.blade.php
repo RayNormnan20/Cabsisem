@@ -9,9 +9,9 @@
         /* Diseño para móviles - Cards como historial de abonos */
         .mobile-creditos-container {
             display: block;
-            padding: 1rem;
-            background-color: #f8f9fa;
-            border-radius: 12px;
+            padding: 0;
+            background-color: transparent;
+            border-radius: 0;
             overflow: hidden;
             width: 100%;
             max-width: 100%;
@@ -24,6 +24,10 @@
             box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
             overflow: hidden;
             border-left: 4px solid #3b82f6;
+        }
+
+        .credito-item--pagado {
+            border-left-color: #f97316 !important;
         }
 
         .credito-header {
@@ -64,6 +68,36 @@
 
         .credito-body {
             padding: 0.75rem 1rem;
+        }
+
+        .abono-phone-summary__row {
+            border-bottom: 1px solid #f1f5f9;
+            display: grid;
+            gap: 8px;
+            grid-template-columns: 1fr auto;
+            padding: 4px 0;
+        }
+
+        .abono-phone-summary__row:last-child {
+            border-bottom: none;
+            padding-bottom: 0;
+        }
+
+        .abono-phone-summary__row--compact .abono-phone-summary__label {
+            color: #64748b;
+            font-size: 14px;
+            font-weight: 900;
+        }
+
+        .abono-phone-summary__row--compact .abono-phone-summary__value {
+            font-size: 18px;
+            color: #0f172a;
+            font-weight: 900;
+            text-align: right;
+        }
+
+        .abono-phone-summary__value--danger {
+            color: #ef4444 !important;
         }
 
         .credito-info {
@@ -151,6 +185,108 @@
             color: #7f8c8d;
         }
 
+        /* DARK MODE SUPPORT */
+        .dark .mobile-creditos-container {
+            background-color: #111827;
+        }
+
+        .dark .credito-item {
+            background: #1f2937;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+            border-left-color: #2563eb;
+        }
+
+        .dark .credito-header {
+            background: #111827;
+            border-bottom-color: #374151;
+        }
+
+        .dark .credito-cliente {
+            color: #f1f5f9;
+        }
+
+        .dark .estado-activo {
+            background-color: #064e3b;
+            color: #a7f3d0;
+        }
+
+        .dark .estado-pagado {
+            background-color: #450a0a;
+            color: #fecaca;
+        }
+
+        .dark .credito-label {
+            color: #94a3b8;
+        }
+
+        .dark .credito-value {
+            color: #f1f5f9;
+        }
+
+        .dark .abono-phone-summary__row {
+            border-bottom-color: #374151;
+        }
+
+        .dark .abono-phone-summary__row--compact .abono-phone-summary__label {
+            color: #cbd5e1;
+        }
+
+        .dark .abono-phone-summary__row--compact .abono-phone-summary__value {
+            color: #f1f5f9;
+        }
+
+        .dark .abono-phone-summary__value--danger {
+            color: #f87171 !important;
+        }
+
+        .dark .credito-detalle {
+            background: #111827;
+            color: #cbd5e1;
+        }
+
+        .dark .credito-actions {
+            border-top-color: #374151;
+        }
+
+        .dark .empty-state-creditos {
+            color: #94a3b8;
+            background: #1f2937;
+            border-radius: 12px;
+        }
+
+        .dark .creditos-tabs-container a.bg-white {
+            background-color: #1f2937;
+            color: #94a3b8;
+            border-color: #374151;
+        }
+
+        .dark .creditos-tabs-container a.bg-primary-600 {
+            background-color: #2563eb;
+        }
+
+        .dark .delete-modal-content {
+            background-color: #1f2937;
+            color: #f1f5f9;
+        }
+
+        .dark .delete-modal-header {
+            border-bottom-color: #374151;
+            color: #f1f5f9;
+        }
+
+        .dark .delete-modal-footer {
+            background-color: #111827;
+        }
+
+        .dark .btn-cancel {
+            background-color: #374151;
+            color: #f1f5f9;
+        }
+
+        .dark .btn-cancel:hover {
+            background-color: #4b5563;
+        }
+
         /* Tabla para PC - oculta en móvil */
         .desktop-creditos-table {
             display: none;
@@ -181,7 +317,7 @@
         .creditos-tabs-container {
             display: block;
             margin-bottom: 1rem;
-            padding: 0 1rem;
+            padding: 0;
         }
 
         @media (min-width: 768px) {
@@ -229,78 +365,68 @@
         <div class="mobile-creditos-container" x-data="{ showDeleteModal: false, deleteCreditoId: null }">
             @if($records && $records->count() > 0)
             @foreach($records as $record)
-            <div class="credito-item">
+            @php
+                $esPagado = (float) ($record->saldo_actual ?? 0) <= 0;
+            @endphp
+            <div class="credito-item {{ $esPagado ? 'credito-item--pagado' : '' }}">
                 <div class="credito-header">
-                    @if(!property_exists($this, 'clienteId') || !$this->clienteId)
                     <div class="credito-cliente">{{ $record->cliente->nombre_completo ?? 'Sin cliente' }}</div>
-                    @else
-                    <div class="credito-cliente">Crédito #{{ $record->id_credito }}</div>
-                    @endif
                     <div class="credito-estado {{ $record->saldo_actual > 0 ? 'estado-activo' : 'estado-pagado' }}">
                         {{ $record->saldo_actual > 0 ? 'ACTIVO' : 'PAGADO' }}
                     </div>
                 </div>
                 <div class="credito-body">
-                    <div class="credito-info">
-                        <span class="credito-label">Fecha Inicio:</span>
-                        <span class="credito-value">{{ $record->fecha_credito->format('d/m/Y') }}</span>
+                    @php
+                    $diasTranscurridos = $record->fecha_credito->diffInDays(now());
+                    $vencida = now()->gt($record->fecha_vencimiento) && $record->saldo_actual > 0;
+                    $diasVencidos = $vencida ? $record->fecha_vencimiento->startOfDay()->diffInDays(now()->startOfDay()) : 0;
+                    $abonosSum = $record->abonos()->where('es_devolucion', false)->sum('monto_abono');
+                    $entregaStr = $record->conceptosCredito->map(fn($c) => "{$c->tipo_concepto}: S/ " . number_format($c->monto, 2))->join(' | ');
+                    @endphp
+
+                    <div class="abono-phone-summary__row abono-phone-summary__row--compact">
+                        <span class="abono-phone-summary__label">Días Transcurridos</span>
+                        <span class="abono-phone-summary__value">{{ $diasTranscurridos }}</span>
                     </div>
-                    <div class="credito-info">
-                        <span class="credito-label">Vencimiento:</span>
+                    <div class="abono-phone-summary__row abono-phone-summary__row--compact">
+                        <span class="abono-phone-summary__label">Días vencidos</span>
                         <span
-                            class="credito-value {{ (now()->gt($record->fecha_vencimiento) && $record->saldo_actual > 0) ? 'fecha-vencida' : 'fecha-normal' }}">
-                            {{ $record->fecha_vencimiento->format('d/m/Y') }}
-                        </span>
+                            class="abono-phone-summary__value {{ $diasVencidos > 0 ? 'abono-phone-summary__value--danger' : '' }}">{{ $diasVencidos }}</span>
                     </div>
-                    <div class="credito-info">
-                        <span class="credito-label">Días transcurridos:</span>
+                    <div class="abono-phone-summary__row abono-phone-summary__row--compact">
+                        <span class="abono-phone-summary__label">Capital</span>
+                        <span class="abono-phone-summary__value">S/ {{ number_format($record->valor_credito, 2) }}</span>
+                    </div>
+                    <div class="abono-phone-summary__row abono-phone-summary__row--compact">
+                        <span class="abono-phone-summary__label">Abonos</span>
+                        <span class="abono-phone-summary__value">S/ {{ number_format($abonosSum, 2) }}</span>
+                    </div>
+                    <div class="abono-phone-summary__row abono-phone-summary__row--compact">
+                        <span class="abono-phone-summary__label">Saldo</span>
+                        <span class="abono-phone-summary__value">S/ {{ number_format($record->saldo_actual, 2) }}</span>
+                    </div>
+                    <div class="abono-phone-summary__row abono-phone-summary__row--compact">
+                        <span class="abono-phone-summary__label">Interés %</span>
+                        <span class="abono-phone-summary__value"> {{ number_format($record->porcentaje_interes) }} %</span>
+                    </div>
+                    <div class="abono-phone-summary__row abono-phone-summary__row--compact">
+                        <span class="abono-phone-summary__label">Tipo</span>
+                        <span class="abono-phone-summary__value">{{ $record->dias_plazo ? ($record->dias_plazo . ' días') : '---' }}</span>
+                    </div>
+                    <div class="abono-phone-summary__row abono-phone-summary__row--compact">
+                        <span class="abono-phone-summary__label">Usuario</span>
                         <span
-                            class="credito-value {{ (now()->gt($record->fecha_vencimiento) && $record->saldo_actual > 0) ? 'fecha-vencida' : '' }}">{{ $record->fecha_credito->diffInDays(now()) }}</span>
+                            class="abono-phone-summary__value">{{ optional($record->usuarioCreador)->name ?? '---' }}</span>
                     </div>
-                    <div class="credito-info-grid">
-                        <div class="credito-info">
-                            <span class="credito-label">Valor:</span>
-                            <span class="credito-value">S/ {{ number_format($record->valor_credito, 2) }}</span>
-                        </div>
-                        <div class="credito-info">
-                            <span class="credito-label">Saldo:</span>
-                            <span class="credito-value">S/ {{ number_format($record->saldo_actual, 2) }}</span>
-                        </div>
+                    <div class="abono-phone-summary__row abono-phone-summary__row--compact">
+                        <span class="abono-phone-summary__label">Fecha</span>
+                        <span class="abono-phone-summary__value">{{ $record->fecha_credito->format('d/m/Y') }}</span>
                     </div>
-                    <div class="credito-info-grid">
-                        <div class="credito-info">
-                            <span class="credito-label">Cuota:</span>
-                            <span class="credito-value">
-                                @if($record->es_adicional)
-                                S/ {{ number_format($record->porcentaje_interes, 2) }}
-                                @else
-                                S/ {{ number_format($record->valor_cuota, 2) }}
-                                @endif
-                            </span>
-                        </div>
-                        <div class="credito-info">
-                            <span class="credito-label">Interés:</span>
-                            <span class="credito-value"> {{ number_format($record->porcentaje_interes) }} %</span>
-                        </div>
+                    <div class="abono-phone-summary__row abono-phone-summary__row--compact">
+                        <span class="abono-phone-summary__label">Entrega</span>
+                        <span class="abono-phone-summary__value">{{ $entregaStr ?: '---' }}</span>
                     </div>
 
-                    <div class="credito-info-grid">
-                        <div class="credito-info">
-                            <span class="credito-label">Tipo:</span>
-                            <span class="credito-value">{{ $record->dias_plazo ? ($record->dias_plazo . ' días') : '---' }}</span>
-                        </div>
-                        <div class="credito-info">
-                            <span class="credito-label">Usuario:</span>
-                            <span
-                                class="credito-value">{{ optional($record->usuarioCreador)->name ?? 'Sin usuario' }}</span>
-                        </div>
-                    </div>
-                    @if($record->conceptosCredito && $record->conceptosCredito->count() > 0)
-                    <div class="credito-detalle">
-                        <strong>Detalle:</strong>
-                        {{ $record->conceptosCredito->map(fn($c) => "{$c->tipo_concepto}: S/ " . number_format($c->monto, 2))->join(' | ') }}
-                    </div>
-                    @endif
                     <div class="credito-actions">
                         @php
                         // Verificar si el crédito tiene abonos
@@ -343,17 +469,17 @@
                 class="fixed inset-0 z-50 flex items-center justify-center p-4" style="background: rgba(0,0,0,.45);"
                 x-on:click.self="showDeleteModal = false; deleteCreditoId = null"
                 x-on:keydown.escape.window="showDeleteModal = false; deleteCreditoId = null">
-                <div class="bg-white rounded-lg shadow-xl w-full max-w-sm overflow-hidden">
-                    <div class="px-4 py-3 border-b">
-                        <div class="text-base font-semibold text-gray-900">Eliminar Crédito</div>
+                <div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl w-full max-w-sm overflow-hidden delete-modal-content">
+                    <div class="px-4 py-3 border-b delete-modal-header">
+                        <div class="text-base font-semibold text-gray-900 dark:text-gray-100">Eliminar Crédito</div>
                     </div>
-                    <div class="px-4 py-4 text-sm text-gray-700">
+                    <div class="px-4 py-4 text-sm text-gray-700 dark:text-gray-300">
                         ¿Está seguro de que desea eliminar este crédito?
-                        <div class="mt-2 text-red-600 font-semibold">Esta acción no se puede deshacer.</div>
+                        <div class="mt-2 text-red-600 dark:text-red-400 font-semibold">Esta acción no se puede deshacer.</div>
                     </div>
-                    <div class="px-4 py-3 bg-gray-50 flex gap-2 justify-end">
+                    <div class="px-4 py-3 bg-gray-50 dark:bg-gray-900/50 flex gap-2 justify-end delete-modal-footer">
                         <button type="button"
-                            class="px-4 py-2 rounded-md text-sm font-semibold bg-gray-200 text-gray-800 hover:bg-gray-300"
+                            class="px-4 py-2 rounded-md text-sm font-semibold bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 hover:bg-gray-300 dark:hover:bg-gray-600 btn-cancel"
                             x-on:click="showDeleteModal = false; deleteCreditoId = null">
                             Cancelar
                         </button>
