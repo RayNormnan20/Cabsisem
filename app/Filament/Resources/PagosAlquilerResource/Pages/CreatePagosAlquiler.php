@@ -130,7 +130,7 @@ class CreatePagosAlquiler extends CreateRecord
 
         $this->initMobileDefaults();
 
-        $sessionAlquilerId = session()->get('pa_create_selected_alquiler_id');
+        $sessionAlquilerId = session()->pull('pa_create_selected_alquiler_id');
         if (is_numeric($sessionAlquilerId) && (int) $sessionAlquilerId > 0 && !data_get($this->data, 'id_alquiler')) {
             data_set($this->data, 'id_alquiler', (int) $sessionAlquilerId);
             $this->handleAlquilerChanged((int) $sessionAlquilerId);
