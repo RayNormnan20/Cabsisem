@@ -5,10 +5,13 @@ namespace App\Filament\Resources\PlanillaRecaudadorAlquileresResource\Pages;
 use App\Filament\Resources\PlanillaRecaudadorAlquileresResource;
 use App\Http\Livewire\Traits\RouteValidation;
 use App\Models\PlanillaRecaudadorAlquiler;
+use App\Models\Alquiler;
 use App\Models\Edificio;
+use App\Models\PagoAlquiler;
 use App\Models\Ruta;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Filament\Resources\Pages\ListRecords;
+use Filament\Notifications\Notification;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -25,6 +28,15 @@ class ListPlanillaRecaudadorAlquileres extends ListRecords
     public ?string $rutaId = null;
     public $edificioId = null;
     public bool $filtrosValidos = true;
+    public bool $confirmandoEliminacionAlquiler = false;
+    public ?int $alquilerAEliminarId = null;
+    public bool $visualizandoImagenesAlquiler = false;
+    public array $imagenesAlquiler = [];
+
+    protected function getPlanillaStateSessionKey(): string
+    {
+        return 'planilla_recaudador_alquileres_state';
+    }
 
     public function updatedRutaId($value): void
     {
@@ -94,6 +106,313 @@ class ListPlanillaRecaudadorAlquileres extends ListRecords
         }
 
         $this->rutaId = Session::get('selected_ruta_id');
+
+        $sessionState = session()->get($this->getPlanillaStateSessionKey());
+        if (is_array($sessionState)) {
+            $restoredRutaId = $sessionState['rutaId'] ?? null;
+            if (is_numeric($restoredRutaId)) {
+                $ruta = Ruta::find((int) $restoredRutaId);
+                if ($ruta) {
+                    Session::put('selected_ruta_id', $ruta->id_ruta);
+                    Session::put('selected_ruta_name', $ruta->nombre_completo ?? $ruta->nombre);
+                    $this->rutaId = (string) $ruta->id_ruta;
+                }
+            }
+
+            $ordenarPor = $sessionState['ordenarPor'] ?? null;
+            if (in_array($ordenarPor, ['fecha', 'nombre'], true)) {
+                $this->ordenarPor = $ordenarPor;
+            }
+
+            $estado = $sessionState['estadoAlquiler'] ?? null;
+            if (in_array($estado, ['activos', 'finalizados', 'todos'], true)) {
+                $this->estadoAlquiler = $estado;
+            }
+
+            $edificioId = $sessionState['edificioId'] ?? null;
+            $this->edificioId = is_numeric($edificioId) ? (int) $edificioId : null;
+        }
+
+        if (request()->boolean('prra_restore')) {
+            $restoredRutaId = request()->filled('prra_ruta') ? (int) request()->query('prra_ruta') : null;
+            if ($restoredRutaId) {
+                $ruta = Ruta::find($restoredRutaId);
+                if ($ruta) {
+                    Session::put('selected_ruta_id', $ruta->id_ruta);
+                    Session::put('selected_ruta_name', $ruta->nombre_completo ?? $ruta->nombre);
+                    $this->rutaId = (string) $ruta->id_ruta;
+                }
+            }
+
+            $ordenarPor = request()->query('prra_ordenar_por');
+            if (in_array($ordenarPor, ['fecha', 'nombre'], true)) {
+                $this->ordenarPor = $ordenarPor;
+            }
+
+            $estado = request()->query('prra_estado');
+            if (in_array($estado, ['activos', 'finalizados', 'todos'], true)) {
+                $this->estadoAlquiler = $estado;
+            }
+
+            $this->edificioId = request()->filled('prra_edificio') ? (int) request()->query('prra_edificio') : null;
+        }
+    }
+
+    protected function getReturnUrl(): string
+    {
+        return $this->getResource()::getUrl('index');
+    }
+
+    protected function alquilerEstaFinalizado(Alquiler $alquiler): bool
+    {
+        return strtolower(trim((string) ($alquiler->estado_alquiler ?? ''))) === 'finalizado';
+    }
+
+    protected function alquilerTieneOtroActivo(Alquiler $alquiler): bool
+    {
+        static $cache = [];
+        $key = (int) $alquiler->id_alquiler;
+        if (!array_key_exists($key, $cache)) {
+            $cache[$key] = Alquiler::query()
+                ->where('id_departamento', $alquiler->id_departamento)
+                ->where('estado_alquiler', 'activo')
+                ->where('id_alquiler', '!=', $alquiler->id_alquiler)
+                ->exists();
+        }
+
+        return (bool) $cache[$key];
+    }
+
+    protected function alquilerTienePagos(Alquiler $alquiler): bool
+    {
+        static $cache = [];
+        $key = (int) $alquiler->id_alquiler;
+        if (!array_key_exists($key, $cache)) {
+            $cache[$key] = PagoAlquiler::query()
+                ->where('id_alquiler', $alquiler->id_alquiler)
+                ->exists();
+        }
+
+        return (bool) $cache[$key];
+    }
+
+    protected function puedeEditarAlquiler(Alquiler $alquiler): bool
+    {
+        if (!(auth()->user()?->can('Actualizar Alquiler') ?? false)) {
+            return false;
+        }
+
+        if ($this->alquilerEstaFinalizado($alquiler)) {
+            return false;
+        }
+
+        if ($this->alquilerTieneOtroActivo($alquiler)) {
+            return false;
+        }
+
+        return true;
+    }
+
+    protected function puedeEliminarAlquiler(Alquiler $alquiler): bool
+    {
+        if (!(auth()->user()?->can('Eliminar Alquiler') ?? false)) {
+            return false;
+        }
+
+        if ($this->alquilerEstaFinalizado($alquiler)) {
+            return false;
+        }
+
+        if ($this->alquilerTieneOtroActivo($alquiler)) {
+            return false;
+        }
+
+        if ($this->alquilerTienePagos($alquiler)) {
+            return false;
+        }
+
+        return true;
+    }
+
+    protected function mensajeNoPuedeEditar(Alquiler $alquiler): string
+    {
+        return 'Este alquiler no se puede editar porque está finalizado o el departamento ya tiene otro alquiler activo.';
+    }
+
+    protected function mensajeNoPuedeEliminar(Alquiler $alquiler): string
+    {
+        $tienePagos = $this->alquilerTienePagos($alquiler);
+        if ($tienePagos) {
+            return 'Debe eliminar los abonos primero para poder eliminar el alquiler.';
+        }
+
+        if ($this->alquilerEstaFinalizado($alquiler)) {
+            return 'Este alquiler no se puede eliminar porque está finalizado o el departamento ya tiene otro alquiler activo.';
+        }
+
+        return 'Este alquiler no se puede eliminar porque el departamento ya tiene otro alquiler activo.';
+    }
+
+    public function notificarEdicionDenegada(int $alquilerId): void
+    {
+        $alquiler = PlanillaRecaudadorAlquiler::find($alquilerId);
+        if (!$alquiler) {
+            return;
+        }
+
+        if (!(auth()->user()?->can('Actualizar Alquiler') ?? false)) {
+            return;
+        }
+
+        Notification::make()
+            ->title('No se puede editar este alquiler')
+            ->body($this->mensajeNoPuedeEditar($alquiler))
+            ->danger()
+            ->send();
+    }
+
+    public function editarAlquilerDesdePlanilla(int $alquilerId): void
+    {
+        $alquiler = PlanillaRecaudadorAlquiler::find($alquilerId);
+        if (!$alquiler) {
+            return;
+        }
+
+        if (!$this->puedeEditarAlquiler($alquiler)) {
+            Notification::make()
+                ->title('No se puede editar este alquiler')
+                ->body($this->mensajeNoPuedeEditar($alquiler))
+                ->danger()
+                ->send();
+            return;
+        }
+
+        session()->put($this->getPlanillaStateSessionKey(), [
+            'rutaId' => $this->rutaId,
+            'ordenarPor' => $this->ordenarPor,
+            'estadoAlquiler' => $this->estadoAlquiler,
+            'edificioId' => $this->edificioId,
+        ]);
+
+        session()->put('alquileres_return_url', $this->getReturnUrl());
+
+        $this->redirect(\App\Filament\Resources\AlquileresResource::getUrl('edit', [
+            'record' => $alquiler->id_alquiler,
+        ]));
+    }
+
+    public function notificarEliminacionDenegada(int $alquilerId): void
+    {
+        $alquiler = PlanillaRecaudadorAlquiler::find($alquilerId);
+        if (!$alquiler) {
+            return;
+        }
+
+        if (!(auth()->user()?->can('Eliminar Alquiler') ?? false)) {
+            return;
+        }
+
+        Notification::make()
+            ->title('No se puede eliminar este alquiler')
+            ->body($this->mensajeNoPuedeEliminar($alquiler))
+            ->danger()
+            ->send();
+    }
+
+    public function confirmarEliminarAlquiler(int $alquilerId): void
+    {
+        $alquiler = PlanillaRecaudadorAlquiler::find($alquilerId);
+        if (!$alquiler) {
+            return;
+        }
+
+        if (!$this->puedeEliminarAlquiler($alquiler)) {
+            Notification::make()
+                ->title('No se puede eliminar este alquiler')
+                ->body($this->mensajeNoPuedeEliminar($alquiler))
+                ->danger()
+                ->send();
+            return;
+        }
+
+        $this->alquilerAEliminarId = (int) $alquiler->id_alquiler;
+        $this->confirmandoEliminacionAlquiler = true;
+    }
+
+    public function cancelarEliminarAlquiler(): void
+    {
+        $this->confirmandoEliminacionAlquiler = false;
+        $this->alquilerAEliminarId = null;
+    }
+
+    public function eliminarAlquiler(): void
+    {
+        if (!$this->alquilerAEliminarId) {
+            return;
+        }
+
+        $alquiler = PlanillaRecaudadorAlquiler::find($this->alquilerAEliminarId);
+        if (!$alquiler) {
+            $this->cancelarEliminarAlquiler();
+            return;
+        }
+
+        if (!$this->puedeEliminarAlquiler($alquiler)) {
+            Notification::make()
+                ->title('No se puede eliminar este alquiler')
+                ->body($this->mensajeNoPuedeEliminar($alquiler))
+                ->danger()
+                ->send();
+            $this->cancelarEliminarAlquiler();
+            return;
+        }
+
+        $alquiler->delete();
+
+        $this->cancelarEliminarAlquiler();
+        $this->resetPage();
+        $this->emitSelf('$refresh');
+
+        Notification::make()
+            ->title('Alquiler eliminado')
+            ->success()
+            ->send();
+    }
+
+    public function verImagenesAlquiler(int $alquilerId): void
+    {
+        $alquiler = PlanillaRecaudadorAlquiler::find($alquilerId);
+        if (!$alquiler) {
+            return;
+        }
+
+        $urls = [];
+        if (!empty($alquiler->imagen_1_path)) {
+            $urls[] = asset('storage/' . $alquiler->imagen_1_path);
+        }
+        if (!empty($alquiler->imagen_2_path)) {
+            $urls[] = asset('storage/' . $alquiler->imagen_2_path);
+        }
+        if (!empty($alquiler->imagen_3_path)) {
+            $urls[] = asset('storage/' . $alquiler->imagen_3_path);
+        }
+
+        if (empty($urls)) {
+            Notification::make()
+                ->title('No hay imágenes disponibles')
+                ->warning()
+                ->send();
+            return;
+        }
+
+        $this->imagenesAlquiler = $urls;
+        $this->visualizandoImagenesAlquiler = true;
+    }
+
+    public function cerrarImagenesAlquiler(): void
+    {
+        $this->visualizandoImagenesAlquiler = false;
+        $this->imagenesAlquiler = [];
     }
 
     protected function shouldPersistTableFiltersInSession(): bool

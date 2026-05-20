@@ -23,12 +23,16 @@ class EditRutas extends EditRecord
 
     protected function afterSave(): void
     {
+        $rutaNombre = $this->record->nombre_completo
+            ?? trim(($this->record->codigo ?? '') . ' - ' . ($this->record->nombre ?? ''));
+
         // Registrar la actividad en el log
         LogActividad::registrar(
             'Rutas',
-            'Editó una ruta',
+            'Editó una ruta: ' . ($rutaNombre !== '' ? $rutaNombre : (string) $this->record->id_ruta),
             [
                 'ruta_id' => $this->record->id_ruta,
+                'ruta_nombre' => $rutaNombre,
                 'codigo' => $this->record->codigo,
                 'nombre' => $this->record->nombre,
                 'oficina' => $this->record->oficina?->nombre ?? 'Sin oficina',
