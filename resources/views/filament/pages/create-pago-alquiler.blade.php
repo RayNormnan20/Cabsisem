@@ -1807,19 +1807,30 @@
                             .pago-item {
                                 background: white;
                                 margin: 0 0 0.75rem 0;
-                                border-radius: 8px;
+                                border-radius: 12px;
                                 box-shadow: 0 2px 8px rgba(0,0,0,0.08);
                                 overflow: hidden;
                                 width: 100%;
+                                border: 1px solid #e5e7eb;
+                            }
+
+                            .dark .pago-item {
+                                background: #1f2937;
+                                border-color: #374151;
                             }
 
                             .pago-header {
-                                background: #f8f9fa;
-                                border-bottom: 1px solid #e9ecef;
+                                background: #f9fafb;
+                                border-bottom: 1px solid #e5e7eb;
                                 padding: 0.75rem 1rem;
                                 display: flex;
                                 justify-content: space-between;
                                 align-items: center;
+                            }
+
+                            .dark .pago-header {
+                                background: #111827;
+                                border-bottom-color: #374151;
                             }
 
                             .pago-cliente {
@@ -2090,8 +2101,11 @@
                     'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
                 ];
                 
-                // Generar HTML para detalles de pagos
+                // Generar HTML para detalles de pagos (PC)
                 let detallesPagosHTML = '';
+                // Generar HTML para detalles de pagos (Móvil)
+                let detallesPagosMobileHTML = '';
+
                 data.detallesPagos.forEach(detalle => {
                     
                     // Validar y procesar datos de detalle
@@ -2105,6 +2119,7 @@
                     const metodoPago = detalle.metodo_pago ? detalle.metodo_pago.charAt(0).toUpperCase() + detalle.metodo_pago.slice(1) : 'N/A';
                     const cobradorNombre = detalle.cobrador_nombre || 'N/A';
                     const observaciones = detalle.observaciones || '-';
+                    const idPago = detalle.id_pago_alquiler;
                     
                     detallesPagosHTML += `
                         <tr>
@@ -2130,6 +2145,56 @@
                                 ${observaciones}
                             </td>
                         </tr>
+                    `;
+
+                    detallesPagosMobileHTML += `
+                        <div class="pago-item">
+                            <div class="pago-header">
+                                <div class="pago-cliente">${clienteNombre}</div>
+                                <div class="pago-monto">S/ ${montoPagado.toFixed(2)}</div>
+                            </div>
+                            <div class="pago-body">
+                                <div class="pago-info">
+                                    <span class="pago-label">Fecha:</span>
+                                    <span class="pago-value">${fechaFormateada}</span>
+                                </div>
+                                <div class="pago-info">
+                                    <span class="pago-label">Mes/Año:</span>
+                                    <span class="pago-value">${mesNombreDetalle} ${anoCorrespondiente}</span>
+                                </div>
+                                <div class="pago-info">
+                                    <span class="pago-label">Método:</span>
+                                    <span class="pago-value">${metodoPago}</span>
+                                </div>
+                                <div class="pago-info">
+                                    <span class="pago-label">Cobrador:</span>
+                                    <span class="pago-value">${cobradorNombre}</span>
+                                </div>
+                                ${observaciones !== '-' ? `
+                                <div class="pago-info">
+                                    <span class="pago-label">Obs:</span>
+                                    <span class="pago-value">${observaciones}</span>
+                                </div>
+                                ` : ''}
+                                
+                                <div class="mt-4 flex items-center justify-start gap-3">
+                                    <button type="button" onclick="window.livewire.emit('editMobileAbono', ${idPago})"
+                                        class="inline-flex items-center px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-lg bg-gray-800 hover:bg-gray-900 text-white transition-all shadow-sm active:scale-95">
+                                        <svg class="w-3 h-3 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                                        </svg>
+                                        Editar
+                                    </button>
+                                    <button type="button" onclick="window.livewire.emit('deleteMobileAbono', ${idPago})"
+                                        class="inline-flex items-center px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-lg bg-red-600 hover:bg-red-700 text-white transition-all shadow-sm active:scale-95">
+                                        <svg class="w-3 h-3 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                                        </svg>
+                                        Eliminar
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
                     `;
                 });
                 
@@ -2254,9 +2319,9 @@
 
                         .mobile-resumen-container {
                             display: block;
-                            padding: 1rem;
-                            background-color: #f8f9fa;
-                            border-radius: 12px;
+                            padding: 0;
+                            background-color: transparent;
+                            border-radius: 0;
                             overflow: hidden;
                             width: 100%;
                             max-width: 100%;
@@ -2268,15 +2333,26 @@
                             border-radius: 12px;
                             box-shadow: 0 2px 8px rgba(0,0,0,0.08);
                             overflow: hidden;
+                            border: 1px solid #e5e7eb;
+                        }
+
+                        .dark .resumen-item {
+                            background: #1f2937;
+                            border-color: #374151;
                         }
 
                         .resumen-header {
-                            background: #f8f9fa;
-                            border-bottom: 1px solid #e9ecef;
+                            background: #f9fafb;
+                            border-bottom: 1px solid #e5e7eb;
                             padding: 0.75rem 1rem;
                             display: flex;
                             justify-content: space-between;
                             align-items: center;
+                        }
+
+                        .dark .resumen-header {
+                            background: #111827;
+                            border-bottom-color: #374151;
                         }
 
                         .resumen-mes {
@@ -2398,23 +2474,32 @@
                                         Detalles de Pagos Realizados
                                     </h3>
                                 </div>
-                                <div class="overflow-hidden shadow ring-1 ring-black ring-opacity-5 md:rounded-lg">
-                                    <table class="min-w-full divide-y divide-gray-300 dark:divide-gray-600">
-                                        <thead class="bg-gray-50 dark:bg-gray-800">
-                                            <tr>
-                                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">CLIENTE</th>
-                                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">FECHA PAGO</th>
-                                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">MES CORRESPONDIENTE</th>
-                                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">MONTO PAGADO</th>
-                                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">MÉTODO</th>
-                                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">COBRADOR</th>
-                                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">OBSERVACIONES</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody class="bg-white dark:bg-gray-900 divide-y divide-gray-200 dark:divide-gray-700">
-                                            ${detallesPagosHTML || '<tr><td colspan="7" class="px-6 py-4 text-center text-sm text-gray-500 dark:text-gray-400">No hay detalles de pagos</td></tr>'}
-                                        </tbody>
-                                    </table>
+                                
+                                <!-- Diseño para móviles - Cards -->
+                                <div class="mobile-resumen-container">
+                                    ${detallesPagosMobileHTML || '<div class="text-center py-4 text-gray-500">No hay detalles de pagos</div>'}
+                                </div>
+
+                                <!-- Diseño para PC - Tabla -->
+                                <div class="desktop-resumen-table">
+                                    <div class="overflow-hidden shadow ring-1 ring-black ring-opacity-5 md:rounded-lg">
+                                        <table class="min-w-full divide-y divide-gray-300 dark:divide-gray-600">
+                                            <thead class="bg-gray-50 dark:bg-gray-800">
+                                                <tr>
+                                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">CLIENTE</th>
+                                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">FECHA PAGO</th>
+                                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">MES CORRESPONDIENTE</th>
+                                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">MONTO PAGADO</th>
+                                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">MÉTODO</th>
+                                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">COBRADOR</th>
+                                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">OBSERVACIONES</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody class="bg-white dark:bg-gray-900 divide-y divide-gray-200 dark:divide-gray-700">
+                                                ${detallesPagosHTML || '<tr><td colspan="7" class="px-6 py-4 text-center text-sm text-gray-500 dark:text-gray-400">No hay detalles de pagos</td></tr>'}
+                                            </tbody>
+                                        </table>
+                                    </div>
                                 </div>
                             </div>
                         </div>

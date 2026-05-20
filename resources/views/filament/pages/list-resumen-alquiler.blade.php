@@ -64,7 +64,7 @@
 
         <!-- Tabla de Pagos Mensuales -->
         <x-filament::card>
-            <div class="p-1">
+            <div class="p-0 md:p-1">
                 <div class="mb-4 flex items-center justify-between gap-3">
                     <div class="min-w-0">
                         <h3 class="text-lg font-medium text-gray-900 dark:text-white">
@@ -89,7 +89,10 @@
                             @csrf
                             <input type="hidden" name="edificio_id" value="{{ $this->selectedEdificio }}">
                             <input type="hidden" name="departamento_id" value="{{ $this->selectedDepartamento }}">
-                            <button type="submit" class="px-3 py-2 text-xs rounded bg-gray-800 hover:bg-gray-900 text-white whitespace-nowrap">
+                            <button type="submit" class="inline-flex items-center px-4 py-2 text-[10px] font-bold uppercase tracking-wider rounded-lg bg-gray-800 hover:bg-black text-white transition-all shadow-sm active:scale-95 whitespace-nowrap border border-gray-700">
+                                <svg class="w-3.5 h-3.5 mr-1.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                                </svg>
                                 Editar Alquiler
                             </button>
                         </form>
@@ -104,29 +107,44 @@
                 /* Diseño para móviles - Cards como historial de abonos */
                 .mobile-resumen-container {
                     display: block;
-                    padding: 1rem;
-                    background-color: #f8f9fa;
-                    border-radius: 12px;
+                    padding: 0;
+                    background-color: transparent;
+                    border-radius: 0;
                     overflow: hidden;
-                    width: 100%;
-                    max-width: 100%;
+                    width: calc(100% + 2rem);
+                    margin-left: -1rem;
+                    margin-right: -1rem;
                 }
 
                 .resumen-item {
                     background: white;
                     margin-bottom: 0.75rem;
-                    border-radius: 12px;
-                    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+                    border-radius: 0;
+                    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
                     overflow: hidden;
+                    border-top: 1px solid #e5e7eb;
+                    border-bottom: 1px solid #e5e7eb;
+                    border-left: none;
+                    border-right: none;
+                }
+
+                .dark .resumen-item {
+                    background: #1f2937;
+                    border-color: #374151;
                 }
 
                 .resumen-header {
-                    background: #f8f9fa;
-                    border-bottom: 1px solid #e9ecef;
+                    background: #f9fafb;
+                    border-bottom: 1px solid #e5e7eb;
                     padding: 0.75rem 1rem;
                     display: flex;
                     justify-content: space-between;
                     align-items: center;
+                }
+
+                .dark .resumen-header {
+                    background: #111827;
+                    border-bottom-color: #374151;
                 }
 
                 .resumen-mes {
@@ -181,16 +199,27 @@
                 }
 
                 .resumen-label {
-                    color: #7f8c8d;
-                    font-weight: 500;
+                    color: #4b5563;
+                    font-weight: 700;
                     flex: 1 1 auto;
+                    text-transform: uppercase;
+                    font-size: 0.75rem;
+                    letter-spacing: 0.025em;
+                }
+
+                .dark .resumen-label {
+                    color: #9ca3af;
                 }
 
                 .resumen-value {
-                    color: #2c3e50;
-                    font-weight: 600;
+                    color: #111827;
+                    font-weight: 800;
                     text-align: right;
                     flex: 0 0 auto;
+                }
+
+                .dark .resumen-value {
+                    color: #f3f4f6;
                 }
 
                 .resumen-value-cliente {
@@ -199,12 +228,20 @@
                 }
 
                 .resumen-total-card {
-                    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                    background: #111827;
                     color: white;
                     margin-top: 1rem;
-                    border-radius: 12px;
+                    border-radius: 0;
                     padding: 1rem;
                     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+                    width: calc(100% + 2rem);
+                    margin-left: -1rem;
+                    margin-right: -1rem;
+                }
+
+                .dark .resumen-total-card {
+                    background: #030712;
+                    border-top: 1px solid #374151;
                 }
 
                 .resumen-total-title {
@@ -597,7 +634,7 @@
 
         <!-- Tabla de Detalles de Pagos -->
         <x-filament::card>
-            <div class="p-1">
+            <div class="p-0 md:p-1">
                 <div class="mb-4">
                     <h3 class="text-lg font-medium text-gray-900 dark:text-white">
                         Detalles de Pagos Realizados
@@ -615,29 +652,44 @@
                 /* Diseño para móviles - Cards como historial de abonos */
                 .mobile-cards-container {
                     display: block;
-                    padding: 1rem;
-                    background-color: #f8f9fa;
-                    border-radius: 12px;
+                    padding: 0;
+                    background-color: transparent;
+                    border-radius: 0;
                     overflow: hidden;
-                    width: 100%;
-                    max-width: 100%;
+                    width: calc(100% + 2rem);
+                    margin-left: -1rem;
+                    margin-right: -1rem;
                 }
 
                 .pago-item {
                     background: white;
                     margin-bottom: 0.75rem;
-                    border-radius: 12px;
-                    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+                    border-radius: 0;
+                    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
                     overflow: hidden;
+                    border-top: 1px solid #e5e7eb;
+                    border-bottom: 1px solid #e5e7eb;
+                    border-left: none;
+                    border-right: none;
+                }
+
+                .dark .pago-item {
+                    background: #1f2937;
+                    border-color: #374151;
                 }
 
                 .pago-header {
-                    background: #f8f9fa;
-                    border-bottom: 1px solid #e9ecef;
+                    background: #f9fafb;
+                    border-bottom: 1px solid #e5e7eb;
                     padding: 0.75rem 1rem;
                     display: flex;
                     justify-content: space-between;
                     align-items: center;
+                }
+
+                .dark .pago-header {
+                    background: #111827;
+                    border-bottom-color: #374151;
                 }
 
                 .pago-cliente {
@@ -666,16 +718,27 @@
                 }
 
                 .pago-label {
-                    color: #7f8c8d;
-                    font-weight: 500;
+                    color: #4b5563;
+                    font-weight: 700;
                     flex: 1 1 auto;
+                    text-transform: uppercase;
+                    font-size: 0.75rem;
+                    letter-spacing: 0.025em;
+                }
+
+                .dark .pago-label {
+                    color: #9ca3af;
                 }
 
                 .pago-value {
-                    color: #2c3e50;
-                    font-weight: 600;
+                    color: #111827;
+                    font-weight: 800;
                     text-align: right;
                     flex: 0 0 auto;
+                }
+
+                .dark .pago-value {
+                    color: #f3f4f6;
                 }
 
                 .pago-fotos {
@@ -802,7 +865,7 @@
                                 @endif
                                 @if(auth()->user()?->can('Editar Abono Resumen Alquileres') ||
                                 auth()->user()?->can('Eliminar Abono Resumen Alquileres'))
-                                <div class="mt-3 flex items-center justify-start gap-2">
+                                <div class="mt-4 flex items-center justify-start gap-3">
                                     @if(auth()->user()?->can('Editar Abono Resumen Alquileres'))
                                     <form method="POST"
                                         action="{{ route('pago-alquilers.edit-from-resumen-alquiler', ['record' => $detalle['id_pago_alquiler']]) }}">
@@ -811,14 +874,20 @@
                                         <input type="hidden" name="departamento_id"
                                             value="{{ $this->selectedDepartamento }}">
                                         <button type="submit"
-                                            class="px-2 py-1 text-xs rounded bg-gray-800 hover:bg-gray-900 text-white">
+                                            class="inline-flex items-center px-4 py-2 text-[10px] font-bold uppercase tracking-wider rounded-lg bg-gray-800 hover:bg-black text-white transition-all shadow-sm active:scale-95 border border-gray-700">
+                                            <svg class="w-3.5 h-3.5 mr-1.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                                            </svg>
                                             Editar
                                         </button>
                                     </form>
                                     @endif
                                     @if(auth()->user()?->can('Eliminar Abono Resumen Alquileres'))
                                     <button wire:click="confirmarEliminarPago({{ $detalle['id_pago_alquiler'] }})"
-                                        class="px-2 py-1 text-xs rounded bg-red-600 hover:bg-red-700 text-white">
+                                        class="inline-flex items-center px-4 py-2 text-[10px] font-bold uppercase tracking-wider rounded-lg bg-white hover:bg-red-50 text-red-600 transition-all shadow-sm active:scale-95 border border-red-200 dark:bg-gray-800 dark:hover:bg-red-900/20 dark:border-red-900/30 dark:text-red-400">
+                                        <svg class="w-3.5 h-3.5 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                                        </svg>
                                         Eliminar
                                     </button>
                                     @endif
@@ -955,7 +1024,10 @@
                                                 <input type="hidden" name="departamento_id"
                                                     value="{{ $this->selectedDepartamento }}">
                                                 <button type="submit"
-                                                    class="px-2 py-1 text-xs rounded bg-gray-800 hover:bg-gray-900 text-white">
+                                                    class="inline-flex items-center px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-lg bg-gray-800 hover:bg-black text-white transition-all shadow-sm active:scale-95 border border-gray-700">
+                                                    <svg class="w-3 h-3 mr-1.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                                                    </svg>
                                                     Editar
                                                 </button>
                                             </form>
@@ -963,7 +1035,10 @@
                                             @if(auth()->user()?->can('Eliminar Abono Resumen Alquileres'))
                                             <button
                                                 wire:click="confirmarEliminarPago({{ $detalle['id_pago_alquiler'] }})"
-                                                class="px-2 py-1 text-xs rounded bg-red-600 hover:bg-red-700 text-white">
+                                                class="inline-flex items-center px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-lg bg-white hover:bg-red-50 text-red-600 transition-all shadow-sm active:scale-95 border border-red-200 dark:bg-gray-800 dark:hover:bg-red-900/20 dark:border-red-900/30 dark:text-red-400">
+                                                <svg class="w-3 h-3 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                                                </svg>
                                                 Eliminar
                                             </button>
                                             @endif
