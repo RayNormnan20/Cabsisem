@@ -25,6 +25,7 @@ class HistorialAbonosWidget extends BaseWidget
                 'abonos.id_abono',
                 'abonos.fecha_pago',
                 'abonos.created_at',
+                DB::raw('abonos.fecha_pago as hora_referencia'),
                 DB::raw('conceptos.nombre as concepto_nombre'),
                 'abonos.monto_abono',
                 'abonos.saldo_posterior',
@@ -40,6 +41,7 @@ class HistorialAbonosWidget extends BaseWidget
                 DB::raw('creditos.id_credito as id_abono'),
                 DB::raw('creditos.fecha_credito as fecha_pago'),
                 DB::raw('creditos.fecha_credito as created_at'),
+                DB::raw('creditos.created_at as hora_referencia'),
                 DB::raw("'Desembolso' as concepto_nombre"),
                 DB::raw('creditos.valor_credito as monto_abono'),
                 DB::raw('(creditos.valor_credito * (1 + creditos.porcentaje_interes/100)) as saldo_posterior'),
@@ -56,7 +58,7 @@ class HistorialAbonosWidget extends BaseWidget
             protected $primaryKey = 'id_abono';
             public $timestamps = false;
             protected $fillable = [
-                'id_abono', 'fecha_pago', 'created_at', 'concepto_nombre',
+                'id_abono', 'fecha_pago', 'created_at', 'hora_referencia', 'concepto_nombre',
                 'monto_abono', 'saldo_posterior', 'id_usuario', 'es_devolucion',
                 'tipo_registro'
             ];
@@ -102,6 +104,7 @@ class HistorialAbonosWidget extends BaseWidget
                 'abonos.id_abono',
                 'abonos.fecha_pago',
                 'abonos.created_at',
+                DB::raw('abonos.fecha_pago as hora_referencia'),
                 DB::raw('conceptos.nombre as concepto_nombre'),
                 'abonos.monto_abono',
                 'abonos.saldo_posterior',
@@ -117,6 +120,7 @@ class HistorialAbonosWidget extends BaseWidget
                 DB::raw('creditos.id_credito as id_abono'),
                 DB::raw('creditos.fecha_credito as fecha_pago'),
                 DB::raw('creditos.fecha_credito as created_at'),
+                DB::raw('creditos.created_at as hora_referencia'),
                 DB::raw("'Desembolso' as concepto_nombre"),
                 DB::raw('creditos.valor_credito as monto_abono'),
                 DB::raw('(creditos.valor_credito * (1 + creditos.porcentaje_interes/100)) as saldo_posterior'),
@@ -139,7 +143,7 @@ class HistorialAbonosWidget extends BaseWidget
                 ->date('d/m/Y')
                 ->sortable(),
 
-            Tables\Columns\TextColumn::make('fecha_pago')
+            Tables\Columns\TextColumn::make('hora_referencia')
                 ->label('Hora')
                 ->time('H:i')
                 ->sortable(),
