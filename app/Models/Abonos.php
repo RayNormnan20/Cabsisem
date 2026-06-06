@@ -27,6 +27,7 @@ class Abonos extends Model
         'id_concepto', // Añadido para relación con conceptos
         'id_yape_cliente', // Solo el ID
         'fecha_pago',
+        'segunda_fecha',
         'monto_abono',
         'saldo_anterior',
         'saldo_posterior',
@@ -39,6 +40,7 @@ class Abonos extends Model
 
     protected $casts = [
         'fecha_pago' => 'datetime',
+        'segunda_fecha' => 'date',
         'monto_abono' => 'decimal:2',
         'saldo_anterior' => 'decimal:2',
         'saldo_posterior' => 'decimal:2',

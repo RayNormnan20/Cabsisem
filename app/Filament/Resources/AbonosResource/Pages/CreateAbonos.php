@@ -745,6 +745,17 @@ class CreateAbonos extends CreateRecord
         $this->syncMobileAbonoState((float) data_get($this->data, 'monto_abono', 0));
     }
 
+    public function toggleMobileSegundaFecha(): void
+    {
+        $next = ! (bool) data_get($this->data, 'usar_segunda_fecha', false);
+
+        data_set($this->data, 'usar_segunda_fecha', $next);
+
+        if (! $next) {
+            data_set($this->data, 'segunda_fecha', null);
+        }
+    }
+
     public function confirmToggleMobileSegundoRecorrido(): void
     {
         $next = ! (bool) data_get($this->data, 'activar_segundo_recorrido', false);
@@ -1488,6 +1499,27 @@ class CreateAbonos extends CreateRecord
         }
 
         $data['fecha_pago'] = now();
+
+        $segundaFechaRaw = $data['segunda_fecha'] ?? data_get($this->data, 'segunda_fecha');
+        $usarSegundaFecha = (bool) ($data['usar_segunda_fecha'] ?? data_get($this->data, 'usar_segunda_fecha', false));
+
+        if (! array_key_exists('usar_segunda_fecha', $data) && filled($segundaFechaRaw)) {
+            $usarSegundaFecha = true;
+        }
+
+        if ($usarSegundaFecha && filled($segundaFechaRaw)) {
+            try {
+                $data['segunda_fecha'] = Carbon::parse($segundaFechaRaw)->format('Y-m-d');
+            } catch (\Throwable $e) {
+                throw ValidationException::withMessages([
+                    'segunda_fecha' => 'La segunda fecha no es válida.',
+                ]);
+            }
+        } else {
+            $data['segunda_fecha'] = null;
+        }
+
+        unset($data['usar_segunda_fecha']);
 
         // Establecer el checkbox activar_segundo_recorrido basado en el estado del crédito
         $data['activar_segundo_recorrido'] = $credito->segundo_recorrido ?? false;

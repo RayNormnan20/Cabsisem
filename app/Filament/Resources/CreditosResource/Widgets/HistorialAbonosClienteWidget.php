@@ -103,6 +103,7 @@ class HistorialAbonosClienteWidget extends Widget
             ->select([
                 'abonos.id_abono',
                 'abonos.fecha_pago',
+                'abonos.segunda_fecha',
                 'abonos.created_at',
                 'conceptos.nombre as concepto_nombre',
                 'abonos.monto_abono',
@@ -121,6 +122,7 @@ class HistorialAbonosClienteWidget extends Widget
             ->groupBy([
                 'abonos.id_abono',
                 'abonos.fecha_pago',
+                'abonos.segunda_fecha',
                 'abonos.created_at',
                 'conceptos.nombre',
                 'abonos.monto_abono',
@@ -136,6 +138,7 @@ class HistorialAbonosClienteWidget extends Widget
                     ->select([
                         'creditos.id_credito as id_abono',
                         'creditos.fecha_credito as fecha_pago',
+                        DB::raw('NULL as segunda_fecha'),
                         'creditos.fecha_credito as created_at',
                         DB::raw("'Capital + Interés' as concepto_nombre"),
                         DB::raw("(creditos.valor_credito * (1 + creditos.porcentaje_interes/100)) as monto_abono"),

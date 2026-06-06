@@ -1580,10 +1580,13 @@
                     </div>
                     @endif
 
-                    @if(! $esModoConcepto && ($this->shouldShowMobileDevolucionToggle() ||
-                    $this->shouldShowMobileSegundoRecorridoToggle()))
-                    <div
-                        class="abono-phone-switches {{ $this->shouldShowMobileDevolucionToggle() && $this->shouldShowMobileSegundoRecorridoToggle() ? 'abono-phone-switches--double' : '' }}">
+                    @if(! $esModoConcepto)
+                    @php
+                    $switchCount = 1
+                    + ($this->shouldShowMobileDevolucionToggle() ? 1 : 0)
+                    + ($this->shouldShowMobileSegundoRecorridoToggle() ? 1 : 0);
+                    @endphp
+                    <div class="abono-phone-switches {{ $switchCount > 1 ? 'abono-phone-switches--double' : '' }}">
                         @if($this->shouldShowMobileDevolucionToggle())
                         <button type="button" wire:click="toggleMobileDevolucion"
                             class="abono-phone-switch-button {{ data_get($this->data, 'es_devolucion') ? 'abono-phone-switch-button--active' : '' }}">
@@ -1617,6 +1620,32 @@
                             </span>
                         </button>
                         @endif
+
+                        <button type="button" wire:click="toggleMobileSegundaFecha"
+                            class="abono-phone-switch-button {{ data_get($this->data, 'usar_segunda_fecha') ? 'abono-phone-switch-button--active' : '' }}">
+                            <span>2da</span>
+                            <span class="abono-phone-switch-button__indicator">
+                                @if(data_get($this->data, 'usar_segunda_fecha'))
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" viewBox="0 0 20 20"
+                                    fill="currentColor">
+                                    <path fill-rule="evenodd"
+                                        d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                                        clip-rule="evenodd" />
+                                </svg>
+                                @endif
+                            </span>
+                        </button>
+                    </div>
+                    @endif
+
+                    @if(! $esModoConcepto && data_get($this->data, 'usar_segunda_fecha'))
+                    <div class="abono-phone-field">
+                        <label for="mobile-segunda-fecha">2da</label>
+                        <input id="mobile-segunda-fecha" type="date" wire:model.live="data.segunda_fecha"
+                            class="abono-phone-input" />
+                        @error('segunda_fecha')
+                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                        @enderror
                     </div>
                     @endif
 
