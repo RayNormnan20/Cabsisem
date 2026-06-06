@@ -94,6 +94,46 @@ class Alquiler extends Model
                     ->where('estado_alquiler', 'activo');
     }
 
+    public function tieneOtroActivoEnDepartamento(): bool
+    {
+        return self::query()
+            ->where('id_departamento', $this->id_departamento)
+            ->where('estado_alquiler', 'activo')
+            ->where('id_alquiler', '!=', $this->id_alquiler)
+            ->exists();
+    }
+
+    public function tieneAlquilerPosteriorEnDepartamento(): bool
+    {
+        $alquilerIdActual = (int) $this->id_alquiler;
+        $fechaInicioActual = $this->fecha_inicio
+            ? Carbon::parse($this->fecha_inicio)->toDateString()
+            : null;
+
+        $query = self::query()
+            ->where('id_departamento', $this->id_departamento)
+            ->where('id_alquiler', '!=', $alquilerIdActual);
+
+        if (!$fechaInicioActual) {
+            return $query->where('id_alquiler', '>', $alquilerIdActual)->exists();
+        }
+
+        return $query
+            ->where(function ($subQuery) use ($fechaInicioActual, $alquilerIdActual) {
+                $subQuery->whereDate('fecha_inicio', '>', $fechaInicioActual)
+                    ->orWhere(function ($sameDateQuery) use ($fechaInicioActual, $alquilerIdActual) {
+                        $sameDateQuery->whereDate('fecha_inicio', '=', $fechaInicioActual)
+                            ->where('id_alquiler', '>', $alquilerIdActual);
+                    });
+            })
+            ->exists();
+    }
+
+    public function esUltimoDelDepartamento(): bool
+    {
+        return !$this->tieneAlquilerPosteriorEnDepartamento();
+    }
+
     // Método para calcular la deuda total acumulada
     public function getDeudaTotalAttribute()
     {

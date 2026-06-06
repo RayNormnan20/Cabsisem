@@ -170,17 +170,12 @@ class ListPlanillaRecaudadorAlquileres extends ListRecords
 
     protected function alquilerTieneOtroActivo(Alquiler $alquiler): bool
     {
-        static $cache = [];
-        $key = (int) $alquiler->id_alquiler;
-        if (!array_key_exists($key, $cache)) {
-            $cache[$key] = Alquiler::query()
-                ->where('id_departamento', $alquiler->id_departamento)
-                ->where('estado_alquiler', 'activo')
-                ->where('id_alquiler', '!=', $alquiler->id_alquiler)
-                ->exists();
-        }
+        return $alquiler->tieneOtroActivoEnDepartamento();
+    }
 
-        return (bool) $cache[$key];
+    protected function alquilerEsUltimoDelDepartamento(Alquiler $alquiler): bool
+    {
+        return $alquiler->esUltimoDelDepartamento();
     }
 
     protected function alquilerTienePagos(Alquiler $alquiler): bool
@@ -202,7 +197,7 @@ class ListPlanillaRecaudadorAlquileres extends ListRecords
             return false;
         }
 
-        if ($this->alquilerEstaFinalizado($alquiler)) {
+        if (!$this->alquilerEsUltimoDelDepartamento($alquiler)) {
             return false;
         }
 
@@ -236,7 +231,11 @@ class ListPlanillaRecaudadorAlquileres extends ListRecords
 
     protected function mensajeNoPuedeEditar(Alquiler $alquiler): string
     {
-        return 'Este alquiler no se puede editar porque está finalizado o el departamento ya tiene otro alquiler activo.';
+        if (!$this->alquilerEsUltimoDelDepartamento($alquiler)) {
+            return 'Solo se puede editar el ultimo alquiler del departamento.';
+        }
+
+        return 'No se puede editar este alquiler porque el departamento ya tiene otro alquiler activo.';
     }
 
     protected function mensajeNoPuedeEliminar(Alquiler $alquiler): string

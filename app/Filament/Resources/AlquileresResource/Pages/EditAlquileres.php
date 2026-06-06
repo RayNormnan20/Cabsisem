@@ -84,19 +84,9 @@ class EditAlquileres extends EditRecord
                 ]);
             }
 
-            // Al finalizar el alquiler, cambiar el estado del departamento a 'Disponible'
-            $estadoDisponible = EstadoDepartamento::where('nombre', 'Disponible')
-                ->where('activo', true)
-                ->first();
-
-            if ($estadoDisponible) {
-                $departamento = $this->record->departamento;
-                if ($departamento) {
-                    $departamento->id_estado_departamento = $estadoDisponible->id_estado_departamento;
-                    $departamento->save();
-                }
-            }
         }
+
+        $this->sincronizarEstadoDepartamento();
 
         // Registrar la edición en el log
         LogActividad::registrar(
@@ -115,6 +105,37 @@ class EditAlquileres extends EditRecord
             ]
         );
     }
+
+    protected function sincronizarEstadoDepartamento(): void
+    {
+        $departamento = $this->record->departamento;
+
+        if (!$departamento) {
+            return;
+        }
+
+        $nombreEstado = match ($this->record->estado_alquiler) {
+            'activo' => 'Ocupado',
+            'finalizado' => 'Disponible',
+            default => null,
+        };
+
+        if (!$nombreEstado) {
+            return;
+        }
+
+        $estadoDepartamento = EstadoDepartamento::where('nombre', $nombreEstado)
+            ->where('activo', true)
+            ->first();
+
+        if (!$estadoDepartamento) {
+            return;
+        }
+
+        $departamento->id_estado_departamento = $estadoDepartamento->id_estado_departamento;
+        $departamento->save();
+    }
+
     protected function getRedirectUrl(): string
     {
         return $this->resolveReturnUrl() ?: $this->getResource()::getUrl('index');

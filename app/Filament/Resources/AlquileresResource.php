@@ -433,21 +433,11 @@ class AlquileresResource extends Resource
                             return false;
                         }
 
-                        if (($record->estado_alquiler ?? null) === 'finalizado') {
+                        if (!$record->esUltimoDelDepartamento()) {
                             return false;
                         }
 
-                        static $cache = [];
-                        $key = (int) $record->id_alquiler;
-                        if (!array_key_exists($key, $cache)) {
-                            $cache[$key] = !Alquiler::query()
-                                ->where('id_departamento', $record->id_departamento)
-                                ->where('estado_alquiler', 'activo')
-                                ->where('id_alquiler', '!=', $record->id_alquiler)
-                                ->exists();
-                        }
-
-                        return (bool) $cache[$key];
+                        return !$record->tieneOtroActivoEnDepartamento();
                     }),
 
                 Tables\Actions\Action::make('edit_denegado')
@@ -460,9 +450,13 @@ class AlquileresResource extends Resource
                         'class' => 'hover:bg-gray-50 rounded-full'
                     ])
                     ->action(function ($record) {
+                        $mensaje = !$record->esUltimoDelDepartamento()
+                            ? 'Solo se puede editar el ultimo alquiler del departamento.'
+                            : 'No se puede editar este alquiler porque el departamento ya tiene otro alquiler activo.';
+
                         Notification::make()
                             ->title('No se puede editar este alquiler')
-                            ->body('Este alquiler no se puede editar porque está finalizado o el departamento ya tiene otro alquiler activo.')
+                            ->body($mensaje)
                             ->danger()
                             ->send();
                     })
@@ -471,15 +465,8 @@ class AlquileresResource extends Resource
                             return false;
                         }
 
-                        if (($record->estado_alquiler ?? null) === 'finalizado') {
-                            return true;
-                        }
-
-                        return Alquiler::query()
-                            ->where('id_departamento', $record->id_departamento)
-                            ->where('estado_alquiler', 'activo')
-                            ->where('id_alquiler', '!=', $record->id_alquiler)
-                            ->exists();
+                        return !$record->esUltimoDelDepartamento()
+                            || $record->tieneOtroActivoEnDepartamento();
                     }),
 
                 Tables\Actions\DeleteAction::make()

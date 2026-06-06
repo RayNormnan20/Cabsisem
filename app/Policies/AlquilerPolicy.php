@@ -61,17 +61,11 @@ class AlquilerPolicy
      */
     public function update(User $user, Alquiler $alquiler)
     {
-        if (($alquiler->estado_alquiler ?? null) === 'finalizado') {
-            return Response::deny('No se puede editar un alquiler finalizado.');
+        if (!$alquiler->esUltimoDelDepartamento()) {
+            return Response::deny('Solo se puede editar el ultimo alquiler del departamento.');
         }
 
-        $tieneOtroActivo = Alquiler::query()
-            ->where('id_departamento', $alquiler->id_departamento)
-            ->where('estado_alquiler', 'activo')
-            ->where('id_alquiler', '!=', $alquiler->id_alquiler)
-            ->exists();
-
-        if ($tieneOtroActivo) {
+        if ($alquiler->tieneOtroActivoEnDepartamento()) {
             return Response::deny('No se puede editar este alquiler porque el departamento ya tiene otro alquiler activo.');
         }
 
