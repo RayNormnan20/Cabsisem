@@ -36,15 +36,15 @@
         <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-6">
             <div class="space-y-6">
                 @foreach($departamentosPorPiso as $piso => $departamentos)
-                <div class="flex items-start space-x-6">
+                <div class="flex items-start gap-3 sm:gap-6">
                     <!-- Etiqueta del Piso -->
-                    <div class="bg-gray-900 dark:bg-gray-700 text-white px-3 py-2 rounded-lg min-w-[60px] text-center flex-shrink-0">
+                    <div class="bg-gray-900 dark:bg-gray-700 text-white px-2 sm:px-3 py-2 rounded-lg min-w-[52px] sm:min-w-[60px] text-center flex-shrink-0">
                         <div class="text-xs font-medium uppercase tracking-wide">PISO</div>
                         <div class="text-lg font-bold">{{ $piso }}</div>
                     </div>
 
                     <!-- Departamentos del Piso -->
-                    <div class="flex flex-wrap gap-3 flex-1">
+                    <div class="grid grid-cols-3 gap-2 flex-1 sm:flex sm:flex-wrap sm:gap-3">
                         @foreach($departamentos as $departamento)
                         @php
                         $estado = $departamento['estado']['nombre'] ?? 'Disponible';
@@ -52,7 +52,7 @@
                         $backgroundStyle = $this->getBackgroundStyle($color);
                         @endphp
 
-                        <div class="text-white rounded-lg p-4 min-w-[85px] text-center shadow-sm hover:shadow-lg transition-all duration-200 cursor-pointer transform hover:scale-105 relative group"
+                        <div class="text-white rounded-lg p-3 sm:p-4 w-full sm:w-auto min-w-0 sm:min-w-[85px] text-center shadow-sm hover:shadow-lg transition-all duration-200 cursor-pointer transform hover:scale-105 relative group"
                             style="{{ $backgroundStyle }}"
                             onclick="openDepartmentModal({{ json_encode($departamento) }})">
                             <div class="text-sm font-bold mb-1">{{ $departamento['numero_departamento'] }}</div>
@@ -65,7 +65,7 @@
                                 </svg>
                             </div>
 
-                            <div class="absolute inset-x-0 bottom-0 h-6 bg-black/20 text-white text-[11px] leading-6 font-medium tracking-wide cursor-pointer rounded-b-lg"
+                            <div class="absolute inset-x-0 bottom-0 h-6 bg-black/20 text-white text-[10px] sm:text-[11px] leading-6 font-medium tracking-wide cursor-pointer rounded-b-lg"
                                 onclick="openHistorial(event, {{ json_encode($departamento) }})">
                                 Historial
                             </div>

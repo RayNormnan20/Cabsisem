@@ -800,15 +800,19 @@
                                 @php
                                 $isGarantia = ($detalle['tipo_pago'] ?? 'alquiler') === 'garantia';
                                 @endphp
-                                <div class="pago-cliente">
-                                    <span
-                                        class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold {{ $isGarantia ? 'bg-yellow-100 text-yellow-800' : 'bg-blue-100 text-blue-800' }}">
-                                        {{ $isGarantia ? 'Garantía' : 'Alquiler' }}
-                                    </span>
-                                </div>
+                                <div class="pago-cliente">Abono {{ $loop->iteration }}</div>
                                 <div class="pago-monto">S/ {{ number_format($detalle['monto_pagado'], 2) }}</div>
                             </div>
                             <div class="pago-body">
+                                <div class="pago-info">
+                                    <span class="pago-label">Tipo:</span>
+                                    <span class="pago-value">
+                                        <span
+                                            class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold {{ $isGarantia ? 'bg-yellow-100 text-yellow-800' : 'bg-blue-100 text-blue-800' }}">
+                                            {{ $isGarantia ? 'Garantía' : 'Alquiler' }}
+                                        </span>
+                                    </span>
+                                </div>
                                 <div class="pago-info">
                                     <span class="pago-label">Cliente:</span>
                                     <span class="pago-value">{{ $this->clienteResumen ?: 'N/A' }}</span>
@@ -903,6 +907,15 @@
                             <div>No hay pagos registrados para la selección actual.</div>
                         </div>
                         @endforelse
+                        @if(count($this->detallesPagos) > 0)
+                        <div class="pago-item">
+                            <div class="pago-header">
+                                <div class="pago-cliente">Total Abonos ({{ count($this->detallesPagos) }})</div>
+                                <div class="pago-monto">S/
+                                    {{ number_format(collect($this->detallesPagos)->sum('monto_pagado'), 2) }}</div>
+                            </div>
+                        </div>
+                        @endif
                         @else
                         <div class="empty-state">
                             <div style="font-size: 3rem; margin-bottom: 1rem;">🏢</div>
@@ -918,6 +931,10 @@
                         <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
                             <thead class="bg-gray-50 dark:bg-gray-800">
                                 <tr>
+                                    <th
+                                        class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                                        ITEM
+                                    </th>
                                     <th
                                         class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                                         TIPO
@@ -952,6 +969,9 @@
                                 @if($this->selectedEdificio && $this->selectedDepartamento)
                                 @forelse($this->detallesPagos as $detalle)
                                 <tr class="hover:bg-gray-50 dark:hover:bg-gray-800">
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white">
+                                        Abono {{ $loop->iteration }}
+                                    </td>
                                     <td
                                         class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white">
                                         @php
@@ -1047,15 +1067,28 @@
                                 </tr>
                                 @empty
                                 <tr>
-                                    <td colspan="7"
+                                    <td colspan="8"
                                         class="px-6 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
                                         No hay pagos registrados para la selección actual
                                     </td>
                                 </tr>
                                 @endforelse
+                                @if(count($this->detallesPagos) > 0)
+                                <tr class="bg-gray-100 dark:bg-gray-800 font-bold">
+                                    <td colspan="4"
+                                        class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white">
+                                        Total Abonos ({{ count($this->detallesPagos) }})
+                                    </td>
+                                    <td
+                                        class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white">
+                                        S/ {{ number_format(collect($this->detallesPagos)->sum('monto_pagado'), 2) }}
+                                    </td>
+                                    <td colspan="3" class="px-6 py-4"></td>
+                                </tr>
+                                @endif
                                 @else
                                 <tr>
-                                    <td colspan="7"
+                                    <td colspan="8"
                                         class="px-6 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
                                         Selecciona un edificio y departamento para ver los detalles
                                     </td>
