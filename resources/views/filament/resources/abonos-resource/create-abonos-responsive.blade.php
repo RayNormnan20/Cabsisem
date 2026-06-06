@@ -815,13 +815,14 @@
     }
 
     .abono-phone-switches {
-        display: grid;
+        display: flex;
         gap: 8px;
         margin: 2px 0 12px;
+        flex-wrap: nowrap;
     }
 
     .abono-phone-switches--double {
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: none;
     }
 
     .abono-phone-switch-button {
@@ -832,11 +833,19 @@
         box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
         color: #0f172a;
         display: flex;
+        flex: 1 1 0;
         font-size: 15px;
         font-weight: 700;
         justify-content: space-between;
         min-height: 46px;
+        min-width: 0;
         padding: 0 13px;
+    }
+
+    .abono-phone-switch-button--compact {
+        flex: 0 0 56px;
+        justify-content: center;
+        padding: 0;
     }
 
     .abono-phone-switch-button span:first-child {
@@ -1621,9 +1630,9 @@
                         </button>
                         @endif
 
-                        <button type="button" wire:click="toggleMobileSegundaFecha"
-                            class="abono-phone-switch-button {{ data_get($this->data, 'usar_segunda_fecha') ? 'abono-phone-switch-button--active' : '' }}">
-                            <span>2da</span>
+                        <button type="button" wire:click="toggleMobileSegundaFecha" title="Segunda fecha"
+                            aria-label="Segunda fecha"
+                            class="abono-phone-switch-button abono-phone-switch-button--compact {{ data_get($this->data, 'usar_segunda_fecha') ? 'abono-phone-switch-button--active' : '' }}">
                             <span class="abono-phone-switch-button__indicator">
                                 @if(data_get($this->data, 'usar_segunda_fecha'))
                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" viewBox="0 0 20 20"
@@ -1640,7 +1649,7 @@
 
                     @if(! $esModoConcepto && data_get($this->data, 'usar_segunda_fecha'))
                     <div class="abono-phone-field">
-                        <label for="mobile-segunda-fecha">2da</label>
+                        <label for="mobile-segunda-fecha">Segunda Fecha</label>
                         <input id="mobile-segunda-fecha" type="date" wire:model.live="data.segunda_fecha"
                             class="abono-phone-input" />
                         @error('segunda_fecha')
@@ -1682,7 +1691,7 @@
                         x-on:livewire-upload-finish="isUploading = false; $dispatch('mobile-comprobante-upload-state', { uploading: false })"
                         x-on:livewire-upload-error="isUploading = false; $dispatch('mobile-comprobante-upload-state', { uploading: false })">
                         <label for="mobile-comprobante">Comprobante</label>
-                        <div class="abono-phone-upload" x-show="!previewComprobanteUrl && !isUploading">
+                        <div class="abono-phone-upload" x-bind:class="{ 'hidden': isUploading }">
                             <label for="mobile-comprobante" class="abono-phone-upload__trigger">
                                 <span class="abono-phone-upload__icon">
                                     <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
@@ -1692,7 +1701,7 @@
                                     </svg>
                                 </span>
                                 <span class="abono-phone-upload__text">
-                                    <span class="abono-phone-upload__title">Seleccionar imagen</span>
+                                    <span class="abono-phone-upload__title" x-text="previewComprobanteUrl ? 'Cambiar imagen' : 'Seleccionar imagen'"></span>
                                     <span class="abono-phone-upload__hint">PNG o JPG</span>
                                 </span>
                             </label>

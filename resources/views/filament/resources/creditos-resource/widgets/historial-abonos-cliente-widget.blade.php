@@ -279,6 +279,21 @@
         $contadorAbonos = 0;
         $numeroAbono = 0;
         $saldoActual = optional($this->getCreditoActivo())->saldo_actual ?? 0;
+        $formatearFechaEspanol = function ($fecha, bool $incluirHora = false) {
+            if (blank($fecha)) {
+                return '--';
+            }
+
+            $carbon = $fecha instanceof \Illuminate\Support\Carbon
+                ? $fecha->copy()
+                : \Illuminate\Support\Carbon::parse($fecha);
+
+            $carbon->locale('es');
+
+            return $incluirHora
+                ? $carbon->translatedFormat('d M Y - H:i')
+                : $carbon->translatedFormat('d M Y');
+        };
         @endphp
 
         @if($widget->count() > 0)
@@ -303,7 +318,7 @@
             </div>
             <div class="abono-body" style="padding: 0.5rem 1rem;">
                 <div style="font-size: 0.8rem; color: #7f8c8d;">
-                    {{ $record->fecha_pago->format('d M Y') }}
+                    {{ $formatearFechaEspanol($record->fecha_pago) }}
                 </div>
                 <div class="abono-info" style="margin-top: 0.25rem;">
                     <span class="abono-label">Usuario</span>
@@ -339,14 +354,16 @@
                     <span class="abono-value">{{ $record->usuario_nombre ?? 'Sin usuario' }}</span>
                 </div>
                 <div class="abono-info">
-                    <span class="abono-label">2da Fecha</span>
-                    <span
-                        class="abono-value">{{ filled($record->segunda_fecha) ? \Illuminate\Support\Carbon::parse($record->segunda_fecha)->format('d M Y') : '--' }}</span>
+                    <span class="abono-label">Fecha</span>
+                    <span class="abono-value">{{ $formatearFechaEspanol($record->fecha_pago, true) }}</span>
                 </div>
                 <div class="abono-info">
-                    <span class="abono-label">{{ $record->fecha_pago->format('d M Y') }} •
-                        {{ $record->fecha_pago->format('H:i') }}</span>
-                    <span class="abono-value"></span>
+                    <span class="abono-label">Segunda Fecha</span>
+                    <span class="abono-value">{{ $formatearFechaEspanol($record->segunda_fecha) }}</span>
+                </div>
+                <div class="abono-info">
+                    <span class="abono-label">Comentario</span>
+                    <span class="abono-value">{{ filled($record->referencia_abono) ? $record->referencia_abono : '--' }}</span>
                 </div>
             </div>
         </div>

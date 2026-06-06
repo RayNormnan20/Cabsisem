@@ -113,7 +113,8 @@ class HistorialAbonosClienteWidget extends Widget
                 'abonos.es_devolucion',
                 'abonos.id_credito',
                 DB::raw("'abono' as tipo_registro"),
-                DB::raw("GROUP_CONCAT(DISTINCT conceptos_abono.tipo_concepto SEPARATOR ', ') as tipos_concepto")
+                DB::raw("GROUP_CONCAT(DISTINCT conceptos_abono.tipo_concepto SEPARATOR ', ') as tipos_concepto"),
+                DB::raw("GROUP_CONCAT(DISTINCT NULLIF(TRIM(conceptos_abono.referencia), '') SEPARATOR ' | ') as referencia_abono")
             ])
             ->join('conceptos', 'abonos.id_concepto', '=', 'conceptos.id')
             ->leftJoin('conceptos_abono', 'abonos.id_abono', '=', 'conceptos_abono.id_abono')
@@ -148,7 +149,8 @@ class HistorialAbonosClienteWidget extends Widget
                         DB::raw("false as es_devolucion"),
                         'creditos.id_credito',
                         DB::raw("'credito' as tipo_registro"),
-                        DB::raw("NULL as tipos_concepto")
+                        DB::raw("NULL as tipos_concepto"),
+                        DB::raw("NULL as referencia_abono")
                     ])
                     ->where('creditos.id_credito', $creditoActivo->id_credito) // Solo del crédito específico
             )
