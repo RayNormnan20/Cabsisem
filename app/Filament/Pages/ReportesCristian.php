@@ -524,7 +524,7 @@ class ReportesCristian extends Page implements HasForms
 
                 foreach ($departamentos as $departamento) {
                     // Alquiler activo del departamento
-                    $alquiler = Alquiler::where('id_departamento', $departamento->id_departamento)
+                    $alquiler = Alquiler::with('inquilino')->where('id_departamento', $departamento->id_departamento)
                         ->where('estado_alquiler', 'activo')
                         ->first();
 
@@ -611,6 +611,7 @@ class ReportesCristian extends Page implements HasForms
                     $departamentosDetalle[] = [
                         'departamento_id' => $departamento->id_departamento,
                         'departamento' => 'Depto. ' . ($departamento->numero_departamento ?? ''),
+                        'cliente_nombre' => $alquiler->inquilino->nombre_completo ?? null,
                         'meses' => $detalleMesesDepto,
                         'garantia_total' => round($garantiaTotal, 2),
                         'garantia_pagada' => round($garantiaPagada, 2),

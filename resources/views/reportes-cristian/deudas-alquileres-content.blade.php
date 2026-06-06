@@ -82,8 +82,11 @@
                 <div class="space-y-5">
                     <template x-for="(dept, dIdx) in selectedDetalleDepartamentos" :key="dIdx">
                         <div class="rounded-lg border border-gray-200 dark:border-gray-700">
-                            <div class="px-3 py-2 bg-blue-50 dark:bg-blue-900/30 text-sm font-semibold text-blue-800 dark:text-blue-200 border-l-4 border-blue-500 flex items-center justify-between">
-                                <span x-text="dept.departamento"></span>
+                            <div class="px-3 py-2 bg-blue-50 dark:bg-blue-900/30 text-sm font-semibold text-blue-800 dark:text-blue-200 border-l-4 border-blue-500 flex items-center justify-between gap-3">
+                                <div class="min-w-0 flex items-center gap-2">
+                                    <span x-text="dept.departamento"></span>
+                                    <span class="truncate text-xs sm:text-sm font-medium text-blue-600 dark:text-blue-300" x-text="dept.cliente_nombre"></span>
+                                </div>
                                 <template x-if="dept.deuda_garantia > 0">
                                     <span class="text-[10px] bg-orange-100 text-orange-700 px-2 py-0.5 rounded-full border border-orange-200" x-text="'Deuda Garantía: ' + toMoney(dept.deuda_garantia)"></span>
                                 </template>
