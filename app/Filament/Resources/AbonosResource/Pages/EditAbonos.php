@@ -103,6 +103,13 @@ class EditAbonos extends EditRecord
         }
 
         $this->normalizeResponsiveConceptosState();
+        $segundaFecha = $this->record?->segunda_fecha;
+        data_set($this->data, 'usar_segunda_fecha', filled($segundaFecha));
+        data_set(
+            $this->data,
+            'segunda_fecha',
+            filled($segundaFecha) ? $this->formatResponsiveSegundaFechaForInput($segundaFecha) : null
+        );
         $this->metodo_pago = data_get($this->data, 'conceptosabonos.0.tipo_concepto');
         $this->syncMobileComprobantePreviewUrl();
         
@@ -257,6 +264,39 @@ class EditAbonos extends EditRecord
 
         data_set($this->data, 'es_devolucion', $next);
         $this->syncMobileAbonoState((float) data_get($this->data, 'monto_abono', 0));
+    }
+
+    public function toggleMobileSegundaFecha(): void
+    {
+        $next = ! (bool) data_get($this->data, 'usar_segunda_fecha', false);
+
+        data_set($this->data, 'usar_segunda_fecha', $next);
+
+        if (! $next) {
+            data_set($this->data, 'segunda_fecha', null);
+        }
+    }
+
+    protected function formatResponsiveSegundaFechaForInput($value): ?string
+    {
+        if (blank($value)) {
+            return null;
+        }
+
+        $value = trim((string) $value);
+
+        foreach (['Y-m-d H:i:s', 'Y-m-d', 'd/m/Y', 'd/m/y'] as $format) {
+            try {
+                return Carbon::createFromFormat($format, $value)->format('Y-m-d');
+            } catch (\Throwable $e) {
+            }
+        }
+
+        try {
+            return Carbon::parse($value)->format('Y-m-d');
+        } catch (\Throwable $e) {
+            return $value;
+        }
     }
 
     public function confirmToggleMobileSegundoRecorrido(): void
@@ -606,6 +646,13 @@ class EditAbonos extends EditRecord
             $this->buildResponsiveConceptosPayload($data['conceptosabonos'] ?? [])
         );
         data_set($this->data, 'conceptosabonos', $data['conceptosabonos']);
+
+        $usarSegundaFecha = (bool) ($data['usar_segunda_fecha'] ?? data_get($this->data, 'usar_segunda_fecha', false));
+        $data['segunda_fecha'] = $usarSegundaFecha
+            ? (data_get($this->data, 'segunda_fecha') ?: ($data['segunda_fecha'] ?? null))
+            : null;
+
+        unset($data['usar_segunda_fecha']);
 
         return $data;
     }

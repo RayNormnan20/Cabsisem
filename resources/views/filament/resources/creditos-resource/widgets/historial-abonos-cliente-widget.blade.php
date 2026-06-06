@@ -288,11 +288,9 @@
                 ? $fecha->copy()
                 : \Illuminate\Support\Carbon::parse($fecha);
 
-            $carbon->locale('es');
-
             return $incluirHora
-                ? $carbon->translatedFormat('d M Y - H:i')
-                : $carbon->translatedFormat('d M Y');
+                ? $carbon->format('d/m/Y - H:i')
+                : $carbon->format('d/m/Y');
         };
         @endphp
 
