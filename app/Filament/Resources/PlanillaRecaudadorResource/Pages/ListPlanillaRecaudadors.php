@@ -227,12 +227,35 @@ class ListPlanillaRecaudadors extends ListRecords
             return collect();
         }
 
-        return Creditos::query()
-            ->select(['id_credito', 'por_renovar'])
+        $creditosMeta = Creditos::query()
+            ->select(['id_credito', 'id_cliente', 'saldo_actual', 'por_renovar'])
             ->withCount('abonos')
             ->whereIn('id_credito', $creditoIds)
             ->get()
             ->keyBy('id_credito');
+
+        $clienteIds = $creditosMeta
+            ->pluck('id_cliente')
+            ->filter()
+            ->unique()
+            ->values();
+
+        $creditosActivosPorCliente = Creditos::query()
+            ->selectRaw('id_cliente, COUNT(*) as total')
+            ->whereIn('id_cliente', $clienteIds)
+            ->where('saldo_actual', '>', 0)
+            ->groupBy('id_cliente')
+            ->pluck('total', 'id_cliente');
+
+        return $creditosMeta->map(function (Creditos $credito) use ($creditosActivosPorCliente) {
+            $activosDelCliente = (int) ($creditosActivosPorCliente[$credito->id_cliente] ?? 0);
+            $credito->setAttribute(
+                'tiene_otro_credito_activo',
+                $credito->saldo_actual > 0 ? $activosDelCliente > 1 : $activosDelCliente > 0
+            );
+
+            return $credito;
+        });
     }
 
     protected function isRenovacionEnabled(): bool
@@ -336,6 +359,15 @@ class ListPlanillaRecaudadors extends ListRecords
             Notification::make()
                 ->title('No autorizado')
                 ->body('No tienes permiso para editar este crédito.')
+                ->warning()
+                ->send();
+            return;
+        }
+
+        if ($credito->saldo_actual <= 0 && $this->clienteTieneOtroCreditoActivo($credito)) {
+            Notification::make()
+                ->title('Edicion bloqueada')
+                ->body('No se puede editar este credito cancelado porque el cliente ya tiene otro credito activo.')
                 ->warning()
                 ->send();
             return;
@@ -507,6 +539,19 @@ class ListPlanillaRecaudadors extends ListRecords
         }
         
         return redirect()->back();
+    }
+
+    protected function clienteTieneOtroCreditoActivo(Creditos $credito): bool
+    {
+        if (!$credito->id_cliente) {
+            return false;
+        }
+
+        return Creditos::query()
+            ->where('id_cliente', $credito->id_cliente)
+            ->where('saldo_actual', '>', 0)
+            ->where('id_credito', '!=', $credito->id_credito)
+            ->exists();
     }
 
 }

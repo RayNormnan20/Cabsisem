@@ -33,8 +33,8 @@
                     @foreach($creditosRegulares as $index => $credito)
                     <tr class="{{ $index % 2 == 0 ? 'bg-white' : 'bg-gray-50' }} dark:{{ $index % 2 == 0 ? 'bg-gray-800' : 'bg-gray-700' }}">
                         <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300">{{ $index + 1 }}</td>
-                        <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300">{{ $credito->fecha_credito ? $credito->fecha_credito->format('d-M-y') : '-' }}</td>
-                        <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300">{{ $credito->ultima_fecha_pago ? \Carbon\Carbon::parse($credito->ultima_fecha_pago)->format('d-M-y') : 'Nunca' }}</td>
+                        <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300">{{ $credito->fecha_credito ? $credito->fecha_credito->format('d/m/Y') : '-' }}</td>
+                        <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300">{{ $credito->ultima_fecha_pago ? \Carbon\Carbon::parse($credito->ultima_fecha_pago)->format('d/m/Y') : 'Nunca' }}</td>
                         <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300">{{ $credito->cliente_completo }}</td>
                         <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300">{{ $credito->telefono }}</td>
                         <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-right">S/ {{ number_format($credito->valor_credito, 2) }}</td>
@@ -64,7 +64,7 @@
                         </td>
                         <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-center">
                             <div class="flex items-center justify-center gap-2">
-                                @if($creditoModel && $canUpdateCreditos)
+                                @if($creditoModel && $canUpdateCreditos && ($credito->saldo_actual > 0 || !($creditoModel->tiene_otro_credito_activo ?? false)))
                                     <button
                                         type="button"
                                         wire:click="editarCreditoDesdePlanilla({{ $credito->id_credito }})"
@@ -135,8 +135,8 @@
                     @foreach($creditosAdicionales as $index => $credito)
                     <tr class="{{ $index % 2 == 0 ? 'bg-white' : 'bg-gray-50' }} dark:{{ $index % 2 == 0 ? 'bg-gray-800' : 'bg-gray-700' }}">
                         <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300">{{ $index + 1 }}</td>
-                        <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300">{{ $credito->fecha_credito ? $credito->fecha_credito->format('d-M-y') : '-' }}</td>
-                        <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300">{{ $credito->ultima_fecha_pago ? \Carbon\Carbon::parse($credito->ultima_fecha_pago)->format('d-M-y') : 'Nunca' }}</td>
+                        <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300">{{ $credito->fecha_credito ? $credito->fecha_credito->format('d/m/Y') : '-' }}</td>
+                        <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300">{{ $credito->ultima_fecha_pago ? \Carbon\Carbon::parse($credito->ultima_fecha_pago)->format('d/m/Y') : 'Nunca' }}</td>
                         <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300">{{ $credito->cliente_completo }}</td>
                         <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300">{{ $credito->telefono }}</td>
                         <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-right">S/ {{ number_format($credito->valor_credito, 2) }}</td>
@@ -166,7 +166,7 @@
                         </td>
                         <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-center">
                             <div class="flex items-center justify-center gap-2">
-                                @if($creditoModel && $canUpdateCreditos)
+                                @if($creditoModel && $canUpdateCreditos && ($credito->saldo_actual > 0 || !($creditoModel->tiene_otro_credito_activo ?? false)))
                                     <button
                                         type="button"
                                         wire:click="editarCreditoDesdePlanilla({{ $credito->id_credito }})"

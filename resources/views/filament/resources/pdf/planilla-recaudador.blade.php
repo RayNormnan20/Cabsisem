@@ -85,8 +85,8 @@
             @foreach($creditosRegulares as $index => $record)
             <tr>
                 <td>{{ $index + 1 }}</td>
-                <td>{{ $record->fecha_credito->format('d/m/Y') }}</td>
-                <td>{{ $record->ultima_fecha_pago ? $record->ultima_fecha_pago->format('d/m/Y') : '-' }}</td>
+                <td>{{ optional($record->fecha_credito)->format('d/m/Y') ?: '-' }}</td>
+                <td>{{ $record->ultima_fecha_pago ? \Carbon\Carbon::parse($record->ultima_fecha_pago)->format('d/m/Y') : 'Nunca' }}</td>
                 <td>{{ $record->cliente_completo }}</td>
                 <td>{{ $record->telefono }}</td>
                 <td class="text-right">S/ {{ number_format($record->valor_credito, 2) }}</td>
@@ -134,8 +134,8 @@
             @foreach($creditosAdicionales as $index => $record)
             <tr>
                 <td>{{ $index + 1 }}</td>
-                <td>{{ $record->fecha_credito->format('d/m/Y') }}</td>
-                <td>{{ $record->ultima_fecha_pago ? $record->ultima_fecha_pago->format('d/m/Y') : 'Nunca' }}</td>
+                <td>{{ optional($record->fecha_credito)->format('d/m/Y') ?: '-' }}</td>
+                <td>{{ $record->ultima_fecha_pago ? \Carbon\Carbon::parse($record->ultima_fecha_pago)->format('d/m/Y') : 'Nunca' }}</td>
                 <td>{{ $record->cliente_completo }}</td>
                 <td>{{ $record->telefono }}</td>
                 <td class="text-right">S/ {{ number_format($record->valor_credito, 2) }}</td>
