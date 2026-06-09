@@ -23,7 +23,9 @@ class Kernel extends ConsoleKernel
         // $schedule->command('inspire')->hourly();
         $schedule->command('creditos:aplicar-cuota-diaria')
         ->dailyAt('00:00')
-        ->timezone('America/Lima'); // ¡Añade esta línea!
+        ->timezone('America/Lima') // ¡Añade esta línea!
+        ->appendOutputTo(storage_path('logs/cuota-diaria.log'));
+        
     }
 
 
