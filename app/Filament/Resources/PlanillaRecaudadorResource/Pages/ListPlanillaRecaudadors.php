@@ -9,11 +9,13 @@ use App\Http\Livewire\Traits\RouteValidation;
 use App\Models\Creditos;
 use App\Models\LogActividad;
 use App\Models\Ruta;
+use App\Settings\GeneralSettings;
 use Filament\Pages\Actions;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\Log;
@@ -109,41 +111,14 @@ class ListPlanillaRecaudadors extends ListRecords
 
     protected function getFooter(): View
     {
-        // Crear consulta base sin filtro de tipo de crédito para mostrar ambas tablas
-        $queryBase = parent::getTableQuery()
-            ->when($this->estadoCredito === 'activos', function (Builder $query) {
-                return $query->where('saldo_actual', '>', 0);
-            })
-            ->when($this->estadoCredito === 'cancelados', function (Builder $query) {
-                return $query->where('saldo_actual', '<=', 0);
-            })
-            ->when($this->estadoCredito === 'vencidos', function (Builder $query) {
-                return $query->whereDate('fecha_vencimiento', '<', Carbon::now())
-                             ->where('saldo_actual', '>', 0);
-            })
-            // Removemos el filtro de 'adicionales' para mostrar ambos tipos
-            ->when($this->rutaId, function (Builder $query) {
-                return $query->where('id_ruta', $this->rutaId);
-            });
+        $registros = $this->buildPlanillaQuery($this->estadoCredito === 'adicionales')->get();
+        $creditosMeta = $this->loadCreditosMeta($registros);
 
-        // Aplicar ordenamiento
-        switch ($this->ordenarPor) {
-            case 'ruta':
-                $queryBase->orderBy('ruta')->orderBy('cliente_completo');
-                break;
-            case 'fecha':
-                $queryBase->orderBy('fecha_proximo_pago', 'desc');
-                break;
-            case 'nombre':
-                $queryBase->orderBy('cliente_completo');
-                break;
-        }
-        
-        // Créditos regulares (no adicionales)
-        $creditosRegulares = (clone $queryBase)->where('es_adicional', 0)->get();
-        
-        // Créditos adicionales
-        $creditosAdicionales = (clone $queryBase)->where('es_adicional', 1)->get();
+        $creditosRegulares = $this->estadoCredito === 'adicionales'
+            ? collect()
+            : $registros->where('es_adicional', 0)->values();
+
+        $creditosAdicionales = $registros->where('es_adicional', 1)->values();
         
         // Calcular totales
         $totalesRegulares = [
@@ -183,11 +158,20 @@ class ListPlanillaRecaudadors extends ListRecords
             'totalesRegulares' => $totalesRegulares,
             'totalesAdicionales' => $totalesAdicionales,
             'totalGeneral' => $totalGeneral,
-            'estadoCredito' => $this->estadoCredito
+            'estadoCredito' => $this->estadoCredito,
+            'creditosMeta' => $creditosMeta,
+            'renovacionEnabled' => $this->isRenovacionEnabled(),
+            'canUpdateCreditos' => auth()->user()?->can('Actualizar Creditos') ?? false,
+            'canDeleteCreditos' => auth()->user()?->can('Eliminar Creditos') ?? false,
         ]);
     }
 
     protected function getTableQuery(): Builder
+    {
+        return $this->buildPlanillaQuery($this->estadoCredito === 'adicionales');
+    }
+
+    protected function buildPlanillaQuery(bool $onlyAdicionales = false): Builder
     {
         $query = parent::getTableQuery()
             ->when($this->estadoCredito === 'activos', function (Builder $query) {
@@ -207,7 +191,15 @@ class ListPlanillaRecaudadors extends ListRecords
                 return $query->where('id_ruta', $this->rutaId);
             });
 
-        // Ordenamiento usando los nombres correctos de columnas
+        if ($onlyAdicionales && $this->estadoCredito !== 'adicionales') {
+            $query->where('es_adicional', 1);
+        }
+
+        return $this->applyPlanillaOrdering($query);
+    }
+
+    protected function applyPlanillaOrdering(Builder $query): Builder
+    {
         switch ($this->ordenarPor) {
             case 'ruta':
                 $query->orderBy('ruta')->orderBy('cliente_completo');
@@ -221,6 +213,37 @@ class ListPlanillaRecaudadors extends ListRecords
         }
 
         return $query;
+    }
+
+    protected function loadCreditosMeta(Collection $registros): Collection
+    {
+        $creditoIds = $registros
+            ->pluck('id_credito')
+            ->filter()
+            ->unique()
+            ->values();
+
+        if ($creditoIds->isEmpty()) {
+            return collect();
+        }
+
+        return Creditos::query()
+            ->select(['id_credito', 'por_renovar'])
+            ->withCount('abonos')
+            ->whereIn('id_credito', $creditoIds)
+            ->get()
+            ->keyBy('id_credito');
+    }
+
+    protected function isRenovacionEnabled(): bool
+    {
+        try {
+            $settings = app(GeneralSettings::class);
+
+            return $settings->enable_renovacion_filter ?? false;
+        } catch (\Throwable $exception) {
+            return false;
+        }
     }
 
     // Ocultar la tabla principal de Filament
@@ -395,49 +418,13 @@ class ListPlanillaRecaudadors extends ListRecords
    public function exportToPDF()
 {
     try {
-        // Usar la misma lógica que en getTableQuery() para respetar todos los filtros
-        $queryBase = parent::getTableQuery()
-            ->when($this->estadoCredito === 'activos', function (Builder $query) {
-                return $query->where('saldo_actual', '>', 0);
-            })
-            ->when($this->estadoCredito === 'cancelados', function (Builder $query) {
-                return $query->where('saldo_actual', '<=', 0);
-            })
-            ->when($this->estadoCredito === 'vencidos', function (Builder $query) {
-                return $query->whereDate('fecha_vencimiento', '<', Carbon::now())
-                             ->where('saldo_actual', '>', 0);
-            })
-            ->when($this->estadoCredito === 'adicionales', function (Builder $query) {
-                return $query->where('es_adicional', 1);
-            })
-            ->when($this->rutaId, function (Builder $query) {
-                return $query->where('id_ruta', $this->rutaId);
-            });
+        $registros = $this->buildPlanillaQuery($this->estadoCredito === 'adicionales')->get();
 
-        // Aplicar ordenamiento
-        switch ($this->ordenarPor) {
-            case 'ruta':
-                $queryBase->orderBy('ruta')->orderBy('cliente_completo');
-                break;
-            case 'fecha':
-                $queryBase->orderBy('fecha_proximo_pago', 'desc');
-                break;
-            case 'nombre':
-                $queryBase->orderBy('cliente_completo');
-                break;
-        }
-        
-        // Si el filtro es 'adicionales', solo obtener créditos adicionales
-        if ($this->estadoCredito === 'adicionales') {
-            $creditosRegulares = collect(); // Colección vacía
-            $creditosAdicionales = $queryBase->get();
-        } else {
-            // Créditos regulares (no adicionales)
-            $creditosRegulares = (clone $queryBase)->where('es_adicional', 0)->get();
-            
-            // Créditos adicionales
-            $creditosAdicionales = (clone $queryBase)->where('es_adicional', 1)->get();
-        }
+        $creditosRegulares = $this->estadoCredito === 'adicionales'
+            ? collect()
+            : $registros->where('es_adicional', 0)->values();
+
+        $creditosAdicionales = $registros->where('es_adicional', 1)->values();
 
         if ($creditosRegulares->isEmpty() && $creditosAdicionales->isEmpty()) {
             $this->notify('warning', 'No hay datos para exportar');

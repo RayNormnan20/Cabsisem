@@ -45,16 +45,8 @@
                         <td class="px-2 py-2 text-sm border border-gray-300 text-center {{ $credito->dias_atraso > 0 ? 'text-red-600 font-bold' : 'text-gray-900 dark:text-gray-100' }}">{{ $credito->dias_atraso > 0 ? $credito->dias_atraso : 0 }}</td>
                         <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-center">
                             @php
-                                $creditoModel = \App\Models\Creditos::find($credito->id_credito);
+                                $creditoModel = $creditosMeta->get($credito->id_credito);
                                 $diasAtraso = $credito->dias_atraso;
-                                
-                                // Verificar si la configuración está habilitada solo para deshabilitar
-                                try {
-                                    $settings = app(\App\Settings\GeneralSettings::class);
-                                    $configEnabled = $settings->enable_renovacion_filter ?? false;
-                                } catch (\Exception $e) {
-                                    $configEnabled = false;
-                                }
                             @endphp
                             @if($credito->saldo_actual > 0 && $diasAtraso > 0)
                                 @if($creditoModel && !$creditoModel->por_renovar)
@@ -62,7 +54,7 @@
                                             class="bg-yellow-500 hover:bg-yellow-600 text-white px-2 py-1 rounded text-xs">
                                         Habilitar
                                     </button>
-                                @elseif($creditoModel && $creditoModel->por_renovar && $configEnabled)
+                                @elseif($creditoModel && $creditoModel->por_renovar && $renovacionEnabled)
                                     <button onclick="deshabilitarRenovacion({{ $credito->id_credito }}, '{{ $credito->cliente_completo }}', {{ $diasAtraso }}, {{ $credito->saldo_actual }})" 
                                             class="bg-red-500 hover:bg-red-600 text-white px-2 py-1 rounded text-xs">
                                         Deshabilitar
@@ -72,7 +64,7 @@
                         </td>
                         <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-center">
                             <div class="flex items-center justify-center gap-2">
-                                @if($creditoModel && auth()->user()->can('update', $creditoModel))
+                                @if($creditoModel && $canUpdateCreditos)
                                     <button
                                         type="button"
                                         wire:click="editarCreditoDesdePlanilla({{ $credito->id_credito }})"
@@ -82,7 +74,7 @@
                                     </button>
                                 @endif
 
-                                @if($creditoModel && auth()->user()->can('delete', $creditoModel))
+                                @if($creditoModel && $canDeleteCreditos && (($creditoModel->abonos_count ?? 0) === 0))
                                     <button
                                         type="button"
                                         onclick="confirmarEliminarCreditoPlanilla('{{ $this->id }}', {{ $credito->id_credito }}, '{{ addslashes($credito->cliente_completo) }}')"
@@ -155,16 +147,8 @@
                         <td class="px-2 py-2 text-sm border border-gray-300 text-center {{ $credito->dias_atraso > 0 ? 'text-red-600 font-bold' : 'text-gray-900 dark:text-gray-100' }}">{{ $credito->dias_atraso > 0 ? $credito->dias_atraso : 0 }}</td>
                         <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-center">
                             @php
-                                $creditoModel = \App\Models\Creditos::find($credito->id_credito);
+                                $creditoModel = $creditosMeta->get($credito->id_credito);
                                 $diasAtraso = $credito->dias_atraso;
-                                
-                                // Verificar si la configuración está habilitada solo para deshabilitar
-                                try {
-                                    $settings = app(\App\Settings\GeneralSettings::class);
-                                    $configEnabled = $settings->enable_renovacion_filter ?? false;
-                                } catch (\Exception $e) {
-                                    $configEnabled = false;
-                                }
                             @endphp
                             @if($credito->saldo_actual > 0 && $diasAtraso > 0)
                                 @if($creditoModel && !$creditoModel->por_renovar)
@@ -172,7 +156,7 @@
                                             class="bg-yellow-500 hover:bg-yellow-600 text-white px-2 py-1 rounded text-xs">
                                         Habilitar
                                     </button>
-                                @elseif($creditoModel && $creditoModel->por_renovar && $configEnabled)
+                                @elseif($creditoModel && $creditoModel->por_renovar && $renovacionEnabled)
                                     <button onclick="deshabilitarRenovacion({{ $credito->id_credito }}, '{{ $credito->cliente_completo }}', {{ $diasAtraso }}, {{ $credito->saldo_actual }})" 
                                             class="bg-red-500 hover:bg-red-600 text-white px-2 py-1 rounded text-xs">
                                         Deshabilitar
@@ -182,7 +166,7 @@
                         </td>
                         <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-center">
                             <div class="flex items-center justify-center gap-2">
-                                @if($creditoModel && auth()->user()->can('update', $creditoModel))
+                                @if($creditoModel && $canUpdateCreditos)
                                     <button
                                         type="button"
                                         wire:click="editarCreditoDesdePlanilla({{ $credito->id_credito }})"
@@ -192,7 +176,7 @@
                                     </button>
                                 @endif
 
-                                @if($creditoModel && auth()->user()->can('delete', $creditoModel))
+                                @if($creditoModel && $canDeleteCreditos && (($creditoModel->abonos_count ?? 0) === 0))
                                     <button
                                         type="button"
                                         onclick="confirmarEliminarCreditoPlanilla('{{ $this->id }}', {{ $credito->id_credito }}, '{{ addslashes($credito->cliente_completo) }}')"
