@@ -749,43 +749,9 @@ class AbonosResource extends Resource
                     ->button()
                     ->modalHeading('Detalles del Abono')
                     ->form(function ($record, $livewire) {
-                        // Filtros desde la página principal
-                        $clienteId = $livewire->clienteId;
-                        $fechaDesde = $livewire->fechaDesde;
-                        $fechaHasta = $livewire->fechaHasta;
-                        $tipoConcepto = $livewire->tipoConcepto;
-                        $rutaId = \Illuminate\Support\Facades\Session::get('selected_ruta_id');
-
-                        // Query con filtros
-                        $abonosQuery = Abonos::query()
-                            ->with(['cliente', 'usuario', 'conceptosabonos'])
-                            ->whereHas('conceptosabonos', function ($q) use ($tipoConcepto) {
-                                $q->where('foto_comprobante', '!=', null);
-                                if ($tipoConcepto) {
-                                    $q->where('tipo_concepto', $tipoConcepto);
-                                }
-                            });
-
-                        if ($clienteId) {
-                            $abonosQuery->where('id_cliente', $clienteId);
-                        }
-                        if ($rutaId) {
-                            $abonosQuery->whereHas('cliente', function ($q) use ($rutaId) {
-                                $q->where('id_ruta', $rutaId);
-                            });
-                        }
-                        if ($fechaDesde) {
-                            $abonosQuery->whereDate('fecha_pago', '>=', $fechaDesde);
-                        }
-                        if ($fechaHasta) {
-                            $abonosQuery->whereDate('fecha_pago', '<=', $fechaHasta);
-                        } else {
-                            // Si no hay filtros de fecha explícitos, aplicar el filtro de "hoy" por defecto,
-                            // igual que en la tabla principal cuando no se eligen fechas.
-                            $abonosQuery->whereDate('fecha_pago', \Carbon\Carbon::today()->format('Y-m-d'));
-                        }
-
-                        $abonosQuery->orderBy('fecha_pago', 'desc');
+                        $abonosQuery = method_exists($livewire, 'buildComprobanteAbonosQuery')
+                            ? $livewire->buildComprobanteAbonosQuery()
+                            : Abonos::query()->with(['cliente', 'usuario', 'conceptosabonos', 'yapeCliente']);
 
                         // Generar lista de comprobantes
                         $abonos = $abonosQuery->get()->map(function ($abono) {

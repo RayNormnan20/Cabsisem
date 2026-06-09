@@ -21,6 +21,7 @@ class AbonosFooter extends Widget
     public $fechaHasta;
     public $clienteId;
     public $tipoConcepto;
+    protected ?\Illuminate\Support\Collection $footerDataCache = null;
 
     // Escuchar eventos de la tabla
     protected $listeners = [
@@ -33,6 +34,7 @@ public function applyFilters($filters)
     $this->fechaDesde = $filters['fechaDesde'] ?? null;
     $this->fechaHasta = $filters['fechaHasta'] ?? null;
     $this->tipoConcepto = $filters['tipoConcepto'] ?? null;
+    $this->footerDataCache = null;
     $this->emit('$refresh');
 }
 
@@ -42,37 +44,40 @@ public function applyFilters($filters)
         
         $query = Abonos::query();
         
-        // Aplicar filtros de fecha - MISMO COMPORTAMIENTO QUE ListAbonos
         $fechaDesde = $this->fechaDesde ?? request()->query('fechaDesde');
         $fechaHasta = $this->fechaHasta ?? request()->query('fechaHasta');
-        
+
         if ($fechaDesde && $fechaHasta) {
-            $query->whereDate('fecha_pago', '>=', $fechaDesde)
-                  ->whereDate('fecha_pago', '<=', $fechaHasta);
+            $query->where('fecha_pago', '>=', \Carbon\Carbon::parse($fechaDesde)->startOfDay())
+                ->where('fecha_pago', '<', \Carbon\Carbon::parse($fechaHasta)->addDay()->startOfDay());
         } elseif ($fechaDesde) {
-            $query->whereDate('fecha_pago', '>=', $fechaDesde);
+            $query->where('fecha_pago', '>=', \Carbon\Carbon::parse($fechaDesde)->startOfDay());
         } elseif ($fechaHasta) {
-            $query->whereDate('fecha_pago', '<=', $fechaHasta);
+            $query->where('fecha_pago', '<', \Carbon\Carbon::parse($fechaHasta)->addDay()->startOfDay());
         } else {
-            // APLICAR FILTRO POR DEFECTO DE "HOY" - igual que en ListAbonos
-            $hoy = \Carbon\Carbon::today()->format('Y-m-d');
-            $query->whereDate('fecha_pago', $hoy);
+            $query->where('fecha_pago', '>=', \Carbon\Carbon::today()->startOfDay())
+                ->where('fecha_pago', '<', \Carbon\Carbon::tomorrow()->startOfDay());
         }
-        
-        // Aplicar otros filtros
-        $query->when($this->clienteId ?? request()->query('clienteId'), fn($q) => $q->where('id_cliente', $this->clienteId ?? request()->query('clienteId')))
-              ->when($this->tipoConcepto ?? request()->query('tipoConcepto'), fn($q) => $q->whereHas('conceptosabonos', fn($q2) => 
-                  $q2->where('tipo_concepto', $this->tipoConcepto ?? request()->query('tipoConcepto'))))
-              ->when($rutaId, fn($q) => $q->whereHas('cliente', fn($q2) => 
-                  $q2->where('id_ruta', $rutaId)))
-              ->with(['usuario', 'cliente']);
+
+        $clienteId = $this->clienteId ?? request()->query('clienteId');
+        $tipoConcepto = $this->tipoConcepto ?? request()->query('tipoConcepto');
+
+        $query->when($clienteId, fn($q) => $q->where('id_cliente', $clienteId))
+              ->when($tipoConcepto, fn($q) => $q->whereHas('conceptosabonos', fn($q2) =>
+                  $q2->where('tipo_concepto', $tipoConcepto)))
+              ->when($rutaId, fn($q) => $q->whereHas('cliente', fn($q2) =>
+                  $q2->where('id_ruta', $rutaId)));
               
         return $query;
     }
 
     public function getFooterData()
     {
-        return $this->getFilteredQuery()
+        if ($this->footerDataCache !== null) {
+            return $this->footerDataCache;
+        }
+
+        $this->footerDataCache = $this->getFilteredQuery()
             ->select([
                 'users.id',
                 'users.name',
@@ -82,6 +87,8 @@ public function applyFilters($filters)
             ->join('users', 'abonos.id_usuario', '=', 'users.id')
             ->groupBy('users.id', 'users.name')
             ->get();
+
+        return $this->footerDataCache;
     }
 
     

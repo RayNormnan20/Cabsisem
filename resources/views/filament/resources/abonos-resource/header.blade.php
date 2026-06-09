@@ -290,29 +290,14 @@
     </div>
     <!-- Información del cliente seleccionado -->
     @if(!empty($clienteId))
-    @php
-    $rutaId = session('selected_ruta_id');
-    $cliente = \App\Models\Clientes::withCount(['creditos', 'abonos'])
-    ->where('id_cliente', $clienteId)
-    ->when($rutaId, function($query) use ($rutaId) {
-    return $query->where('id_ruta', $rutaId);
-    })
-    ->first();
-    @endphp
-    @if($cliente)
-    @php
-        $creditoActivo = \App\Models\Creditos::where('id_cliente', $clienteId)
-            ->where('saldo_actual', '>', 0)
-            ->orderByDesc('fecha_credito')
-            ->first();
-    @endphp
+    @if($selectedCliente)
     <div class="bg-white dark:bg-gray-800 p-2.5 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
         <div class="flex flex-col gap-2">
             <div class="flex justify-between items-center md:hidden">
                 <div class="flex items-center gap-2">
-                    <h3 class="text-sm font-bold text-gray-900 dark:text-white truncate max-w-[150px] sm:max-w-none leading-none">{{ $cliente->nombre_completo }}</h3>
-                    <span class="flex h-2 w-2 rounded-full {{ $cliente->activo ? 'bg-green-500' : 'bg-red-500' }}" title="{{ $cliente->activo ? 'Activo' : 'Inactivo' }}"></span>
-                    <span class="text-[10px] font-bold uppercase tracking-tighter {{ $cliente->activo ? 'text-green-600' : 'text-red-600' }} leading-none">ACTIVO</span>
+                    <h3 class="text-sm font-bold text-gray-900 dark:text-white truncate max-w-[150px] sm:max-w-none leading-none">{{ $selectedCliente->nombre_completo }}</h3>
+                    <span class="flex h-2 w-2 rounded-full {{ $selectedCliente->activo ? 'bg-green-500' : 'bg-red-500' }}" title="{{ $selectedCliente->activo ? 'Activo' : 'Inactivo' }}"></span>
+                    <span class="text-[10px] font-bold uppercase tracking-tighter {{ $selectedCliente->activo ? 'text-green-600' : 'text-red-600' }} leading-none">ACTIVO</span>
                 </div>
                 
                 <div class="flex items-center gap-1">
@@ -331,37 +316,37 @@
                 </div>
             </div>
 
-            @if($creditoActivo && !($mostrarCreditos ?? false))
+            @if($selectedCreditoActivo && !($mostrarCreditos ?? false))
             <div class="p-2 bg-gray-50 dark:bg-gray-900/40 rounded-lg border border-gray-100 dark:border-gray-700">
                 <div class="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px]">
                     <div class="flex justify-between items-center border-b border-gray-100 dark:border-gray-800 pb-0.5">
                         <span class="text-gray-500 dark:text-gray-400 font-medium">Fecha Inicio</span>
-                        <span class="text-gray-900 dark:text-gray-100 font-bold">{{ $creditoActivo->fecha_credito->format('d/m/Y') }}</span>
+                        <span class="text-gray-900 dark:text-gray-100 font-bold">{{ $selectedCreditoActivo->fecha_credito->format('d/m/Y') }}</span>
                     </div>
                     <div class="flex justify-between items-center border-b border-gray-100 dark:border-gray-800 pb-0.5">
                         <span class="text-gray-500 dark:text-gray-400 font-medium">Vencimiento</span>
-                        <span class="text-red-600 font-extrabold">{{ $creditoActivo->fecha_vencimiento->format('d/m/Y') }}</span>
+                        <span class="text-red-600 font-extrabold">{{ $selectedCreditoActivo->fecha_vencimiento->format('d/m/Y') }}</span>
                     </div>
                     <div class="flex justify-between items-center border-b border-gray-100 dark:border-gray-800 pb-0.5">
                         <span class="text-gray-500 dark:text-gray-400 font-medium">Días trans.</span>
-                        <span class="bg-red-50 text-red-700 px-1 py-0.5 rounded font-extrabold">{{ now()->startOfDay()->diffInDays($creditoActivo->fecha_credito->startOfDay()) }}</span>
+                        <span class="bg-red-50 text-red-700 px-1 py-0.5 rounded font-extrabold">{{ now()->startOfDay()->diffInDays($selectedCreditoActivo->fecha_credito->startOfDay()) }}</span>
                     </div>
                     <div class="flex justify-between items-center border-b border-gray-100 dark:border-gray-800 pb-0.5">
                         <span class="text-gray-500 dark:text-gray-400 font-medium">Interés</span>
-                        <span class="text-gray-900 dark:text-gray-100 font-bold">{{ number_format($creditoActivo->porcentaje_interes) }}%</span>
+                        <span class="text-gray-900 dark:text-gray-100 font-bold">{{ number_format($selectedCreditoActivo->porcentaje_interes) }}%</span>
                     </div>
                     <div class="flex justify-between items-center border-b border-gray-100 dark:border-gray-800 pb-0.5">
                         <span class="text-gray-500 dark:text-gray-400 font-medium">Capital</span>
-                        <span class="text-gray-900 dark:text-gray-100 font-bold">S/{{ number_format($creditoActivo->valor_credito, 2) }}</span>
+                        <span class="text-gray-900 dark:text-gray-100 font-bold">S/{{ number_format($selectedCreditoActivo->valor_credito, 2) }}</span>
                     </div>
                     <div class="flex justify-between items-center border-b border-gray-100 dark:border-gray-800 pb-0.5">
                         <span class="text-gray-500 dark:text-gray-400 font-medium">Saldo</span>
-                        <span class="text-red-600 font-extrabold">S/{{ number_format($creditoActivo->saldo_actual, 2) }}</span>
+                        <span class="text-red-600 font-extrabold">S/{{ number_format($selectedCreditoActivo->saldo_actual, 2) }}</span>
                     </div>
                     <div class="flex justify-between items-center col-span-2 pt-1">
                         <span class="text-gray-400 dark:text-gray-500 font-bold uppercase text-[9px] tracking-tight">CUOTA DIARIA</span>
                         <span class="text-blue-600 dark:text-blue-400 font-black text-sm">
-                            S/{{ number_format($creditoActivo->es_adicional ? $creditoActivo->porcentaje_interes : $creditoActivo->valor_cuota, 2) }}
+                            S/{{ number_format($selectedCreditoActivo->es_adicional ? $selectedCreditoActivo->porcentaje_interes : $selectedCreditoActivo->valor_cuota, 2) }}
                         </span>
                     </div>
                 </div>

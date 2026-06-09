@@ -232,41 +232,13 @@ class ListAbonos extends ListRecords
 
     protected function getTableQuery(): Builder
     {
-        $query = parent::getTableQuery()
-            ->with(['cliente', 'credito', 'usuario', 'ruta']);
-
-        if (!empty($this->clienteId)) {
-            $query->where('id_cliente', $this->clienteId);
-        }
-
-        $rutaId = $this->getCurrentSelectedRutaId();
-        if (!empty($rutaId)) {
-            $query->whereHas('cliente', function($q) use ($rutaId) {
-                $q->where('id_ruta', $rutaId);
-            });
-        }
-
-        // Filtro por tipo de concepto (Yape - Efectivo)
-        if (!empty($this->tipoConcepto)) {
-            $query->whereHas('conceptosabonos', function($q) {
-                $q->where('tipo_concepto', $this->tipoConcepto);
-            });
-        }
-
-        // Aplicar filtros de fecha
-        if ($this->fechaDesde && $this->fechaHasta) {
-            $query->whereDate('fecha_pago', '>=', $this->fechaDesde)
-                ->whereDate('fecha_pago', '<=', $this->fechaHasta);
-        } elseif ($this->fechaDesde) {
-            $query->whereDate('fecha_pago', '>=', $this->fechaDesde);
-        } elseif ($this->fechaHasta) {
-            $query->whereDate('fecha_pago', '<=', $this->fechaHasta);
-        } else {
-            $hoy = Carbon::today()->format('Y-m-d');
-            $query->whereDate('fecha_pago', $hoy);
-        }
-
-        return $query->orderBy('fecha_pago', 'desc');
+        return $this->buildFilteredAbonosQuery([
+            'cliente',
+            'credito',
+            'usuario',
+            'ruta',
+            'conceptosabonos',
+        ])->orderBy('fecha_pago', 'desc');
     }
 
     protected function getHeader(): View
@@ -275,9 +247,12 @@ class ListAbonos extends ListRecords
         $rutaId = $this->getCurrentSelectedRutaId();
 
         $clientesQuery = \App\Models\Clientes::where('activo', true)
-            ->with(['creditos' => function ($q) {
-                $q->where('saldo_actual', '>', 0);
-            }]);
+            ->select(['id_cliente', 'nombre', 'apellido'])
+            ->withCount([
+                'creditos as creditos_activos_count' => function ($q) {
+                    $q->where('saldo_actual', '>', 0);
+                }
+            ]);
 
         if ($rutaId) {
             $clientesQuery->where('id_ruta', $rutaId);
@@ -286,8 +261,28 @@ class ListAbonos extends ListRecords
         $clientesLista = $clientesQuery->get();
         $clientes = $clientesLista->pluck('nombre_completo', 'id_cliente');
         $clientesActivos = $clientesLista->mapWithKeys(function ($c) {
-            return [$c->id_cliente => $c->creditos->isNotEmpty()];
+            return [$c->id_cliente => ((int) $c->creditos_activos_count) > 0];
         });
+
+        $selectedCliente = null;
+        $selectedCreditoActivo = null;
+
+        if ($this->clienteId) {
+            $selectedCliente = Clientes::query()
+                ->withCount(['creditos', 'abonos'])
+                ->when($rutaId, function (Builder $query) use ($rutaId) {
+                    return $query->where('id_ruta', $rutaId);
+                })
+                ->find($this->clienteId);
+
+            if ($selectedCliente) {
+                $selectedCreditoActivo = Creditos::query()
+                    ->where('id_cliente', $selectedCliente->id_cliente)
+                    ->where('saldo_actual', '>', 0)
+                    ->orderByDesc('fecha_credito')
+                    ->first();
+            }
+        }
 
         return view('filament.resources.abonos-resource.header', [
             'clientes' => $clientes,
@@ -296,7 +291,9 @@ class ListAbonos extends ListRecords
             'fechaDesde' => $this->fechaDesde,
             'fechaHasta' => $this->fechaHasta,
             'clienteId' => $this->clienteId,
-            'cliente' => $this->clienteId ? Clientes::with(['creditos', 'abonos'])->find($this->clienteId) : null,
+            'cliente' => $selectedCliente,
+            'selectedCliente' => $selectedCliente,
+            'selectedCreditoActivo' => $selectedCreditoActivo,
             'tipoConcepto' => $this->tipoConcepto,
             // Pasamos el estado del toggle para que el header decida si mostrar la lista de créditos
             'mostrarCreditos' => $this->mostrarCreditos,
@@ -489,40 +486,7 @@ class ListAbonos extends ListRecords
      */
     public function openComprobanteModal(int $recordId): void
     {
-        // Filtros actuales de la página
-        $clienteId = $this->clienteId;
-        $fechaDesde = $this->fechaDesde;
-        $fechaHasta = $this->fechaHasta;
-        $tipoConcepto = $this->tipoConcepto;
-        $rutaId = $this->getCurrentSelectedRutaId();
-
-        $abonosQuery = Abonos::query()
-            ->with(['cliente', 'usuario', 'conceptosabonos'])
-            ->whereHas('conceptosabonos', function ($q) use ($tipoConcepto) {
-                $q->where('foto_comprobante', '!=', null);
-                if ($tipoConcepto) {
-                    $q->where('tipo_concepto', $tipoConcepto);
-                }
-            });
-
-        if ($clienteId) {
-            $abonosQuery->where('id_cliente', $clienteId);
-        }
-        if ($rutaId) {
-            $abonosQuery->whereHas('cliente', function ($q) use ($rutaId) {
-                $q->where('id_ruta', $rutaId);
-            });
-        }
-        if ($fechaDesde) {
-            $abonosQuery->whereDate('fecha_pago', '>=', $fechaDesde);
-        }
-        if ($fechaHasta) {
-            $abonosQuery->whereDate('fecha_pago', '<=', $fechaHasta);
-        } else {
-            $abonosQuery->whereDate('fecha_pago', \Carbon\Carbon::today()->format('Y-m-d'));
-        }
-
-        $abonosQuery->orderBy('fecha_pago', 'desc');
+        $abonosQuery = $this->buildComprobanteAbonosQuery();
 
         $abonos = $abonosQuery->get()->map(function ($abono) {
             // Determinar nombre Yape
@@ -657,6 +621,92 @@ public function updated($name)
         $filename = 'abonos_' . now()->format('Y-m-d_H-i') . '.xlsx';
 
         return Excel::download(new AbonosExport($query), $filename);
+    }
+
+    public function buildComprobanteAbonosQuery(): Builder
+    {
+        return $this->buildFilteredAbonosQuery([
+            'cliente',
+            'usuario',
+            'conceptosabonos',
+            'yapeCliente',
+        ], function (Builder $query) {
+            $query->whereHas('conceptosabonos', function (Builder $conceptosQuery) {
+                $conceptosQuery->whereNotNull('foto_comprobante');
+
+                if ($this->tipoConcepto) {
+                    $conceptosQuery->where('tipo_concepto', $this->tipoConcepto);
+                }
+            });
+        })->orderBy('fecha_pago', 'desc');
+    }
+
+    protected function buildFilteredAbonosQuery(array $with = [], ?callable $afterFilters = null): Builder
+    {
+        $query = parent::getTableQuery();
+
+        if (! empty($with)) {
+            $query->with($with);
+        }
+
+        $this->applyCommonAbonosFilters($query);
+
+        if ($afterFilters !== null) {
+            $afterFilters($query);
+        }
+
+        return $query;
+    }
+
+    protected function applyCommonAbonosFilters(Builder $query): Builder
+    {
+        if (! empty($this->clienteId)) {
+            $query->where('id_cliente', $this->clienteId);
+        }
+
+        $rutaId = $this->getCurrentSelectedRutaId();
+        if (! empty($rutaId)) {
+            $query->whereHas('cliente', function (Builder $clienteQuery) use ($rutaId) {
+                $clienteQuery->where('id_ruta', $rutaId);
+            });
+        }
+
+        if (! empty($this->tipoConcepto)) {
+            $query->whereHas('conceptosabonos', function (Builder $conceptosQuery) {
+                $conceptosQuery->where('tipo_concepto', $this->tipoConcepto);
+            });
+        }
+
+        $this->applyFechaPagoFilter($query, $this->fechaDesde, $this->fechaHasta);
+
+        return $query;
+    }
+
+    protected function applyFechaPagoFilter(Builder $query, ?string $fechaDesde, ?string $fechaHasta): Builder
+    {
+        if ($fechaDesde && $fechaHasta) {
+            $query->where('fecha_pago', '>=', Carbon::parse($fechaDesde)->startOfDay())
+                ->where('fecha_pago', '<', Carbon::parse($fechaHasta)->addDay()->startOfDay());
+
+            return $query;
+        }
+
+        if ($fechaDesde) {
+            $query->where('fecha_pago', '>=', Carbon::parse($fechaDesde)->startOfDay());
+
+            return $query;
+        }
+
+        if ($fechaHasta) {
+            $query->where('fecha_pago', '<', Carbon::parse($fechaHasta)->addDay()->startOfDay());
+
+            return $query;
+        }
+
+        $query->where('fecha_pago', '>=', Carbon::today()->startOfDay())
+            ->where('fecha_pago', '<', Carbon::tomorrow()->startOfDay());
+
+        return $query;
     }
 
     // --- Watchers de Livewire para restablecer los abonos al cambiar filtros ---
