@@ -85,12 +85,12 @@ class ClientesResource extends Resource
 
 
                             // Campo para Foto 1 (requerida)
-                           FileUpload::make('foto1_path')
+                            FileUpload::make('foto1_path')
                                 ->label('Foto 1 del Cliente')
                                 ->directory('clientes/fotos') // Carpeta donde se guardarán
                                 ->disk('public')
                                 ->image(),
-                                //->required(),
+                            //->required(),
 
                             FileUpload::make('foto2_path')
                                 ->label('Foto 2 del Cliente')
@@ -136,11 +136,11 @@ class ClientesResource extends Resource
 
                             Toggle::make('crear_credito')
                                 ->label('Crear crédito después de guardar')
-                                ->default(fn () => request()->has('crear_credito')
+                                ->default(fn() => request()->has('crear_credito')
                                     ? filter_var(request()->query('crear_credito'), FILTER_VALIDATE_BOOLEAN)
                                     : true)
                                 ->inline(false)
-                                ->visible(fn (string $context) => $context === 'create'),
+                                ->visible(fn(string $context) => $context === 'create'),
 
                         ])->columns(2),
                 ])
@@ -174,26 +174,26 @@ class ClientesResource extends Resource
                 TextColumn::make('celular')
                     ->searchable(),
 
-                 TextColumn::make('fotos')
-                ->label('Fotos')
-                ->formatStateUsing(function ($record) {
-                    $html = '<div class="flex items-center space-x-1">';
+                TextColumn::make('fotos')
+                    ->label('Fotos')
+                    ->formatStateUsing(function ($record) {
+                        $html = '<div class="flex items-center space-x-1">';
 
-                    if ($record->foto1_path) {
-                        $html .= '<img src="'.asset('storage/'.$record->foto1_path).'" class="h-8 w-8 rounded-full object-cover border border-gray-200">';
-                    }
+                        if ($record->foto1_path) {
+                            $html .= '<img src="' . asset('storage/' . $record->foto1_path) . '" class="h-8 w-8 rounded-full object-cover border border-gray-200">';
+                        }
 
-                    if ($record->foto2_path) {
-                        $html .= '<img src="'.asset('storage/'.$record->foto2_path).'" class="h-8 w-8 rounded-full object-cover border border-gray-200">';
-                    }
+                        if ($record->foto2_path) {
+                            $html .= '<img src="' . asset('storage/' . $record->foto2_path) . '" class="h-8 w-8 rounded-full object-cover border border-gray-200">';
+                        }
 
-                    $html .= '</div>';
+                        $html .= '</div>';
 
-                    return empty($record->foto1_path) && empty($record->foto2_path)
-                        ? 'Sin fotos'
-                        : new HtmlString($html);
-                })
-                ->sortable(false),
+                        return empty($record->foto1_path) && empty($record->foto2_path)
+                            ? 'Sin fotos'
+                            : new HtmlString($html);
+                    })
+                    ->sortable(false),
 
                 BadgeColumn::make('activo')
                     ->label('Estado')
@@ -218,12 +218,11 @@ class ClientesResource extends Resource
                 /*
                 ExportAction::make(),
                 */
-                Tables\Actions\Action::make('edit')
+                Tables\Actions\EditAction::make()
                     ->label('')
                     ->icon('heroicon-o-pencil-alt')
                     ->color('primary')
                     ->size('lg')
-                    ->url(fn ($record): string => static::getUrl('edit', ['record' => $record]))
                     ->extraAttributes([
                         'title' => 'Editar',
                         'class' => 'hover:bg-primary-50 rounded-full'
@@ -243,12 +242,12 @@ class ClientesResource extends Resource
                                 ->body("No se puede eliminar el cliente {$record->nombre_completo} porque tiene créditos asignados.")
                                 ->danger()
                                 ->send();
-                            
+
                             // Detener la eliminación y cerrar el modal
                             $action->cancel();
                             return;
                         }
-                        
+
                         // Registrar la actividad ANTES de que el registro sea eliminado
                         \App\Models\LogActividad::registrar(
                             'Clientes', // Tipo de actividad
@@ -273,10 +272,10 @@ class ClientesResource extends Resource
                         'class' => 'hover:bg-danger-50 rounded-full'
                     ]),
 
-                    Tables\Actions\Action::make('view_photos')
+                Tables\Actions\Action::make('view_photos')
                     ->label('')
                     ->icon('heroicon-o-eye')
-                    ->color(fn ($record) => $record->foto1_path || $record->foto2_path ? 'primary' : 'secondary')
+                    ->color(fn($record) => $record->foto1_path || $record->foto2_path ? 'primary' : 'secondary')
                     ->size('sm')
                     ->button()
                     ->modalHeading('Fotos del Cliente')
@@ -285,7 +284,7 @@ class ClientesResource extends Resource
 
                         // Foto 1 si existe
                         if ($record->foto1_path) {
-                            $imageUrl1 = asset('storage/'.$record->foto1_path);
+                            $imageUrl1 = asset('storage/' . $record->foto1_path);
                             $components[] = \Filament\Forms\Components\Card::make()
                                 ->schema([
                                     \Filament\Forms\Components\Placeholder::make('foto1')
@@ -308,7 +307,7 @@ class ClientesResource extends Resource
 
                         // Foto 2 si existe
                         if ($record->foto2_path) {
-                            $imageUrl2 = asset('storage/'.$record->foto2_path);
+                            $imageUrl2 = asset('storage/' . $record->foto2_path);
                             $components[] = \Filament\Forms\Components\Card::make()
                                 ->schema([
                                     \Filament\Forms\Components\Placeholder::make('foto2')
@@ -340,21 +339,21 @@ class ClientesResource extends Resource
                     })
                     ->modalWidth('xl')
                     ->modalButton('Cerrar')
-                    ->hidden(fn ($record) => !$record->foto1_path && !$record->foto2_path)
+                    ->hidden(fn($record) => !$record->foto1_path && !$record->foto2_path)
                     ->extraAttributes([
                         'title' => 'Ver Fotos',
                         'class' => 'hover:bg-success-50 rounded-full'
                     ])
-                ->action(function () {
-                    // Acción vacía necesaria para el modal
-                })
+                    ->action(function () {
+                        // Acción vacía necesaria para el modal
+                    })
             ])
-            
+
             ->bulkActions([
                 // Eliminación masiva deshabilitada por seguridad
                 // La eliminación masiva de clientes está comentada para evitar eliminaciones accidentales
                 // Si se necesita habilitar en el futuro, descomentar el código siguiente:
-                
+
                 /*
                 Tables\Actions\DeleteBulkAction::make()
                     ->before(function ($records, $action) {
@@ -367,13 +366,13 @@ class ClientesResource extends Resource
                                     ->body("No se puede eliminar el cliente {$cliente->nombre_completo} porque tiene créditos asignados.")
                                     ->danger()
                                     ->send();
-                                
+
                                 // Detener la acción y cerrar el modal
                                 $action->cancel();
                                 return;
                             }
                         }
-                        
+
                         // Registrar la actividad para cada cliente que será eliminado
                         foreach ($records as $cliente) {
                             \App\Models\LogActividad::registrar(
@@ -397,8 +396,7 @@ class ClientesResource extends Resource
                             ->success()
                             ->send();
                     }),
-                */
-            ]);
+                */]);
     }
 
 
@@ -408,7 +406,7 @@ class ClientesResource extends Resource
         return [
             'index' => Pages\ListClientes::route('/'),
             'create' => Pages\CreateClientes::route('/create'),
-         //   'view' => Pages\ViewClientes::route('/{record}'),
+            //   'view' => Pages\ViewClientes::route('/{record}'),
             'edit' => Pages\EditClientes::route('/{record}/edit'),
         ];
     }
