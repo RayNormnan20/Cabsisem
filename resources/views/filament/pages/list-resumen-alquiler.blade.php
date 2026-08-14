@@ -832,9 +832,27 @@
                                         \Carbon\Carbon::parse($detalle['fecha_pago'])->format('Y'));
                                         $mesTexto = ucfirst(\Carbon\Carbon::createFromDate($anoNumero, $mesNumero,
                                         1)->locale('es')->translatedFormat('F Y'));
+                                        $metodoPagoDetalle = strtolower(trim((string) ($detalle['metodo_pago'] ?? '')));
+                                        $metodoPagoVisible = match ($metodoPagoDetalle) {
+                                            'yape' => 'Yape',
+                                            'efectivo' => 'Efectivo',
+                                            default => $metodoPagoDetalle !== '' ? ucfirst($metodoPagoDetalle) : null,
+                                        };
                                         @endphp
                                         {{ $mesTexto }}
                                     </span>
+                                </div>
+                                <div class="pago-info">
+                                    @php
+                                        $metodoPagoDetalleMobile = strtolower(trim((string) ($detalle['metodo_pago'] ?? '')));
+                                        $metodoPagoVisibleMobile = match ($metodoPagoDetalleMobile) {
+                                            'yape' => 'Yape',
+                                            'efectivo' => 'Efectivo',
+                                            default => $metodoPagoDetalleMobile !== '' ? ucfirst($metodoPagoDetalleMobile) : 'N/A',
+                                        };
+                                    @endphp
+                                    <span class="pago-label">Pago:</span>
+                                    <span class="pago-value">{{ $metodoPagoVisibleMobile }}</span>
                                 </div>
                                 <div class="pago-info">
                                     <span class="pago-label">Cobrador:</span>
@@ -957,6 +975,10 @@
                                     </th>
                                     <th
                                         class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                                        PAGO
+                                    </th>
+                                    <th
+                                        class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                                         FOTOS PAGO
                                     </th>
                                     <th
@@ -970,7 +992,7 @@
                                 @forelse($this->detallesPagos as $detalle)
                                 <tr class="hover:bg-gray-50 dark:hover:bg-gray-800">
                                     <td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white">
-                                        Abono {{ $loop->iteration }}
+                                        {{ $loop->iteration }}
                                     </td>
                                     <td
                                         class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white">
@@ -992,7 +1014,7 @@
                                         class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white">
                                         S/ {{ number_format($detalle['monto_pagado'], 2) }}
                                     </td>
-                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
+                                    <td class="px-6 py-4 text-sm text-gray-900 dark:text-white">
                                         @php
                                         $mesNumero = (int) ($detalle['mes_correspondiente'] ??
                                         \Carbon\Carbon::parse($detalle['fecha_pago'])->format('n'));
@@ -1000,8 +1022,17 @@
                                         \Carbon\Carbon::parse($detalle['fecha_pago'])->format('Y'));
                                         $mesTexto = ucfirst(\Carbon\Carbon::createFromDate($anoNumero, $mesNumero,
                                         1)->locale('es')->translatedFormat('F Y'));
+                                        $metodoPagoDetalle = strtolower(trim((string) ($detalle['metodo_pago'] ?? '')));
+                                        $metodoPagoVisible = match ($metodoPagoDetalle) {
+                                            'yape' => 'Yape',
+                                            'efectivo' => 'Efectivo',
+                                            default => $metodoPagoDetalle !== '' ? ucfirst($metodoPagoDetalle) : null,
+                                        };
                                         @endphp
                                         {{ $mesTexto }}
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white">
+                                        {{ $metodoPagoVisible ?? 'N/A' }}
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
                                         <div class="flex items-center space-x-1">
@@ -1067,7 +1098,7 @@
                                 </tr>
                                 @empty
                                 <tr>
-                                    <td colspan="8"
+                                    <td colspan="9"
                                         class="px-6 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
                                         No hay pagos registrados para la selección actual
                                     </td>
@@ -1083,12 +1114,12 @@
                                         class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white">
                                         S/ {{ number_format(collect($this->detallesPagos)->sum('monto_pagado'), 2) }}
                                     </td>
-                                    <td colspan="3" class="px-6 py-4"></td>
+                                    <td colspan="4" class="px-6 py-4"></td>
                                 </tr>
                                 @endif
                                 @else
                                 <tr>
-                                    <td colspan="8"
+                                    <td colspan="9"
                                         class="px-6 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
                                         Selecciona un edificio y departamento para ver los detalles
                                     </td>
