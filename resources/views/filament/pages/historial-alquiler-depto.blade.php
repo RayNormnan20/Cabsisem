@@ -58,7 +58,17 @@
                                 {{ number_format($alquiler->precio_mensual, 2) }}</td>
                             <td class="px-4 py-2 text-sm text-gray-900 dark:text-gray-300 text-right">
                                 <div class="flex justify-end gap-2">
-                                    @if($alquiler->estado_alquiler !== 'finalizado' && auth()->user()?->can('Actualizar Alquiler'))
+                                    @php
+                                        $puedeEditarAlquiler = auth()->user()?->can('Actualizar Alquiler')
+                                            && (
+                                                $alquiler->estado_alquiler !== 'finalizado'
+                                                || (
+                                                    $alquiler->esUltimoDelDepartamento()
+                                                    && !$alquiler->tieneOtroActivoEnDepartamento()
+                                                )
+                                            );
+                                    @endphp
+                                    @if($puedeEditarAlquiler)
                                         <form method="POST" action="{{ route('alquileres.edit-from-historial', ['record' => $alquiler->id_alquiler]) }}" class="inline">
                                             @csrf
                                             <input type="hidden" name="return_url" value="{{ $this->returnUrl }}?alquilerId={{ $alquiler->id_alquiler }}">
