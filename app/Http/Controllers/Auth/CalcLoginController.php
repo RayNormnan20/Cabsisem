@@ -86,8 +86,9 @@ class CalcLoginController extends Controller
 
             $password = $request->input('password');
 
-            // Buscar cualquier usuario que tenga esta contraseña válida
-            $user = $this->findUserByPassword($password);
+            // Validar contraseña SÓLO contra el usuario del celular guardado ese día.
+            // Si la contraseña pertenece a OTRO usuario (Cristian, etc.), se rechaza.
+            $user = $this->findUserByPassword($request, $password);
 
             if ($user) {
                 Auth::login($user);
@@ -168,14 +169,43 @@ class CalcLoginController extends Controller
     }
 
     /**
-     * Buscar cualquier usuario que tenga la contraseña válida
+     * Buscar el usuario por contraseña, PERO restringido al celular guardado en sesión.
+     *
+     * REGLA DE SEGURIDAD (fundamental):
+     *   Si ya hay un daily_login_phone en sesión (celular del usuario que hizo
+     *   login-normal esa mañana), la contraseña SÓLO se valida contra ESE usuario.
+     *   Si la contraseña es de OTRO usuario (por más que coincida), NO se acepta
+     *   y se retorna null (login rechazado como "contraseña incorrecta").
+     *   Esto evita que dos cobradores compartan contraseña y se mezclen sesiones.
      */
-    private function findUserByPassword(string $password): ?User
+    private function findUserByPassword(Request $request, string $password): ?User
     {
-        // Obtener todos los usuarios activos
-        $users = User::all();
+        $storedPhone = $request->session()->get('daily_login_phone');
 
-        // Buscar el primer usuario que tenga esta contraseña válida
+        if ($storedPhone) {
+            // 1) Identificar el usuario CORRECTO según el celular del día
+            $expectedUser = User::where('celular', $storedPhone)->first();
+
+            if (!$expectedUser) {
+                // El celular almacenado ya no coincide con ningún usuario
+                return null;
+            }
+
+            // 2) SÓLO validar la contraseña CONTRA ESE usuario, NO contra toda la BD
+            if (Hash::check($password, $expectedUser->password)) {
+                return $expectedUser;
+            }
+
+            // 3) Si no coincide, YA NO busca más en otros usuarios.
+            //    Si Dac escribe por error la contraseña de Cristian,
+            //    la contraseña valdría para Cristian PERO NO es el usuario
+            //    del celular 2525 => se rechaza.
+            return null;
+        }
+
+        // Fallback: sólo cuando NO hay daily_login_phone en sesión
+        // (ej: primera vez del día, o LOGIN_PASSWORD_ONLY activo).
+        $users = User::all();
         foreach ($users as $user) {
             if (Hash::check($password, $user->password)) {
                 return $user;
@@ -229,7 +259,8 @@ class CalcLoginController extends Controller
         $request->session()->put('selected_ruta_id', $rutaId);
         $request->session()->put('selected_ruta_name', $rutaName);
 
-        // Opcional: marcar inicialización para coherencia con EnsureSelectedRoute
-        $request->session()->put('selected_route_initialized_for_user', $user->id);
+        // Marcar inicialización para coherencia con EnsureSelectedRoute
+        // ¡IMPORTANTE! Debe coincidir EXACTAMENTE con $initializedKey en EnsureSelectedRoute
+        $request->session()->put('route_initialized_for_user', $user->id);
     }
 }
