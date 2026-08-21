@@ -580,6 +580,11 @@ class AbonosResource extends Resource
                     ->dateTime('d/m/Y H:i')
                     ->sortable(),
 
+                TextColumn::make('segunda_fecha')
+                    ->label('2da. Fecha')
+                    ->date('d/m/Y')
+                    ->sortable(),
+
                 TextColumn::make('usuario.name')
                     ->label('Usuario'),
 
