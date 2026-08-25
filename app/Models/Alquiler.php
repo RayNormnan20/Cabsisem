@@ -28,6 +28,7 @@ class Alquiler extends Model
         'estado_alquiler', // activo, finalizado, suspendido
         'tipo_alquiler',
         'observaciones',
+        'documento_formal_path', // Ruta del documento formal (PDF o imagen)
         'contrato_path', // Ruta del archivo del contrato
         'imagen_1_path', // Imagen opcional 1
         'imagen_2_path', // Imagen opcional 2
@@ -74,6 +75,30 @@ class Alquiler extends Model
     public function getContratoUrlAttribute()
     {
         return $this->contrato_path ? asset('storage/' . $this->contrato_path) : null;
+    }
+
+    public function getDocumentoFormalUrlAttribute()
+    {
+        return $this->documento_formal_path ? asset('storage/' . $this->documento_formal_path) : null;
+    }
+
+    public function getDocumentoFormalExtensionAttribute(): ?string
+    {
+        if (!$this->documento_formal_path) {
+            return null;
+        }
+
+        return strtolower((string) pathinfo($this->documento_formal_path, PATHINFO_EXTENSION));
+    }
+
+    public function documentoFormalEsPdf(): bool
+    {
+        return $this->documento_formal_extension === 'pdf';
+    }
+
+    public function documentoFormalEsImagen(): bool
+    {
+        return in_array($this->documento_formal_extension, ['jpg', 'jpeg', 'png', 'webp'], true);
     }
 
     public function getVideoUrlAttribute()

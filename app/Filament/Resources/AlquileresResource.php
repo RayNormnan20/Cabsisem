@@ -25,6 +25,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\Filter;
 use Filament\Notifications\Notification;
+use Illuminate\Support\HtmlString;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Carbon\Carbon;
@@ -84,8 +85,7 @@ class AlquileresResource extends Resource
                                 })
                                 ->required()
                                 ->searchable()
-                                ->preload()
-                                ->columnSpanFull(),
+                                ->preload(),
 
                             Select::make('id_cliente_alquiler')
                                 ->label('Inquilino')
@@ -111,8 +111,7 @@ class AlquileresResource extends Resource
                                 ->required()
                                 ->searchable()
                                 ->preload()
-                                ->helperText('Solo se muestran clientes que no tienen alquileres activos')
-                                ->columnSpanFull(),
+                                ->helperText('Solo se muestran clientes que no tienen alquileres activos'),
 
                             Select::make('tipo_alquiler')
                                 ->label('Tipo de Alquiler')
@@ -121,6 +120,7 @@ class AlquileresResource extends Resource
                                     0 => 'No formal',
                                 ])
                                 ->default(1)
+                                ->reactive()
                                 ->placeholder('---'),
 
                             Select::make('estado_alquiler')
@@ -132,6 +132,14 @@ class AlquileresResource extends Resource
                                 ])
                                 ->default('activo')
                                 ->required(),
+                                FileUpload::make('documento_formal_path')
+                                ->label('Documento Formal (PDF o imagen)')
+                                ->acceptedFileTypes(['application/pdf', 'image/jpeg', 'image/png', 'image/jpg', 'image/webp'])
+                                ->directory('alquileres/documentos-formales')
+                                ->maxSize(10240) // 10MB
+                                ->helperText('Se muestra solo si el alquiler es formal. Puedes subir un PDF o una imagen del documento formal.')
+                                ->visible(fn (callable $get) => (int) ($get('tipo_alquiler') ?? 0) === 1)
+                                ->columnSpanFull(),
                         ])->columns(2),
 
                     Section::make('Fechas y Pagos')
@@ -165,6 +173,7 @@ class AlquileresResource extends Resource
                                 ->required()
                                 ->default(now()->addMonth()),
 
+                            /*
                             TextInput::make('dia_pago')
                                 ->label('Día de Pago del Mes')
                                 ->numeric()
@@ -172,6 +181,7 @@ class AlquileresResource extends Resource
                                 ->maxValue(31)
                                 ->default(1)
                                 ->required(),
+                                */
                         ])->columns(2),
 
                     Section::make('Abono de Garantía')
@@ -594,6 +604,53 @@ class AlquileresResource extends Resource
                         return (bool) $cache[$key];
                     }),
                 // Tables\Actions\ViewAction::make(), // Comentado para ocultar el botón View
+
+                Tables\Actions\Action::make('view_documento')
+                    ->label('')
+                    ->icon('heroicon-o-document-text')
+                    ->color(fn ($record) => $record->documento_formal_path ? 'primary' : 'gray')
+                    ->size('sm')
+                    ->button()
+                    ->modalHeading('Documento Formal')
+                    ->modalContent(function ($record) {
+                        if (empty($record->documento_formal_path)) {
+                            return new HtmlString('<p class="text-center text-gray-500">No hay documento formal registrado</p>');
+                        }
+
+                        $documentUrl = asset('storage/' . $record->documento_formal_path);
+
+                        if ($record->documentoFormalEsImagen()) {
+                            return new HtmlString(
+                                '<div class="space-y-3">'
+                                . '<p class="text-sm text-gray-500">Documento registrado como imagen.</p>'
+                                . '<div class="flex justify-center">'
+                                . '<img src="' . $documentUrl . '" class="rounded-lg max-h-[70vh] max-w-full object-contain border shadow-sm" alt="Documento formal">'
+                                . '</div>'
+                                . '<div class="flex justify-center">'
+                                . '<a href="' . $documentUrl . '" target="_blank" class="inline-flex items-center rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white">Abrir imagen</a>'
+                                . '</div>'
+                                . '</div>'
+                            );
+                        }
+
+                        return new HtmlString(
+                            '<div class="space-y-3">'
+                            . '<p class="text-sm text-gray-500">Documento registrado como PDF.</p>'
+                            . '<div class="overflow-hidden rounded-lg border">'
+                            . '<iframe src="' . $documentUrl . '" class="h-[70vh] w-full" title="Documento formal"></iframe>'
+                            . '</div>'
+                            . '<div class="flex justify-center">'
+                            . '<a href="' . $documentUrl . '" target="_blank" class="inline-flex items-center rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white">Abrir PDF</a>'
+                            . '</div>'
+                            . '</div>'
+                        );
+                    })
+                    ->modalWidth('5xl')
+                    ->modalButton('Cerrar')
+                    ->action(function () {
+                        // El contenido se muestra en modal.
+                    })
+                    ->tooltip('Ver Documento Formal'),
 
                 Tables\Actions\Action::make('view_imagenes')
                     ->label('')
