@@ -999,7 +999,6 @@ class CreatePagosAlquiler extends CreateRecord
     private function loadPagosMensuales($alquiler)
     {
         $fechaInicio = Carbon::parse($alquiler->fecha_inicio);
-        $realFechaInicio = Carbon::parse($alquiler->fecha_inicio);
         $fechaActual = Carbon::now();
         $fechaFin = $alquiler->fecha_fin ? Carbon::parse($alquiler->fecha_fin) : null;
         $pagosMensuales = [];
@@ -1030,25 +1029,8 @@ class CreatePagosAlquiler extends CreateRecord
                 $abonosDelMes += $montoActual;
             }
 
-            // Calcular total prorrateado del mes (base 30 días) y tope
-            $totalDelMes = (float) $alquiler->precio_mensual;
-            $diasBase = 30;
-            $esPrimerMes = $fechaMes->isSameMonth($realFechaInicio);
-            $esUltimoMes = $fechaFin && $fechaMes->isSameMonth($fechaFin);
-
-            if ($esPrimerMes) {
-                $diaInicio = $realFechaInicio->day;
-                $diasCobrar = max(0, $diasBase - ($diaInicio - 1));
-                $totalDelMes = round(($alquiler->precio_mensual / $diasBase) * $diasCobrar, 2);
-            } elseif ($esUltimoMes) {
-                $diaFin = $fechaFin->day;
-                $diasCobrar = min($diaFin, $diasBase);
-                $totalDelMes = round(($alquiler->precio_mensual / $diasBase) * $diasCobrar, 2);
-            } elseif ($fechaMes->isSameMonth(Carbon::now())) {
-                $diasTranscurridos = Carbon::now()->day;
-                $totalDelMes = round(($alquiler->precio_mensual / $diasBase) * $diasTranscurridos, 2);
-            }
-            $totalDelMes = min($totalDelMes, (float) $alquiler->precio_mensual);
+            // Calcular total prorrateado del mes con la regla de 30 días.
+            $totalDelMes = $alquiler->calcularTotalProgramadoDelMes($fechaMes);
 
             // Determinar estado comparando contra el total prorrateado
             $estado = 'PENDIENTE';

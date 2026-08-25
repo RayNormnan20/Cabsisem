@@ -559,26 +559,7 @@ class ReportesCristian extends Page implements HasForms
                             ->where('tipo_pago', 'alquiler')
                             ->sum('monto_pagado');
 
-                        $diasBase = 30;
-                        $totalDelMes = (float) $precioMensual;
-
-                        $esPrimerMes = $cursorMes->isSameMonth($realFechaInicio);
-                        $esUltimoMes = $fechaFinAlquiler && $cursorMes->isSameMonth($fechaFinAlquiler);
-
-                        if ($esPrimerMes) {
-                            $diaInicio = $realFechaInicio->day;
-                            $diasCobrar = max(0, $diasBase - ($diaInicio - 1));
-                            $totalDelMes = round(($precioMensual / $diasBase) * $diasCobrar, 2);
-                        } elseif ($esUltimoMes) {
-                            $diaFin = $fechaFinAlquiler->day;
-                            $diasCobrar = min($diaFin, $diasBase);
-                            $totalDelMes = round(($precioMensual / $diasBase) * $diasCobrar, 2);
-                        } elseif ($cursorMes->isSameMonth(Carbon::now())) {
-                            $diasTranscurridos = Carbon::now()->day;
-                            $totalDelMes = round(($precioMensual / $diasBase) * $diasTranscurridos, 2);
-                        }
-                        // Asegurar que nunca supere el precio mensual
-                        $totalDelMes = min($totalDelMes, (float) $precioMensual);
+                        $totalDelMes = $alquiler->calcularTotalProgramadoDelMes($cursorMes);
 
                         // Deuda del mes considerando el prorrateo del mes actual
                         $deudaMes = max($totalDelMes - $pagadoMes, 0);

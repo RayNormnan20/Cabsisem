@@ -261,7 +261,6 @@ class ListResumenAlquiler extends ListRecords
     private function loadPagosMensuales($alquiler)
     {
         $fechaInicio = Carbon::parse($alquiler->fecha_inicio);
-        $realFechaInicio = Carbon::parse($alquiler->fecha_inicio);
         $fechaActual = Carbon::now();
         $fechaFin = $alquiler->fecha_fin ? Carbon::parse($alquiler->fecha_fin) : null;
         $pagosMensuales = [];
@@ -294,24 +293,7 @@ class ListResumenAlquiler extends ListRecords
             // para considerar primer/último mes y mes actual
             if ($abonosDelMes > 0) {
                 // Determinar total prorrateado del mes antes de evaluar el estado
-                $totalDelMesTmp = (float) $alquiler->precio_mensual;
-                $diasBaseTmp = 30;
-                $esPrimerMesTmp = $fechaMes->isSameMonth($realFechaInicio);
-                $esUltimoMesTmp = $fechaFin && $fechaMes->isSameMonth($fechaFin);
-
-                if ($esPrimerMesTmp) {
-                    $diaInicioTmp = $realFechaInicio->day;
-                    $diasCobrarTmp = max(0, $diasBaseTmp - ($diaInicioTmp - 1));
-                    $totalDelMesTmp = round(($alquiler->precio_mensual / $diasBaseTmp) * $diasCobrarTmp, 2);
-                } elseif ($esUltimoMesTmp) {
-                    $diaFinTmp = $fechaFin->day;
-                    $diasCobrarTmp = min($diaFinTmp, $diasBaseTmp);
-                    $totalDelMesTmp = round(($alquiler->precio_mensual / $diasBaseTmp) * $diasCobrarTmp, 2);
-                } elseif ($fechaMes->isSameMonth(Carbon::now())) {
-                    $diasTranscurridosTmp = Carbon::now()->day;
-                    $totalDelMesTmp = round(($alquiler->precio_mensual / $diasBaseTmp) * $diasTranscurridosTmp, 2);
-                }
-                $totalDelMesTmp = min($totalDelMesTmp, (float) $alquiler->precio_mensual);
+                $totalDelMesTmp = $alquiler->calcularTotalProgramadoDelMes($fechaMes);
 
                 if ($abonosDelMes >= $totalDelMesTmp) {
                     $estado = 'CANCELADO';
@@ -323,25 +305,7 @@ class ListResumenAlquiler extends ListRecords
                 $estado = 'DEUDA PENDIENTE';
             }
 
-            $totalDelMes = (float) $alquiler->precio_mensual;
-            $diasBase = 30;
-            $esPrimerMes = $fechaMes->isSameMonth($realFechaInicio);
-            $esUltimoMes = $fechaFin && $fechaMes->isSameMonth($fechaFin);
-
-            if ($esPrimerMes) {
-                $diaInicio = $realFechaInicio->day;
-                $diasCobrar = max(0, $diasBase - ($diaInicio - 1));
-                $totalDelMes = round(($alquiler->precio_mensual / $diasBase) * $diasCobrar, 2);
-            } elseif ($esUltimoMes) {
-                $diaFin = $fechaFin->day;
-                $diasCobrar = min($diaFin, $diasBase);
-                $totalDelMes = round(($alquiler->precio_mensual / $diasBase) * $diasCobrar, 2);
-            } elseif ($fechaMes->isSameMonth(Carbon::now())) {
-                $diasTranscurridos = Carbon::now()->day;
-                $totalDelMes = round(($alquiler->precio_mensual / $diasBase) * $diasTranscurridos, 2);
-            }
-            // Asegurar que nunca supere el precio mensual
-            $totalDelMes = min($totalDelMes, (float) $alquiler->precio_mensual);
+            $totalDelMes = $alquiler->calcularTotalProgramadoDelMes($fechaMes);
 
             $clienteNombre = 'Cliente';
             if ($alquiler && $alquiler->inquilino) {

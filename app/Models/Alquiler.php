@@ -134,11 +134,42 @@ class Alquiler extends Model
         return !$this->tieneAlquilerPosteriorEnDepartamento();
     }
 
+    public function calcularTotalProgramadoDelMes(Carbon $fechaMes, ?Carbon $fechaReferencia = null): float
+    {
+        $precioMensual = (float) ($this->precio_mensual ?? 0);
+        $fechaInicio = $this->fecha_inicio ? Carbon::parse($this->fecha_inicio) : null;
+
+        if (!$fechaInicio || $precioMensual <= 0) {
+            return 0.0;
+        }
+
+        $fechaReferencia = ($fechaReferencia ?? Carbon::now())->copy();
+        $fechaFin = $this->fecha_fin ? Carbon::parse($this->fecha_fin) : null;
+        $mesEvaluado = $fechaMes->copy()->startOfMonth();
+        $diasBase = 30;
+        $totalDelMes = $precioMensual;
+
+        if ($mesEvaluado->isSameMonth($fechaInicio)) {
+            // El primer mes solo debe considerar 30 días y no contar el mismo día de inicio.
+            $diaInicio = min(max((int) $fechaInicio->day, 1), $diasBase);
+            $diasCobrar = max(0, $diasBase - $diaInicio);
+            $totalDelMes = round(($precioMensual / $diasBase) * $diasCobrar, 2);
+        } elseif ($fechaFin && $mesEvaluado->isSameMonth($fechaFin)) {
+            $diaFin = min(max((int) $fechaFin->day, 1), $diasBase);
+            $diasCobrar = $diaFin;
+            $totalDelMes = round(($precioMensual / $diasBase) * $diasCobrar, 2);
+        } elseif ($mesEvaluado->isSameMonth($fechaReferencia)) {
+            $diasTranscurridos = min(max((int) $fechaReferencia->day, 1), $diasBase);
+            $totalDelMes = round(($precioMensual / $diasBase) * $diasTranscurridos, 2);
+        }
+
+        return round(min(max($totalDelMes, 0), $precioMensual), 2);
+    }
+
     // Método para calcular la deuda total acumulada
     public function getDeudaTotalAttribute()
     {
         $fechaInicio = Carbon::parse($this->fecha_inicio);
-        $realFechaInicio = Carbon::parse($this->fecha_inicio);
         $fechaActual = Carbon::now();
         $fechaFin = $this->fecha_fin ? Carbon::parse($this->fecha_fin) : null;
 
@@ -146,7 +177,6 @@ class Alquiler extends Model
         $cursorMes = $fechaInicio->copy()->startOfMonth();
 
         $totalDeuda = 0;
-        $diasBase = 30;
 
         while ($cursorMes->lte($fechaLimite->copy()->startOfMonth())) {
             $abonosDelMes = (float) $this->pagos()
@@ -155,25 +185,7 @@ class Alquiler extends Model
                 ->where('tipo_pago', 'alquiler')
                 ->sum('monto_pagado');
 
-            $totalDelMes = (float) $this->precio_mensual;
-
-            $esPrimerMes = $cursorMes->isSameMonth($realFechaInicio);
-            $esUltimoMes = $fechaFin && $cursorMes->isSameMonth($fechaFin);
-
-            if ($esPrimerMes) {
-                $diaInicio = $realFechaInicio->day;
-                $diasCobrar = max(0, $diasBase - ($diaInicio - 1));
-                $totalDelMes = round(($this->precio_mensual / $diasBase) * $diasCobrar, 2);
-            } elseif ($esUltimoMes) {
-                $diaFin = $fechaFin->day;
-                $diasCobrar = min($diaFin, $diasBase);
-                $totalDelMes = round(($this->precio_mensual / $diasBase) * $diasCobrar, 2);
-            } elseif ($cursorMes->isSameMonth(Carbon::now())) {
-                $diasTranscurridos = Carbon::now()->day;
-                $totalDelMes = round(($this->precio_mensual / $diasBase) * $diasTranscurridos, 2);
-            }
-
-            $totalDelMes = min($totalDelMes, (float) $this->precio_mensual);
+            $totalDelMes = $this->calcularTotalProgramadoDelMes($cursorMes, $fechaActual);
             $deudaMes = max(0, $totalDelMes - $abonosDelMes);
             $totalDeuda += $deudaMes;
 
