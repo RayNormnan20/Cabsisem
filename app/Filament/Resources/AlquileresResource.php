@@ -121,6 +121,11 @@ class AlquileresResource extends Resource
                                 ])
                                 ->default(1)
                                 ->reactive()
+                                ->afterStateUpdated(function (callable $set, $state): void {
+                                    $esFormal = (int) ($state ?? 0) === 1;
+                                    $set('aplica_impuesto_formal', $esFormal);
+                                    $set('porcentaje_impuesto_formal', $esFormal ? 5 : 0);
+                                })
                                 ->placeholder('---'),
 
                             Select::make('estado_alquiler')
@@ -132,6 +137,23 @@ class AlquileresResource extends Resource
                                 ])
                                 ->default('activo')
                                 ->required(),
+
+                                Toggle::make('aplica_impuesto_formal')
+                                ->label('Aplicar impuesto formal')
+                                ->default(true)
+                                ->visible(fn (callable $get) => (int) ($get('tipo_alquiler') ?? 0) === 1)
+                                ->helperText('Activa el impuesto del alquiler formal.'),
+
+                            TextInput::make('porcentaje_impuesto_formal')
+                                ->label('Impuesto Formal (%)')
+                                ->numeric()
+                                ->step(0.01)
+                                ->minValue(0)
+                                ->default(5)
+                                ->visible(fn (callable $get) => (int) ($get('tipo_alquiler') ?? 0) === 1)
+                                ->required(fn (callable $get) => (int) ($get('tipo_alquiler') ?? 0) === 1 && (bool) ($get('aplica_impuesto_formal') ?? false)),
+
+                                
                                 FileUpload::make('documento_formal_path')
                                 ->label('Documento Formal (PDF o imagen)')
                                 ->acceptedFileTypes(['application/pdf', 'image/jpeg', 'image/png', 'image/jpg', 'image/webp'])
@@ -140,6 +162,7 @@ class AlquileresResource extends Resource
                                 ->helperText('Se muestra solo si el alquiler es formal. Puedes subir un PDF o una imagen del documento formal.')
                                 ->visible(fn (callable $get) => (int) ($get('tipo_alquiler') ?? 0) === 1)
                                 ->columnSpanFull(),
+
                         ])->columns(2),
 
                     Section::make('Fechas y Pagos')
@@ -149,9 +172,11 @@ class AlquileresResource extends Resource
                                 ->required()
                                 ->default(now()),
 
+                            /*
                             DatePicker::make('fecha_fin')
                                 ->label('Fecha de Fin')
                                 ->after('fecha_inicio'),
+                            */
 
                             TextInput::make('precio_mensual')
                                 ->label('Precio Mensual')
@@ -168,10 +193,25 @@ class AlquileresResource extends Resource
                                 ->minValue(0),
                                // ->prefix('$'),
 
+                            /*
                             DatePicker::make('fecha_proximo_pago')
                                 ->label('Fecha Próximo Pago')
                                 ->required()
                                 ->default(now()->addMonth()),
+                            */
+
+                            TextInput::make('impuesto_aplica_desde')
+                                ->label('Aplicar impuesto desde')
+                                ->type('month')
+                                ->helperText('Elige el mes desde el que aplica.')
+                                ->visible(fn (callable $get) => (int) ($get('tipo_alquiler') ?? 0) === 1 && (bool) ($get('aplica_impuesto_formal') ?? false)),
+
+                            TextInput::make('vigencia_cambios_desde')
+                                ->label('Aplicar cambios de monto/impuesto desde')
+                                ->type('month')
+                                ->dehydrated(false)
+                                ->helperText('Solo se tomará el mes y año. Úsalo al editar para que el nuevo monto afecte meses nuevos o el mes que elijas.')
+                                ->visible(fn ($record) => $record !== null),
 
                             /*
                             TextInput::make('dia_pago')

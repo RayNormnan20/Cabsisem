@@ -168,10 +168,16 @@
                             <td class="px-4 py-2 text-sm text-gray-900 dark:text-gray-300">
                                 @php
                                 $tipo = (string) ($pago['tipo_pago'] ?? 'alquiler');
-                                $tipoLabel = $tipo === 'garantia' ? 'Garantía' : 'Alquiler';
-                                $tipoClass = $tipo === 'garantia'
-                                    ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400'
-                                    : 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400';
+                                $tipoLabel = match ($tipo) {
+                                    'garantia' => 'Garantía',
+                                    'impuesto' => 'Impuesto',
+                                    default => 'Alquiler',
+                                };
+                                $tipoClass = match ($tipo) {
+                                    'garantia' => 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400',
+                                    'impuesto' => 'bg-rose-100 text-rose-800 dark:bg-rose-900/30 dark:text-rose-400',
+                                    default => 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
+                                };
                                 @endphp
                                 <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium {{ $tipoClass }}">
                                     {{ $tipoLabel }}

@@ -32,6 +32,9 @@ class AlquilerProrrateoTest extends TestCase
             $table->integer('dia_pago')->nullable();
             $table->string('estado_alquiler')->nullable();
             $table->integer('tipo_alquiler')->nullable();
+            $table->boolean('aplica_impuesto_formal')->default(false);
+            $table->decimal('porcentaje_impuesto_formal', 5, 2)->default(0);
+            $table->date('impuesto_aplica_desde')->nullable();
             $table->text('observaciones')->nullable();
             $table->string('contrato_path')->nullable();
             $table->string('imagen_1_path')->nullable();
@@ -40,6 +43,16 @@ class AlquilerProrrateoTest extends TestCase
             $table->string('video_path')->nullable();
             $table->integer('id_usuario_creador')->nullable();
             $table->timestamp('deleted_at')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('alquiler_configuraciones', function (Blueprint $table) {
+            $table->increments('id_alquiler_configuracion');
+            $table->integer('id_alquiler');
+            $table->date('vigencia_desde');
+            $table->decimal('precio_mensual', 10, 2)->default(0);
+            $table->boolean('aplica_impuesto')->default(false);
+            $table->decimal('porcentaje_impuesto', 5, 2)->default(0);
             $table->timestamps();
         });
 
@@ -118,5 +131,84 @@ class AlquilerProrrateoTest extends TestCase
         $alquiler = Alquiler::query()->findOrFail(2);
 
         $this->assertSame(600.0, (float) $alquiler->deuda_total);
+    }
+
+    public function test_el_impuesto_formal_se_calcula_sobre_el_prorrateo_y_se_cobra_un_mes_despues(): void
+    {
+        Carbon::setTestNow('2026-02-20 10:00:00');
+
+        DB::table('alquileres')->insert([
+            'id_alquiler' => 3,
+            'fecha_inicio' => '2026-01-15',
+            'precio_mensual' => 1000,
+            'estado_alquiler' => 'activo',
+            'tipo_alquiler' => 1,
+            'aplica_impuesto_formal' => 1,
+            'porcentaje_impuesto_formal' => 5,
+            'impuesto_aplica_desde' => '2026-01-01',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('alquiler_configuraciones')->insert([
+            'id_alquiler_configuracion' => 1,
+            'id_alquiler' => 3,
+            'vigencia_desde' => '2026-01-01',
+            'precio_mensual' => 1000,
+            'aplica_impuesto' => 1,
+            'porcentaje_impuesto' => 5,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $alquiler = Alquiler::query()->findOrFail(3);
+
+        $this->assertSame(500.0, $alquiler->calcularTotalProgramadoDelMes(Carbon::parse('2026-01-01'), Carbon::parse('2026-02-20')));
+        $this->assertSame(25.0, $alquiler->calcularImpuestoProgramadoDelMes(Carbon::parse('2026-01-01'), Carbon::parse('2026-02-20')));
+        $this->assertSame(0.0, $alquiler->calcularImpuestoProgramadoDelMes(Carbon::parse('2026-02-01'), Carbon::parse('2026-02-20')));
+    }
+
+    public function test_respeta_el_historico_cuando_cambia_el_precio_para_meses_nuevos(): void
+    {
+        Carbon::setTestNow('2026-03-20 10:00:00');
+
+        DB::table('alquileres')->insert([
+            'id_alquiler' => 4,
+            'fecha_inicio' => '2026-01-06',
+            'precio_mensual' => 900,
+            'estado_alquiler' => 'activo',
+            'tipo_alquiler' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('alquiler_configuraciones')->insert([
+            [
+                'id_alquiler_configuracion' => 2,
+                'id_alquiler' => 4,
+                'vigencia_desde' => '2026-01-01',
+                'precio_mensual' => 1000,
+                'aplica_impuesto' => 0,
+                'porcentaje_impuesto' => 0,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'id_alquiler_configuracion' => 3,
+                'id_alquiler' => 4,
+                'vigencia_desde' => '2026-03-01',
+                'precio_mensual' => 900,
+                'aplica_impuesto' => 0,
+                'porcentaje_impuesto' => 0,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+        ]);
+
+        $alquiler = Alquiler::query()->findOrFail(4);
+
+        $this->assertSame(800.0, $alquiler->calcularTotalProgramadoDelMes(Carbon::parse('2026-01-01'), Carbon::parse('2026-03-20')));
+        $this->assertSame(1000.0, $alquiler->calcularTotalProgramadoDelMes(Carbon::parse('2026-02-01'), Carbon::parse('2026-03-20')));
+        $this->assertSame(600.0, $alquiler->calcularTotalProgramadoDelMes(Carbon::parse('2026-03-01'), Carbon::parse('2026-03-20')));
     }
 }

@@ -35,9 +35,24 @@ class CreateAlquileres extends CreateRecord
         // Asignar el usuario creador automáticamente
         $data['id_usuario_creador'] = auth()->id();
 
+        $fechaInicio = isset($data['fecha_inicio'])
+            ? \Carbon\Carbon::parse($data['fecha_inicio'])
+            : \Carbon\Carbon::now();
+
+        $esFormal = (int) ($data['tipo_alquiler'] ?? 0) === 1;
+        $aplicaImpuesto = $esFormal && (bool) ($data['aplica_impuesto_formal'] ?? true);
+        $data['aplica_impuesto_formal'] = $aplicaImpuesto;
+        $data['porcentaje_impuesto_formal'] = $aplicaImpuesto
+            ? (float) ($data['porcentaje_impuesto_formal'] ?? 5)
+            : 0;
+        $data['impuesto_aplica_desde'] = $aplicaImpuesto
+            ? (!empty($data['impuesto_aplica_desde'])
+                ? \Carbon\Carbon::createFromFormat('Y-m', $data['impuesto_aplica_desde'])->startOfMonth()->toDateString()
+                : $fechaInicio->copy()->startOfMonth()->toDateString())
+            : null;
+
         // Si la fecha de inicio es hoy, establecer la fecha de próximo pago un mes después de la fecha de inicio
         if (isset($data['fecha_inicio'])) {
-            $fechaInicio = \Carbon\Carbon::parse($data['fecha_inicio']);
             $hoy = \Carbon\Carbon::today();
 
             if ($fechaInicio->isSameDay($hoy)) {
@@ -59,6 +74,17 @@ class CreateAlquileres extends CreateRecord
             Departamento::where('id_departamento', $this->record->id_departamento)
                 ->update(['id_estado_departamento' => $estadoOcupado->id_estado_departamento]);
         }
+
+        $this->record->configuraciones()->create([
+            'vigencia_desde' => $this->record->impuesto_aplica_desde
+                ? \Carbon\Carbon::parse($this->record->impuesto_aplica_desde)->startOfMonth()->toDateString()
+                : ($this->record->fecha_inicio
+                    ? $this->record->fecha_inicio->copy()->startOfMonth()->toDateString()
+                    : now()->startOfMonth()->toDateString()),
+            'precio_mensual' => (float) ($this->record->precio_mensual ?? 0),
+            'aplica_impuesto' => (bool) ($this->record->aplica_impuesto_formal ?? false),
+            'porcentaje_impuesto' => (float) ($this->record->porcentaje_impuesto_formal ?? 0),
+        ]);
 
         $state = is_array($this->data ?? null) ? $this->data : [];
         $registrarGarantia = (bool) ($state['registrar_abono_garantia'] ?? false);

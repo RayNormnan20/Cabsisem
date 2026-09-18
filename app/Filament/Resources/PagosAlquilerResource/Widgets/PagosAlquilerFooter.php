@@ -58,7 +58,7 @@ class PagosAlquilerFooter extends Widget
     protected function getFilteredQuery(): Builder
     {
         $query = PagoAlquiler::query();
-        $query->whereIn('tipo_pago', ['alquiler', 'garantia']);
+        $query->whereIn('tipo_pago', ['alquiler', 'garantia', 'impuesto']);
 
         // Determinar columna de fecha según selección
         $columnaFecha = $this->tipoFecha === 'fecha_pago' ? 'pagos_alquiler.fecha_pago' : 'pagos_alquiler.created_at';
@@ -128,9 +128,16 @@ class PagosAlquilerFooter extends Widget
             $garantia = $items->filter(function ($r) {
                 return strcasecmp((string) $r->tipo_pago, 'garantia') === 0;
             })->sum('total_monto');
+            $impuesto = $items->filter(function ($r) {
+                return strcasecmp((string) $r->tipo_pago, 'impuesto') === 0;
+            })->sum('total_monto');
 
             $garantiaEfectivo = $items->filter(function ($r) {
                 return strcasecmp((string) $r->tipo_pago, 'garantia') === 0
+                    && strcasecmp((string) $r->metodo_pago, 'efectivo') === 0;
+            })->sum('total_monto');
+            $impuestoEfectivo = $items->filter(function ($r) {
+                return strcasecmp((string) $r->tipo_pago, 'impuesto') === 0
                     && strcasecmp((string) $r->metodo_pago, 'efectivo') === 0;
             })->sum('total_monto');
 
@@ -139,8 +146,9 @@ class PagosAlquilerFooter extends Widget
                 'efectivo' => (float) $efectivo,
                 'yape' => (float) $yape,
                 'garantia' => (float) $garantia,
-                'total_e' => (float) ($efectivo + $garantiaEfectivo),
-                'total' => (float) ($efectivo + $yape + $garantia),
+                'impuesto' => (float) $impuesto,
+                'total_e' => (float) ($efectivo + $garantiaEfectivo + $impuestoEfectivo),
+                'total' => (float) ($efectivo + $yape + $garantia + $impuesto),
             ];
         })->values();
     }

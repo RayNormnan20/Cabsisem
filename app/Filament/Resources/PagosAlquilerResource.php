@@ -176,6 +176,7 @@ class PagosAlquilerResource extends Resource
                                     $tipo = $record?->tipo_pago ?? 'alquiler';
                                     $set('tipo_pago', $tipo);
                                     $set('es_garantia', $tipo === 'garantia');
+                                    $set('es_impuesto', $tipo === 'impuesto');
                                 })
                                 ->afterStateUpdated(function (callable $set, callable $get, $state): void {
                                     $set('tipo_pago', $state ? 'garantia' : 'alquiler');
@@ -183,6 +184,8 @@ class PagosAlquilerResource extends Resource
                                     if (!$state) {
                                         return;
                                     }
+
+                                    $set('es_impuesto', false);
 
                                     $fechaPago = $get('fecha_pago');
                                     if (!$fechaPago) {
@@ -192,6 +195,62 @@ class PagosAlquilerResource extends Resource
                                     $fecha = Carbon::parse($fechaPago);
                                     $set('mes_correspondiente', (int) $fecha->month);
                                     $set('ano_correspondiente', (int) $fecha->year);
+                                }),
+
+                            Toggle::make('es_impuesto')
+                                ->label('Es impuesto')
+                                ->dehydrated(false)
+                                ->reactive()
+                                ->visible(fn (callable $get) => (int) (\App\Models\Alquiler::find($get('id_alquiler'))?->tipo_alquiler ?? 0) === 1)
+                                ->hint(function (callable $get) {
+                                    $alquilerId = $get('id_alquiler');
+                                    if (!$alquilerId || !$get('es_impuesto')) {
+                                        return null;
+                                    }
+
+                                    $alquiler = \App\Models\Alquiler::find($alquilerId);
+                                    if (!$alquiler) {
+                                        return null;
+                                    }
+
+                                    $fechaMes = Carbon::createFromDate(
+                                        (int) ($get('ano_correspondiente') ?? now()->year),
+                                        (int) ($get('mes_correspondiente') ?? now()->month),
+                                        1
+                                    );
+
+                                    $total = $alquiler->calcularImpuestoProgramadoDelMes($fechaMes);
+                                    $pagado = (float) \App\Models\PagoAlquiler::where('id_alquiler', $alquilerId)
+                                        ->where('tipo_pago', 'impuesto')
+                                        ->where('mes_correspondiente', $fechaMes->month)
+                                        ->where('ano_correspondiente', $fechaMes->year)
+                                        ->sum('monto_pagado');
+                                    $deuda = max($total - $pagado, 0);
+
+                                    if ($total <= 0) {
+                                        return 'No hay impuesto pendiente para el período seleccionado.';
+                                    }
+
+                                    if ($deuda <= 0) {
+                                        return 'El impuesto del período seleccionado ya fue cubierto.';
+                                    }
+
+                                    return new \Illuminate\Support\HtmlString(
+                                        '<span class="text-rose-600 font-bold">Pendiente de ' . ucfirst($fechaMes->locale('es')->translatedFormat('F Y')) . ': S/ ' . number_format($deuda, 2) . '</span>'
+                                    );
+                                })
+                                ->afterStateHydrated(function (callable $set, $record): void {
+                                    $tipo = $record?->tipo_pago ?? 'alquiler';
+                                    $set('es_impuesto', $tipo === 'impuesto');
+                                })
+                                ->afterStateUpdated(function (callable $set, $state): void {
+                                    $set('tipo_pago', $state ? 'impuesto' : 'alquiler');
+
+                                    if (!$state) {
+                                        return;
+                                    }
+
+                                    $set('es_garantia', false);
                                 }),
                         ])->columns(2),
 
@@ -347,10 +406,12 @@ class PagosAlquilerResource extends Resource
                     ->enum([
                         'alquiler' => 'Alquiler',
                         'garantia' => 'Garantía',
+                        'impuesto' => 'Impuesto',
                     ])
                     ->colors([
                         'primary' => 'alquiler',
                         'warning' => 'garantia',
+                        'danger' => 'impuesto',
                     ])
                     ->sortable(),
 
@@ -371,6 +432,7 @@ class PagosAlquilerResource extends Resource
                     ->options([
                         'alquiler' => 'Alquiler',
                         'garantia' => 'Garantía',
+                        'impuesto' => 'Impuesto',
                     ]),
 
                 SelectFilter::make('metodo_pago')

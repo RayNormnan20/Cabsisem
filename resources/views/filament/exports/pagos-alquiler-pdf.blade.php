@@ -205,7 +205,7 @@
                 </td>
                 <td class="money">S/ {{ number_format($pago->monto_pagado, 2) }}</td>
                 <td>{{ ucfirst($pago->metodo_pago) }}</td>
-                <td>{{ ($pago->tipo_pago ?? 'alquiler') === 'garantia' ? 'Garantía' : 'Alquiler' }}</td>
+                <td>{{ match(($pago->tipo_pago ?? 'alquiler')) { 'garantia' => 'Garantía', 'impuesto' => 'Impuesto', default => 'Alquiler' } }}</td>
                 <td>{{ $pago->referencia_pago ?? '-' }}</td>
                 <td>{{ $pago->usuarioRegistro->name ?? 'N/A' }}</td>
             </tr>

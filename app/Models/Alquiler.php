@@ -27,6 +27,9 @@ class Alquiler extends Model
         'dia_pago', // Día del mes para pago
         'estado_alquiler', // activo, finalizado, suspendido
         'tipo_alquiler',
+        'aplica_impuesto_formal',
+        'porcentaje_impuesto_formal',
+        'impuesto_aplica_desde',
         'observaciones',
         'documento_formal_path', // Ruta del documento formal (PDF o imagen)
         'contrato_path', // Ruta del archivo del contrato
@@ -45,6 +48,9 @@ class Alquiler extends Model
         'deposito_garantia' => 'decimal:2',
         'dia_pago' => 'integer',
         'tipo_alquiler' => 'integer',
+        'aplica_impuesto_formal' => 'boolean',
+        'porcentaje_impuesto_formal' => 'decimal:2',
+        'impuesto_aplica_desde' => 'date',
     ];
 
     // Relación con Departamento
@@ -69,6 +75,11 @@ class Alquiler extends Model
     public function pagos()
     {
         return $this->hasMany(PagoAlquiler::class, 'id_alquiler', 'id_alquiler');
+    }
+
+    public function configuraciones()
+    {
+        return $this->hasMany(AlquilerConfiguracion::class, 'id_alquiler', 'id_alquiler');
     }
 
     // Accessor para URL del contrato
@@ -159,9 +170,114 @@ class Alquiler extends Model
         return !$this->tieneAlquilerPosteriorEnDepartamento();
     }
 
+    public function asegurarConfiguracionInicial(): void
+    {
+        if ($this->configuraciones()->exists()) {
+            return;
+        }
+
+        $vigenciaDesde = ($this->fecha_inicio ? Carbon::parse($this->fecha_inicio) : Carbon::now())
+            ->copy()
+            ->startOfMonth();
+
+        $this->configuraciones()->create([
+            'vigencia_desde' => $vigenciaDesde->toDateString(),
+            'precio_mensual' => (float) ($this->precio_mensual ?? 0),
+            'aplica_impuesto' => (bool) ($this->aplica_impuesto_formal ?? false),
+            'porcentaje_impuesto' => (float) ($this->porcentaje_impuesto_formal ?? 5),
+        ]);
+    }
+
+    public function obtenerConfiguracionParaMes(Carbon $fechaMes): ?AlquilerConfiguracion
+    {
+        $this->asegurarConfiguracionInicial();
+
+        return $this->configuraciones()
+            ->whereDate('vigencia_desde', '<=', $fechaMes->copy()->startOfMonth()->toDateString())
+            ->orderByDesc('vigencia_desde')
+            ->first();
+    }
+
+    public function obtenerPrecioMensualParaMes(Carbon $fechaMes): float
+    {
+        $configuracion = $this->obtenerConfiguracionParaMes($fechaMes);
+
+        if ($configuracion) {
+            return round((float) ($configuracion->precio_mensual ?? 0), 2);
+        }
+
+        return round((float) ($this->precio_mensual ?? 0), 2);
+    }
+
+    public function aplicaImpuestoParaMes(Carbon $fechaMes): bool
+    {
+        if ((int) ($this->tipo_alquiler ?? 0) !== 1) {
+            return false;
+        }
+
+        $configuracion = $this->obtenerConfiguracionParaMes($fechaMes);
+        if (!$configuracion || !(bool) $configuracion->aplica_impuesto) {
+            return false;
+        }
+
+        $vigenciaDesde = $configuracion->vigencia_desde
+            ? Carbon::parse($configuracion->vigencia_desde)->startOfMonth()
+            : null;
+
+        return $vigenciaDesde ? $fechaMes->copy()->startOfMonth()->gte($vigenciaDesde) : false;
+    }
+
+    public function obtenerPorcentajeImpuestoParaMes(Carbon $fechaMes): float
+    {
+        $configuracion = $this->obtenerConfiguracionParaMes($fechaMes);
+
+        if (!$configuracion) {
+            return round((float) ($this->porcentaje_impuesto_formal ?? 0), 2);
+        }
+
+        return round((float) ($configuracion->porcentaje_impuesto ?? 0), 2);
+    }
+
+    public function impuestoDebeMostrarseOCobrarse(Carbon $fechaMes, ?Carbon $fechaReferencia = null): bool
+    {
+        if (!$this->aplicaImpuestoParaMes($fechaMes)) {
+            return false;
+        }
+
+        $fechaReferencia = ($fechaReferencia ?? Carbon::now())->copy()->startOfMonth();
+        $mesCobro = $fechaMes->copy()->startOfMonth()->addMonth();
+
+        return $mesCobro->lte($fechaReferencia);
+    }
+
+    public function calcularImpuestoGeneradoDelMes(Carbon $fechaMes, ?Carbon $fechaReferencia = null): float
+    {
+        if (!$this->aplicaImpuestoParaMes($fechaMes)) {
+            return 0.0;
+        }
+
+        $porcentaje = $this->obtenerPorcentajeImpuestoParaMes($fechaMes);
+        if ($porcentaje <= 0) {
+            return 0.0;
+        }
+
+        $baseDelMes = $this->calcularTotalProgramadoDelMes($fechaMes, $fechaReferencia);
+
+        return round(($baseDelMes * $porcentaje) / 100, 2);
+    }
+
+    public function calcularImpuestoProgramadoDelMes(Carbon $fechaMes, ?Carbon $fechaReferencia = null): float
+    {
+        if (!$this->impuestoDebeMostrarseOCobrarse($fechaMes, $fechaReferencia)) {
+            return 0.0;
+        }
+
+        return $this->calcularImpuestoGeneradoDelMes($fechaMes, $fechaReferencia);
+    }
+
     public function calcularTotalProgramadoDelMes(Carbon $fechaMes, ?Carbon $fechaReferencia = null): float
     {
-        $precioMensual = (float) ($this->precio_mensual ?? 0);
+        $precioMensual = $this->obtenerPrecioMensualParaMes($fechaMes);
         $fechaInicio = $this->fecha_inicio ? Carbon::parse($this->fecha_inicio) : null;
 
         if (!$fechaInicio || $precioMensual <= 0) {
@@ -213,6 +329,15 @@ class Alquiler extends Model
             $totalDelMes = $this->calcularTotalProgramadoDelMes($cursorMes, $fechaActual);
             $deudaMes = max(0, $totalDelMes - $abonosDelMes);
             $totalDeuda += $deudaMes;
+
+            $abonosImpuestoDelMes = (float) $this->pagos()
+                ->where('mes_correspondiente', $cursorMes->month)
+                ->where('ano_correspondiente', $cursorMes->year)
+                ->where('tipo_pago', 'impuesto')
+                ->sum('monto_pagado');
+
+            $impuestoDelMes = $this->calcularImpuestoProgramadoDelMes($cursorMes, $fechaActual);
+            $totalDeuda += max(0, $impuestoDelMes - $abonosImpuestoDelMes);
 
             $cursorMes->addMonth();
         }

@@ -399,12 +399,13 @@
                                     <span class="resumen-label">Tipo:</span>
                                     @php
                                     $tipoPago = (string) ($pago['tipo'] ?? 'Alquiler');
-                                    $isGarantia = mb_strtolower($tipoPago) === 'garantía' || mb_strtolower($tipoPago)
-                                    === 'garantia';
+                                    $tipoPagoNormalizado = mb_strtolower($tipoPago);
+                                    $isGarantia = $tipoPagoNormalizado === 'garantía' || $tipoPagoNormalizado === 'garantia';
+                                    $isImpuesto = $tipoPagoNormalizado === 'impuesto';
                                     @endphp
                                     <span class="resumen-value">
                                         <span
-                                            class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold {{ $isGarantia ? 'bg-yellow-100 text-yellow-800' : 'bg-blue-100 text-blue-800' }}">
+                                            class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold {{ $isGarantia ? 'bg-yellow-100 text-yellow-800' : ($isImpuesto ? 'bg-rose-100 text-rose-800' : 'bg-blue-100 text-blue-800') }}">
                                             {{ $tipoPago }}
                                         </span>
                                     </span>
@@ -544,11 +545,12 @@
                                         class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white font-bold">
                                         @php
                                         $tipoPago = (string) ($pago['tipo'] ?? 'Alquiler');
-                                        $isGarantia = mb_strtolower($tipoPago) === 'garantía' ||
-                                        mb_strtolower($tipoPago) === 'garantia';
+                                        $tipoPagoNormalizado = mb_strtolower($tipoPago);
+                                        $isGarantia = $tipoPagoNormalizado === 'garantía' || $tipoPagoNormalizado === 'garantia';
+                                        $isImpuesto = $tipoPagoNormalizado === 'impuesto';
                                         @endphp
                                         <span
-                                            class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold {{ $isGarantia ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-800 dark:text-yellow-100' : 'bg-blue-100 text-blue-800 dark:bg-blue-800 dark:text-blue-100' }}">
+                                            class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold {{ $isGarantia ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-800 dark:text-yellow-100' : ($isImpuesto ? 'bg-rose-100 text-rose-800 dark:bg-rose-900/30 dark:text-rose-200' : 'bg-blue-100 text-blue-800 dark:bg-blue-800 dark:text-blue-100') }}">
                                             {{ $tipoPago }}
                                         </span>
                                     </td>
@@ -798,7 +800,9 @@
                         <div class="pago-item">
                             <div class="pago-header">
                                 @php
-                                $isGarantia = ($detalle['tipo_pago'] ?? 'alquiler') === 'garantia';
+                                $tipoPagoDetalle = (string) ($detalle['tipo_pago'] ?? 'alquiler');
+                                $isGarantia = $tipoPagoDetalle === 'garantia';
+                                $isImpuesto = $tipoPagoDetalle === 'impuesto';
                                 @endphp
                                 <div class="pago-cliente">Abono {{ $loop->iteration }}</div>
                                 <div class="pago-monto">S/ {{ number_format($detalle['monto_pagado'], 2) }}</div>
@@ -808,8 +812,8 @@
                                     <span class="pago-label">Tipo:</span>
                                     <span class="pago-value">
                                         <span
-                                            class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold {{ $isGarantia ? 'bg-yellow-100 text-yellow-800' : 'bg-blue-100 text-blue-800' }}">
-                                            {{ $isGarantia ? 'Garantía' : 'Alquiler' }}
+                                            class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold {{ $isGarantia ? 'bg-yellow-100 text-yellow-800' : ($isImpuesto ? 'bg-rose-100 text-rose-800' : 'bg-blue-100 text-blue-800') }}">
+                                            {{ $isGarantia ? 'Garantía' : ($isImpuesto ? 'Impuesto' : 'Alquiler') }}
                                         </span>
                                     </span>
                                 </div>
@@ -997,11 +1001,13 @@
                                     <td
                                         class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white">
                                         @php
-                                        $isGarantia = ($detalle['tipo_pago'] ?? 'alquiler') === 'garantia';
+                                        $tipoPagoDetalle = (string) ($detalle['tipo_pago'] ?? 'alquiler');
+                                        $isGarantia = $tipoPagoDetalle === 'garantia';
+                                        $isImpuesto = $tipoPagoDetalle === 'impuesto';
                                         @endphp
                                         <span
-                                            class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold {{ $isGarantia ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-800 dark:text-yellow-100' : 'bg-blue-100 text-blue-800 dark:bg-blue-800 dark:text-blue-100' }}">
-                                            {{ $isGarantia ? 'Garantía' : 'Alquiler' }}
+                                            class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold {{ $isGarantia ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-800 dark:text-yellow-100' : ($isImpuesto ? 'bg-rose-100 text-rose-800 dark:bg-rose-900/30 dark:text-rose-200' : 'bg-blue-100 text-blue-800 dark:bg-blue-800 dark:text-blue-100') }}">
+                                            {{ $isGarantia ? 'Garantía' : ($isImpuesto ? 'Impuesto' : 'Alquiler') }}
                                         </span>
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">

@@ -3,10 +3,12 @@
 namespace App\Filament\Resources\PagosAlquilerResource\Pages;
 
 use App\Filament\Resources\PagosAlquilerResource;
+use App\Models\Alquiler;
 use App\Models\LogActividad;
 use Carbon\Carbon;
 use Filament\Pages\Actions;
 use Filament\Resources\Pages\EditRecord;
+use Illuminate\Validation\ValidationException;
 
 class EditPagosAlquiler extends EditRecord
 {
@@ -32,6 +34,37 @@ class EditPagosAlquiler extends EditRecord
             $fecha = Carbon::parse($data['fecha_pago'] ?? $this->record->fecha_pago ?? now());
             $data['mes_correspondiente'] = (int) $fecha->month;
             $data['ano_correspondiente'] = (int) $fecha->year;
+        }
+        if ($data['tipo_pago'] === 'impuesto') {
+            $alquiler = Alquiler::find((int) ($data['id_alquiler'] ?? $this->record->id_alquiler ?? 0));
+            $fechaMes = Carbon::createFromDate(
+                (int) ($data['ano_correspondiente'] ?? $this->record->ano_correspondiente ?? now()->year),
+                (int) ($data['mes_correspondiente'] ?? $this->record->mes_correspondiente ?? now()->month),
+                1
+            );
+
+            $totalImpuesto = $alquiler?->calcularImpuestoProgramadoDelMes($fechaMes) ?? 0;
+            $pagadoImpuesto = $alquiler
+                ? (float) \App\Models\PagoAlquiler::where('id_alquiler', $alquiler->id_alquiler)
+                    ->where('tipo_pago', 'impuesto')
+                    ->where('mes_correspondiente', $fechaMes->month)
+                    ->where('ano_correspondiente', $fechaMes->year)
+                    ->where('id_pago_alquiler', '!=', $this->record->id_pago_alquiler)
+                    ->sum('monto_pagado')
+                : 0;
+            $deudaImpuesto = max($totalImpuesto - $pagadoImpuesto, 0);
+
+            if (!$alquiler || $totalImpuesto <= 0) {
+                throw ValidationException::withMessages([
+                    'data.es_impuesto' => 'No hay impuesto pendiente para el período seleccionado.',
+                ]);
+            }
+
+            if ($deudaImpuesto <= 0) {
+                throw ValidationException::withMessages([
+                    'data.es_impuesto' => 'El impuesto del período seleccionado ya fue cubierto.',
+                ]);
+            }
         }
 
         return $data;

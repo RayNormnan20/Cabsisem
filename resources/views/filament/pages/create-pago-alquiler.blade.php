@@ -717,7 +717,7 @@
                             @if($this->mobileEditingPagoId)
                                 <button type="button"
                                     class="flex-1 h-12 rounded-xl bg-blue-600 text-white text-[12px] font-black uppercase tracking-widest shadow active:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed"
-                                    x-bind:disabled="!selectedAlquilerId || isSubmittingPago || isUploadingPago || montoNumero <= 0"
+                                    x-bind:disabled="!selectedAlquilerId || isSubmittingPago || isUploadingPago || montoNumero <= 0 || @js($this->debeBloquearBotonRegistroAbono())"
                                     x-on:click="if (!isSubmittingPago && !isUploadingPago) { isSubmittingPago = true }"
                                     wire:click.prevent="saveMobileEditPago"
                                     wire:loading.attr="disabled"
@@ -729,7 +729,7 @@
                             @else
                                 <button type="button"
                                     class="flex-1 h-12 rounded-xl bg-blue-600 text-white text-[12px] font-black uppercase tracking-widest shadow active:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed"
-                                    x-bind:disabled="!selectedAlquilerId || isSubmittingPago || isUploadingPago || montoNumero <= 0"
+                                    x-bind:disabled="!selectedAlquilerId || isSubmittingPago || isUploadingPago || montoNumero <= 0 || @js($this->debeBloquearBotonRegistroAbono())"
                                     x-on:click="if (!isSubmittingPago && !isUploadingPago) { isSubmittingPago = true }"
                                     wire:click.prevent="create"
                                     wire:loading.attr="disabled"
@@ -752,6 +752,11 @@
                                 Cancelar edición
                             </button>
                         @endif
+                        @if($this->mensajeBloqueoRegistroAbono)
+                            <div class="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[11px] font-bold text-red-600">
+                                {{ $this->mensajeBloqueoRegistroAbono }}
+                            </div>
+                        @endif
 
                         <div class="pa-mobile-switches">
                             <button type="button" wire:click="$toggle('data.es_garantia')"
@@ -759,6 +764,13 @@
                                 <span class="pa-mobile-switch__text">Es Garantía</span>
                                 <span class="pa-mobile-switch__badge {{ data_get($this->data, 'es_garantia') ? 'pa-mobile-switch__badge--on' : 'pa-mobile-switch__badge--off' }}">
                                     {{ data_get($this->data, 'es_garantia') ? 'SI' : 'NO' }}
+                                </span>
+                            </button>
+                            <button type="button" wire:click="$toggle('data.es_impuesto')"
+                                class="pa-mobile-switch {{ data_get($this->data, 'es_impuesto') ? 'pa-mobile-switch--active' : '' }}">
+                                <span class="pa-mobile-switch__text">Es Impuesto</span>
+                                <span class="pa-mobile-switch__badge {{ data_get($this->data, 'es_impuesto') ? 'pa-mobile-switch__badge--on' : 'pa-mobile-switch__badge--off' }}">
+                                    {{ data_get($this->data, 'es_impuesto') ? 'SI' : 'NO' }}
                                 </span>
                             </button>
                         </div>
@@ -1011,7 +1023,19 @@
                                             </div>
                                             <div class="text-right">
                                                 <div class="text-[13px] font-black text-emerald-600">S/ {{ number_format((float) $pago->monto_pagado, 2) }}</div>
-                                                <div class="text-[10px] font-black uppercase tracking-widest {{ $tipo === 'garantia' ? 'text-amber-600' : 'text-blue-600' }}">{{ $tipo === 'garantia' ? 'GARANTIA' : 'ALQUILER' }}</div>
+                                                @php
+                                                    $tipoLabel = match ($tipo) {
+                                                        'garantia' => 'GARANTIA',
+                                                        'impuesto' => 'IMPUESTO',
+                                                        default => 'ALQUILER',
+                                                    };
+                                                    $tipoClass = match ($tipo) {
+                                                        'garantia' => 'text-amber-600',
+                                                        'impuesto' => 'text-rose-600',
+                                                        default => 'text-blue-600',
+                                                    };
+                                                @endphp
+                                                <div class="text-[10px] font-black uppercase tracking-widest {{ $tipoClass }}">{{ $tipoLabel }}</div>
                                             </div>
                                         </div>
                                         <div class="px-3 py-3 space-y-2 text-[12px]">
@@ -1096,6 +1120,13 @@
                                                            <div class="flex items-center gap-0.5 whitespace-nowrap">
                                                                <span class="text-[10px] font-black text-slate-400 uppercase tracking-tighter">GARANTÍA:</span>
                                                                <span class="text-[11px] font-black text-amber-600">S/{{ number_format($usuario['garantia'], 2) }}</span>
+                                                           </div>
+                                                       @endif
+
+                                                       @if(($usuario['impuesto'] ?? 0) > 0)
+                                                           <div class="flex items-center gap-0.5 whitespace-nowrap">
+                                                               <span class="text-[10px] font-black text-slate-400 uppercase tracking-tighter">IMPUESTO:</span>
+                                                               <span class="text-[11px] font-black text-rose-600">S/{{ number_format($usuario['impuesto'], 2) }}</span>
                                                            </div>
                                                        @endif
 
@@ -1388,8 +1419,16 @@
                                                     {{ $pago->metodo_pago }}
                                                 </td>
                                                 <td class="px-6 py-4 whitespace-nowrap text-sm">
-                                                    <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full {{ $pago->tipo_pago === 'garantia' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800' }}">
-                                                        {{ strtoupper($pago->tipo_pago ?? 'alquiler') }}
+                                                    @php
+                                                        $tipoPagoBadge = (string) ($pago->tipo_pago ?? 'alquiler');
+                                                        $tipoPagoBadgeClass = match ($tipoPagoBadge) {
+                                                            'garantia' => 'bg-amber-100 text-amber-800',
+                                                            'impuesto' => 'bg-rose-100 text-rose-800',
+                                                            default => 'bg-blue-100 text-blue-800',
+                                                        };
+                                                    @endphp
+                                                    <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full {{ $tipoPagoBadgeClass }}">
+                                                        {{ strtoupper($tipoPagoBadge) }}
                                                     </span>
                                                 </td>
                                             </tr>
@@ -1426,6 +1465,12 @@
                                             @if(($usuario['garantia'] ?? 0) > 0)
                                                 <span class="text-[12px] font-bold text-amber-600">
                                                     Garantía: S/ {{ number_format($usuario['garantia'], 2) }}
+                                                </span>
+                                            @endif
+
+                                            @if(($usuario['impuesto'] ?? 0) > 0)
+                                                <span class="text-[12px] font-bold text-rose-600">
+                                                    Impuesto: S/ {{ number_format($usuario['impuesto'], 2) }}
                                                 </span>
                                             @endif
 

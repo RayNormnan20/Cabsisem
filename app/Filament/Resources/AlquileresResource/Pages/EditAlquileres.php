@@ -6,12 +6,48 @@ use App\Filament\Resources\AlquileresResource;
 use App\Models\EstadoDepartamento;
 use App\Models\Departamento;
 use App\Models\LogActividad;
+use Carbon\Carbon;
 use Filament\Pages\Actions;
 use Filament\Resources\Pages\EditRecord;
 
 class EditAlquileres extends EditRecord
 {
     protected static string $resource = AlquileresResource::class;
+
+    protected function mutateFormDataBeforeFill(array $data): array
+    {
+        $this->record->asegurarConfiguracionInicial();
+
+        $ultimaConfiguracion = $this->record->configuraciones()
+            ->orderByDesc('vigencia_desde')
+            ->first();
+
+        $data['precio_mensual'] = $ultimaConfiguracion?->precio_mensual ?? $data['precio_mensual'] ?? 0;
+        $data['aplica_impuesto_formal'] = $this->record->aplica_impuesto_formal;
+        $data['porcentaje_impuesto_formal'] = $this->record->porcentaje_impuesto_formal ?? 5;
+        $data['impuesto_aplica_desde'] = $this->record->impuesto_aplica_desde
+            ? Carbon::parse($this->record->impuesto_aplica_desde)->format('Y-m')
+            : null;
+        $data['vigencia_cambios_desde'] = now()->startOfMonth()->addMonth()->format('Y-m');
+
+        return $data;
+    }
+
+    protected function mutateFormDataBeforeSave(array $data): array
+    {
+        $esFormal = (int) ($data['tipo_alquiler'] ?? 0) === 1;
+        $aplicaImpuesto = $esFormal && (bool) ($data['aplica_impuesto_formal'] ?? false);
+
+        $data['aplica_impuesto_formal'] = $aplicaImpuesto;
+        $data['porcentaje_impuesto_formal'] = $aplicaImpuesto
+            ? (float) ($data['porcentaje_impuesto_formal'] ?? 5)
+            : 0;
+        $data['impuesto_aplica_desde'] = $aplicaImpuesto && !empty($data['impuesto_aplica_desde'])
+            ? Carbon::createFromFormat('Y-m', $data['impuesto_aplica_desde'])->startOfMonth()->toDateString()
+            : null;
+
+        return $data;
+    }
 
     protected function resolveReturnUrl(): ?string
     {
@@ -72,6 +108,9 @@ class EditAlquileres extends EditRecord
 
     protected function afterSave(): void
     {
+        $this->record->asegurarConfiguracionInicial();
+        $this->actualizarConfiguracionVigente();
+
         // Si el estado del alquiler cambió a 'finalizado' y la fecha de inicio es hoy,
         // establecer la fecha de próximo pago un mes después de la fecha de inicio
         if ($this->record->estado_alquiler === 'finalizado') {
@@ -104,6 +143,61 @@ class EditAlquileres extends EditRecord
                 'estado_alquiler' => $this->record->estado_alquiler
             ]
         );
+    }
+
+    protected function actualizarConfiguracionVigente(): void
+    {
+        $vigenciaRaw = data_get($this->data, 'vigencia_cambios_desde');
+        $vigenciaDesde = $vigenciaRaw
+            ? Carbon::createFromFormat('Y-m', $vigenciaRaw)->startOfMonth()
+            : now()->startOfMonth()->addMonth();
+
+        $ultimaConfiguracion = $this->record->configuraciones()
+            ->orderByDesc('vigencia_desde')
+            ->first();
+
+        $nuevoPrecio = round((float) ($this->record->precio_mensual ?? 0), 2);
+        $aplicaImpuesto = (int) ($this->record->tipo_alquiler ?? 0) === 1
+            && (bool) ($this->record->aplica_impuesto_formal ?? false);
+        $porcentajeImpuesto = round((float) ($this->record->porcentaje_impuesto_formal ?? 0), 2);
+
+        if (
+            $aplicaImpuesto
+            && $ultimaConfiguracion
+            && !(bool) ($ultimaConfiguracion->aplica_impuesto ?? false)
+            && $this->record->impuesto_aplica_desde
+        ) {
+            $vigenciaDesde = Carbon::parse($this->record->impuesto_aplica_desde)->startOfMonth();
+        }
+
+        $hayCambioDeConfiguracion = !$ultimaConfiguracion
+            || round((float) ($ultimaConfiguracion->precio_mensual ?? 0), 2) !== $nuevoPrecio
+            || (bool) ($ultimaConfiguracion->aplica_impuesto ?? false) !== $aplicaImpuesto
+            || round((float) ($ultimaConfiguracion->porcentaje_impuesto ?? 0), 2) !== $porcentajeImpuesto;
+
+        if (!$hayCambioDeConfiguracion) {
+            return;
+        }
+
+        $configuracionObjetivo = $this->record->configuraciones()
+            ->whereDate('vigencia_desde', $vigenciaDesde->toDateString())
+            ->first();
+
+        $payload = [
+            'precio_mensual' => $nuevoPrecio,
+            'aplica_impuesto' => $aplicaImpuesto,
+            'porcentaje_impuesto' => $porcentajeImpuesto,
+        ];
+
+        if ($configuracionObjetivo) {
+            $configuracionObjetivo->update($payload);
+            return;
+        }
+
+        $this->record->configuraciones()->create([
+            'vigencia_desde' => $vigenciaDesde->toDateString(),
+            ...$payload,
+        ]);
     }
 
     protected function sincronizarEstadoDepartamento(): void

@@ -563,6 +563,13 @@ class ReportesCristian extends Page implements HasForms
 
                         // Deuda del mes considerando el prorrateo del mes actual
                         $deudaMes = max($totalDelMes - $pagadoMes, 0);
+                        $pagadoImpuestoMes = (float) PagoAlquiler::where('id_alquiler', $alquiler->id_alquiler)
+                            ->where('mes_correspondiente', $month)
+                            ->where('ano_correspondiente', $year)
+                            ->where('tipo_pago', 'impuesto')
+                            ->sum('monto_pagado');
+                        $impuestoMes = $alquiler->calcularImpuestoProgramadoDelMes($cursorMes);
+                        $deudaMes += max($impuestoMes - $pagadoImpuestoMes, 0);
                         // Guardar detalle por departamento (incluye meses con deuda positiva)
                         $detalleMesesDepto[] = [
                             'label' => $label,

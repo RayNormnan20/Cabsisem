@@ -36,6 +36,7 @@ class CreatePagosAlquiler extends CreateRecord
     public array $pagosMensuales = [];
     public array $detallesPagos = [];
     public ?array $garantiaData = null;
+    public ?array $impuestoData = null;
     public float $totalAbonos = 0;
     public float $totalGenerado = 0;
     public ?int $mobileEditingPagoId = null;
@@ -56,6 +57,70 @@ class CreatePagosAlquiler extends CreateRecord
     public bool $mobileCreateInProgress = false;
     public bool $mobileSaveInProgress = false;
 
+    protected function obtenerEstadoRegistroAbono(?int $excludePagoId = null): array
+    {
+        $esImpuesto = (bool) (data_get($this->data, 'es_impuesto') ?? false);
+        if (!$esImpuesto) {
+            return [
+                'bloquear' => false,
+                'mensaje' => null,
+            ];
+        }
+
+        $alquilerId = (int) (data_get($this->data, 'id_alquiler') ?? 0);
+        $mes = (int) (data_get($this->data, 'mes_correspondiente') ?? 0);
+        $anio = (int) (data_get($this->data, 'ano_correspondiente') ?? 0);
+
+        if ($alquilerId <= 0 || $mes <= 0 || $anio <= 0) {
+            return [
+                'bloquear' => true,
+                'mensaje' => 'Selecciona un alquiler y un período válido para registrar el impuesto.',
+            ];
+        }
+
+        $alquiler = Alquiler::find($alquilerId);
+        $fechaMes = Carbon::createFromDate($anio, $mes, 1);
+        $totalImpuesto = $alquiler?->calcularImpuestoProgramadoDelMes($fechaMes) ?? 0;
+        $pagadoImpuesto = $alquiler
+            ? (float) PagoAlquiler::where('id_alquiler', $alquiler->id_alquiler)
+                ->where('tipo_pago', 'impuesto')
+                ->where('mes_correspondiente', $fechaMes->month)
+                ->where('ano_correspondiente', $fechaMes->year)
+                ->when($excludePagoId, fn ($q) => $q->where('id_pago_alquiler', '!=', $excludePagoId))
+                ->sum('monto_pagado')
+            : 0;
+        $deudaImpuesto = max($totalImpuesto - $pagadoImpuesto, 0);
+
+        if (!$alquiler || $totalImpuesto <= 0) {
+            return [
+                'bloquear' => true,
+                'mensaje' => 'No hay impuesto pendiente para el período seleccionado.',
+            ];
+        }
+
+        if ($deudaImpuesto <= 0) {
+            return [
+                'bloquear' => true,
+                'mensaje' => 'El impuesto del período seleccionado ya fue cubierto.',
+            ];
+        }
+
+        return [
+            'bloquear' => false,
+            'mensaje' => null,
+        ];
+    }
+
+    public function debeBloquearBotonRegistroAbono(): bool
+    {
+        return (bool) ($this->obtenerEstadoRegistroAbono($this->mobileEditingPagoId)['bloquear'] ?? false);
+    }
+
+    public function getMensajeBloqueoRegistroAbonoProperty(): ?string
+    {
+        return $this->obtenerEstadoRegistroAbono($this->mobileEditingPagoId)['mensaje'] ?? null;
+    }
+
     protected function resetMobileFormToDefaults(bool $keepFechaPago = false): void
     {
         if (! $keepFechaPago) {
@@ -69,6 +134,7 @@ class CreatePagosAlquiler extends CreateRecord
         data_set($this->data, 'referencia_pago', '');
         data_set($this->data, 'observaciones', '');
         data_set($this->data, 'es_garantia', false);
+        data_set($this->data, 'es_impuesto', false);
         data_set($this->data, 'tipo_pago', 'alquiler');
 
         $this->mobileEditingPagoId = null;
@@ -90,6 +156,7 @@ class CreatePagosAlquiler extends CreateRecord
         $this->pagosMensuales = [];
         $this->detallesPagos = [];
         $this->garantiaData = null;
+        $this->impuestoData = null;
         $this->totalAbonos = 0;
         $this->totalGenerado = 0;
     }
@@ -270,9 +337,16 @@ class CreatePagosAlquiler extends CreateRecord
             $garantia = $items->filter(function ($r) {
                 return strcasecmp((string) $r->tipo_pago, 'garantia') === 0;
             })->sum('total_monto');
+            $impuesto = $items->filter(function ($r) {
+                return strcasecmp((string) $r->tipo_pago, 'impuesto') === 0;
+            })->sum('total_monto');
 
             $garantiaEfectivo = $items->filter(function ($r) {
                 return strcasecmp((string) $r->tipo_pago, 'garantia') === 0
+                    && strcasecmp((string) $r->metodo_pago, 'efectivo') === 0;
+            })->sum('total_monto');
+            $impuestoEfectivo = $items->filter(function ($r) {
+                return strcasecmp((string) $r->tipo_pago, 'impuesto') === 0
                     && strcasecmp((string) $r->metodo_pago, 'efectivo') === 0;
             })->sum('total_monto');
             
@@ -281,8 +355,9 @@ class CreatePagosAlquiler extends CreateRecord
                 'efectivo' => (float) $efectivo,
                 'yape' => (float) $yape,
                 'garantia' => (float) $garantia,
-                'total_e' => (float) ($efectivo + $garantiaEfectivo),
-                'total' => (float) ($efectivo + $yape + $garantia),
+                'impuesto' => (float) $impuesto,
+                'total_e' => (float) ($efectivo + $garantiaEfectivo + $impuestoEfectivo),
+                'total' => (float) ($efectivo + $yape + $garantia + $impuesto),
             ];
         })->values();
     }
@@ -340,6 +415,7 @@ class CreatePagosAlquiler extends CreateRecord
         data_set($this->data, 'referencia_pago', '');
         data_set($this->data, 'observaciones', '');
         data_set($this->data, 'es_garantia', false);
+        data_set($this->data, 'es_impuesto', false);
         data_set($this->data, 'tipo_pago', 'alquiler');
         $this->mobileFoto1Upload = null;
         $this->mobileFoto2Upload = null;
@@ -352,6 +428,7 @@ class CreatePagosAlquiler extends CreateRecord
             $this->pagosMensuales = [];
             $this->detallesPagos = [];
             $this->garantiaData = null;
+            $this->impuestoData = null;
             $this->totalAbonos = 0;
             $this->totalGenerado = 0;
             return;
@@ -366,6 +443,10 @@ class CreatePagosAlquiler extends CreateRecord
         $isGarantia = (bool) $value;
         data_set($this->data, 'tipo_pago', $isGarantia ? 'garantia' : 'alquiler');
 
+        if ($isGarantia) {
+            data_set($this->data, 'es_impuesto', false);
+        }
+
         if (!$isGarantia) {
             return;
         }
@@ -378,6 +459,16 @@ class CreatePagosAlquiler extends CreateRecord
         $fecha = Carbon::parse($fechaPago);
         data_set($this->data, 'mes_correspondiente', (int) $fecha->month);
         data_set($this->data, 'ano_correspondiente', (int) $fecha->year);
+    }
+
+    public function updatedDataEsImpuesto($value): void
+    {
+        $esImpuesto = (bool) $value;
+        data_set($this->data, 'tipo_pago', $esImpuesto ? 'impuesto' : 'alquiler');
+
+        if ($esImpuesto) {
+            data_set($this->data, 'es_garantia', false);
+        }
     }
 
     public function updatedDataFechaPago($value): void
@@ -435,7 +526,7 @@ class CreatePagosAlquiler extends CreateRecord
         $tipoFecha = $this->mobileTipoFecha === 'fecha_pago' ? 'fecha_pago' : 'created_at';
         
         $query = PagoAlquiler::query();
-        $query->whereIn('tipo_pago', ['alquiler', 'garantia']);
+        $query->whereIn('tipo_pago', ['alquiler', 'garantia', 'impuesto']);
 
         if ($rutaId) {
             $query->whereHas('alquiler.departamento', function ($dq) use ($rutaId) {
@@ -518,9 +609,12 @@ class CreatePagosAlquiler extends CreateRecord
         data_set($this->data, 'referencia_pago', (string) ($pago->referencia_pago ?? ''));
         data_set($this->data, 'observaciones', (string) ($pago->observaciones ?? ''));
 
-        $esGarantia = (string) ($pago->tipo_pago ?? 'alquiler') === 'garantia';
+        $tipoPago = (string) ($pago->tipo_pago ?? 'alquiler');
+        $esGarantia = $tipoPago === 'garantia';
+        $esImpuesto = $tipoPago === 'impuesto';
         data_set($this->data, 'es_garantia', $esGarantia);
-        data_set($this->data, 'tipo_pago', $esGarantia ? 'garantia' : 'alquiler');
+        data_set($this->data, 'es_impuesto', $esImpuesto);
+        data_set($this->data, 'tipo_pago', $tipoPago);
 
         $this->selectedAlquilerId = (int) $pago->id_alquiler;
         $this->loadResumenData((int) $pago->id_alquiler);
@@ -580,6 +674,14 @@ class CreatePagosAlquiler extends CreateRecord
             }
 
             $tipoPago = (string) (data_get($this->data, 'tipo_pago') ?? 'alquiler');
+            if ($tipoPago === 'impuesto') {
+                $estadoRegistro = $this->obtenerEstadoRegistroAbono($pagoId);
+                if ($estadoRegistro['bloquear'] ?? false) {
+                    throw ValidationException::withMessages([
+                        'data.es_impuesto' => $estadoRegistro['mensaje'] ?? 'No se puede registrar el impuesto para el período seleccionado.',
+                    ]);
+                }
+            }
 
             $pago->id_alquiler = (int) (data_get($this->data, 'id_alquiler') ?? $pago->id_alquiler);
             $pago->fecha_pago = $fechaPago;
@@ -782,10 +884,16 @@ class CreatePagosAlquiler extends CreateRecord
 
     protected function afterCreate(): void
     {
+        $tipoPago = match ((string) ($this->record->tipo_pago ?? 'alquiler')) {
+            'garantia' => 'garantía',
+            'impuesto' => 'impuesto',
+            default => 'alquiler',
+        };
+
         // Registrar la actividad en el log
         LogActividad::registrar(
             'Pagos Alquiler',
-            'Registró un nuevo pago de alquiler por S/. ' . number_format($this->record->monto_pagado, 2) . ' para el departamento ' . $this->record->alquiler->departamento->numero_departamento,
+            'Registró un nuevo pago de ' . $tipoPago . ' por S/. ' . number_format($this->record->monto_pagado, 2) . ' para el departamento ' . $this->record->alquiler->departamento->numero_departamento,
             [
                 'pago_id' => $this->record->id_pago_alquiler,
                 'alquiler_id' => $this->record->id_alquiler,
@@ -810,6 +918,36 @@ class CreatePagosAlquiler extends CreateRecord
             $fecha = Carbon::parse($data['fecha_pago'] ?? now());
             $data['mes_correspondiente'] = (int) $fecha->month;
             $data['ano_correspondiente'] = (int) $fecha->year;
+        }
+        if ($data['tipo_pago'] === 'impuesto') {
+            $alquiler = Alquiler::find((int) ($data['id_alquiler'] ?? 0));
+            $fechaMes = Carbon::createFromDate(
+                (int) ($data['ano_correspondiente'] ?? now()->year),
+                (int) ($data['mes_correspondiente'] ?? now()->month),
+                1
+            );
+
+            $totalImpuesto = $alquiler?->calcularImpuestoProgramadoDelMes($fechaMes) ?? 0;
+            $pagadoImpuesto = $alquiler
+                ? (float) \App\Models\PagoAlquiler::where('id_alquiler', $alquiler->id_alquiler)
+                    ->where('tipo_pago', 'impuesto')
+                    ->where('mes_correspondiente', $fechaMes->month)
+                    ->where('ano_correspondiente', $fechaMes->year)
+                    ->sum('monto_pagado')
+                : 0;
+            $deudaImpuesto = max($totalImpuesto - $pagadoImpuesto, 0);
+
+            if (!$alquiler || $totalImpuesto <= 0) {
+                throw ValidationException::withMessages([
+                    'data.es_impuesto' => 'No hay impuesto pendiente para el período seleccionado.',
+                ]);
+            }
+
+            if ($deudaImpuesto <= 0) {
+                throw ValidationException::withMessages([
+                    'data.es_impuesto' => 'El impuesto del período seleccionado ya fue cubierto.',
+                ]);
+            }
         }
 
         // Asignar id_ruta SOLO desde la sesión, sin valor por defecto
@@ -862,12 +1000,12 @@ class CreatePagosAlquiler extends CreateRecord
 
     protected function getCreatedNotificationTitle(): ?string
     {
-        return 'Pago de alquiler registrado exitosamente';
+        return 'Pago registrado exitosamente';
     }
 
     protected function getCreatedNotificationMessage(): ?string
     {
-        return 'El pago de alquiler ha sido registrado correctamente.';
+        return 'El pago ha sido registrado correctamente.';
     }
 
     protected function getRedirectUrl(): string
@@ -927,6 +1065,12 @@ class CreatePagosAlquiler extends CreateRecord
                 $this->loadResumenData($this->selectedAlquilerId);
             }
         }
+
+        if ($component === 'data.es_impuesto') {
+            if ($this->selectedAlquilerId) {
+                $this->loadResumenData($this->selectedAlquilerId);
+            }
+        }
     }
 
     // Listeners para eventos de Livewire
@@ -953,6 +1097,7 @@ class CreatePagosAlquiler extends CreateRecord
             $this->pagosMensuales = [];
             $this->detallesPagos = [];
             $this->garantiaData = null;
+            $this->impuestoData = null;
             $this->totalAbonos = 0;
             return;
         }
@@ -969,6 +1114,7 @@ class CreatePagosAlquiler extends CreateRecord
 
         $this->loadPagosMensuales($alquiler);
         $this->loadGarantiaData($alquiler);
+        $this->loadImpuestoData($alquiler);
         $this->loadDetallesPagos($alquiler);
     }
 
@@ -996,6 +1142,36 @@ class CreatePagosAlquiler extends CreateRecord
         ];
     }
 
+    private function loadImpuestoData($alquiler): void
+    {
+        $fechaMes = Carbon::createFromDate(
+            (int) ($this->data['ano_correspondiente'] ?? now()->year),
+            (int) ($this->data['mes_correspondiente'] ?? now()->month),
+            1
+        );
+
+        $total = $alquiler->calcularImpuestoProgramadoDelMes($fechaMes);
+        $pagado = (float) PagoAlquiler::where('id_alquiler', $alquiler->id_alquiler)
+            ->where('tipo_pago', 'impuesto')
+            ->where('mes_correspondiente', $fechaMes->month)
+            ->where('ano_correspondiente', $fechaMes->year)
+            ->sum('monto_pagado');
+
+        $montoActual = (float) ($this->data['monto_pagado'] ?? 0);
+        $esImpuesto = (bool) ($this->data['es_impuesto'] ?? false);
+
+        if ($esImpuesto) {
+            $pagado += $montoActual;
+        }
+
+        $this->impuestoData = [
+            'total' => round($total, 2),
+            'pagado' => round($pagado, 2),
+            'deuda' => round(max($total - $pagado, 0), 2),
+            'periodo' => ucfirst($fechaMes->locale('es')->translatedFormat('F Y')),
+        ];
+    }
+
     private function loadPagosMensuales($alquiler)
     {
         $fechaInicio = Carbon::parse($alquiler->fecha_inicio);
@@ -1011,6 +1187,7 @@ class CreatePagosAlquiler extends CreateRecord
 
         $montoActual = (float) ($this->data['monto_pagado'] ?? 0);
         $esGarantia = (bool) ($this->data['es_garantia'] ?? false);
+        $esImpuesto = (bool) ($this->data['es_impuesto'] ?? false);
         $mesActualForm = (int) ($this->data['mes_correspondiente'] ?? 0);
         $anoActualForm = (int) ($this->data['ano_correspondiente'] ?? 0);
 
@@ -1056,6 +1233,7 @@ class CreatePagosAlquiler extends CreateRecord
                 }
             }
             $pagosMensuales[] = [
+                'tipo' => 'Alquiler',
                 'mes' => $nombreMes,
                 'total' => $totalDelMes,
                 'pagado' => $abonosDelMes,
@@ -1065,6 +1243,45 @@ class CreatePagosAlquiler extends CreateRecord
 
             $totalAbonos += $abonosDelMes;
             $totalGenerado += (float) $totalDelMes;
+
+            $impuestoGeneradoDelMes = $alquiler->calcularImpuestoGeneradoDelMes($fechaMes, $fechaActual);
+            $impuestoExigibleDelMes = $alquiler->calcularImpuestoProgramadoDelMes($fechaMes, $fechaActual);
+            if ($impuestoGeneradoDelMes > 0) {
+                $abonosImpuestoDelMes = (float) PagoAlquiler::where('id_alquiler', $alquiler->id_alquiler)
+                    ->where('mes_correspondiente', $fechaMes->month)
+                    ->where('ano_correspondiente', $fechaMes->year)
+                    ->where('tipo_pago', 'impuesto')
+                    ->sum('monto_pagado');
+
+                if ($esImpuesto && $mesActualForm === (int) $fechaMes->month && $anoActualForm === (int) $fechaMes->year) {
+                    $abonosImpuestoDelMes += $montoActual;
+                }
+
+                $estadoImpuesto = 'PROGRAMADO';
+                if ($impuestoExigibleDelMes > 0) {
+                    $estadoImpuesto = 'PENDIENTE';
+                    if ($abonosImpuestoDelMes > 0) {
+                        $estadoImpuesto = $abonosImpuestoDelMes >= $impuestoGeneradoDelMes ? 'CANCELADO' : 'PAGO PARCIAL';
+                    } elseif ($fechaMes->copy()->addMonth()->lt($fechaActual->copy()->startOfMonth())) {
+                        $estadoImpuesto = 'DEUDA PENDIENTE';
+                    }
+                }
+
+                $pagosMensuales[] = [
+                    'tipo' => 'Impuesto',
+                    'mes' => ucfirst($nombreMes),
+                    'total' => $impuestoGeneradoDelMes,
+                    'pagado' => $abonosImpuestoDelMes,
+                    'estado' => $estadoImpuesto,
+                    'cliente' => $clienteNombre,
+                ];
+
+                if ($impuestoExigibleDelMes > 0) {
+                    $totalAbonos += $abonosImpuestoDelMes;
+                    $totalGenerado += (float) $impuestoGeneradoDelMes;
+                }
+            }
+
             $fechaMes->addMonth();
         }
 
@@ -1089,6 +1306,7 @@ class CreatePagosAlquiler extends CreateRecord
                 'ano_correspondiente' => $pago->ano_correspondiente,
                 'monto_pagado' => $pago->monto_pagado,
                 'metodo_pago' => $pago->metodo_pago,
+                'tipo_pago' => $pago->tipo_pago,
                 'cobrador_nombre' => $pago->usuarioRegistro->name ?? 'N/A',
                 'observaciones' => $pago->observaciones,
                 'recibo_path' => $pago->recibo_path,

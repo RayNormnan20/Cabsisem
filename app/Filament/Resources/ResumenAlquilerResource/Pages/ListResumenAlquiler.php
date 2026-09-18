@@ -329,6 +329,41 @@ class ListResumenAlquiler extends ListRecords
             // Acumular el total programado por mes (prorrateado para el mes actual)
             $totalGenerado += (float) $totalDelMes;
 
+            $abonosImpuestoDelMes = (float) PagoAlquiler::where('id_alquiler', $alquiler->id_alquiler)
+                ->where('mes_correspondiente', $fechaMes->month)
+                ->where('ano_correspondiente', $fechaMes->year)
+                ->where('tipo_pago', 'impuesto')
+                ->sum('monto_pagado');
+
+            $impuestoGeneradoDelMes = $alquiler->calcularImpuestoGeneradoDelMes($fechaMes, $fechaActual);
+            $impuestoExigibleDelMes = $alquiler->calcularImpuestoProgramadoDelMes($fechaMes, $fechaActual);
+            if ($impuestoGeneradoDelMes > 0) {
+                $estadoImpuesto = 'PROGRAMADO';
+                if ($impuestoExigibleDelMes > 0) {
+                    $estadoImpuesto = 'PENDIENTE';
+                    if ($abonosImpuestoDelMes > 0) {
+                        $estadoImpuesto = $abonosImpuestoDelMes >= $impuestoGeneradoDelMes ? 'CANCELADO' : 'PAGO PARCIAL';
+                        $totalAbonos += $abonosImpuestoDelMes;
+                    } elseif ($fechaMes->copy()->addMonth()->lt(Carbon::now()->startOfMonth())) {
+                        $estadoImpuesto = 'DEUDA PENDIENTE';
+                    }
+                }
+
+                $pagosMensuales[] = [
+                    'tipo' => 'Impuesto',
+                    'mes' => ucfirst($nombreMes),
+                    'total' => $impuestoGeneradoDelMes,
+                    'pagado' => $abonosImpuestoDelMes,
+                    'estado' => $estadoImpuesto,
+                    'fecha' => $fechaMes->copy(),
+                    'cliente' => $clienteNombre,
+                ];
+
+                if ($impuestoExigibleDelMes > 0) {
+                    $totalGenerado += (float) $impuestoGeneradoDelMes;
+                }
+            }
+
             $fechaMes->addMonth();
         }
 
