@@ -10,6 +10,7 @@ use App\Models\Edificio;
 use App\Models\PagoAlquiler;
 use App\Models\Ruta;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\Carbon;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Notifications\Notification;
 use Illuminate\Contracts\View\View;
@@ -502,30 +503,20 @@ class ListPlanillaRecaudadorAlquileres extends ListRecords
     {
         $queryBase = $this->getTableQuery();
 
-        $alquileresFormales = (clone $queryBase)->where('tipo_alquiler', 1)->get();
-        $alquileresNoFormales = (clone $queryBase)
+        $alquileresFormales = $this->prepararColeccionPlanilla(
+            (clone $queryBase)->where('tipo_alquiler', 1)->get()
+        );
+        $alquileresNoFormales = $this->prepararColeccionPlanilla(
+            (clone $queryBase)
             ->where(function ($q) {
                 $q->where('tipo_alquiler', 0)->orWhereNull('tipo_alquiler');
             })
-            ->get();
+            ->get()
+        );
 
-        $totalesFormales = [
-            'alquiler' => (float) $alquileresFormales->sum('precio_mensual'),
-            'saldo' => (float) $alquileresFormales->sum(fn ($a) => (float) ($a->deuda_total ?? 0)),
-            'garantia_cancelada' => (float) $alquileresFormales->sum(fn ($a) => (float) (data_get($a, 'suma_garantia') ?? 0)),
-        ];
-
-        $totalesNoFormales = [
-            'alquiler' => (float) $alquileresNoFormales->sum('precio_mensual'),
-            'saldo' => (float) $alquileresNoFormales->sum(fn ($a) => (float) ($a->deuda_total ?? 0)),
-            'garantia_cancelada' => (float) $alquileresNoFormales->sum(fn ($a) => (float) (data_get($a, 'suma_garantia') ?? 0)),
-        ];
-
-        $totalGeneral = [
-            'alquiler' => $totalesFormales['alquiler'] + $totalesNoFormales['alquiler'],
-            'saldo' => $totalesFormales['saldo'] + $totalesNoFormales['saldo'],
-            'garantia_cancelada' => $totalesFormales['garantia_cancelada'] + $totalesNoFormales['garantia_cancelada'],
-        ];
+        $totalesFormales = $this->calcularTotalesPlanilla($alquileresFormales);
+        $totalesNoFormales = $this->calcularTotalesPlanilla($alquileresNoFormales);
+        $totalGeneral = $this->sumarTotalesPlanilla($totalesFormales, $totalesNoFormales);
 
         return view('filament.resources.planilla-recaudador-alquileres-resource.footer', [
             'alquileresFormales' => $alquileresFormales,
@@ -540,12 +531,16 @@ class ListPlanillaRecaudadorAlquileres extends ListRecords
     {
         $queryBase = $this->getTableQuery();
 
-        $alquileresFormales = (clone $queryBase)->where('tipo_alquiler', 1)->get();
-        $alquileresNoFormales = (clone $queryBase)
+        $alquileresFormales = $this->prepararColeccionPlanilla(
+            (clone $queryBase)->where('tipo_alquiler', 1)->get()
+        );
+        $alquileresNoFormales = $this->prepararColeccionPlanilla(
+            (clone $queryBase)
             ->where(function ($q) {
                 $q->where('tipo_alquiler', 0)->orWhereNull('tipo_alquiler');
             })
-            ->get();
+            ->get()
+        );
 
         $rutaNombre = $this->rutaId ? (Ruta::find($this->rutaId)->nombre ?? 'Ruta') : 'Todas las rutas';
 
@@ -554,11 +549,58 @@ class ListPlanillaRecaudadorAlquileres extends ListRecords
             'alquileresNoFormales' => $alquileresNoFormales,
             'rutaNombre' => $rutaNombre,
             'fecha' => now()->format('d/m/Y'),
+            'totalesFormales' => $this->calcularTotalesPlanilla($alquileresFormales),
+            'totalesNoFormales' => $this->calcularTotalesPlanilla($alquileresNoFormales),
         ]);
 
         return response()->streamDownload(
             fn () => print($pdf->stream()),
             'planilla-recaudador-alquileres-' . now()->format('Y-m-d') . '.pdf'
         );
+    }
+
+    protected function prepararColeccionPlanilla($alquileres)
+    {
+        $fechaActual = Carbon::now()->startOfMonth();
+
+        return $alquileres->map(function ($alquiler) use ($fechaActual) {
+            $montoAlquiler = (float) $alquiler->obtenerPrecioMensualParaMes($fechaActual);
+            $montoImpuesto = $alquiler->aplicaImpuestoParaMes($fechaActual)
+                ? round(($montoAlquiler * (float) $alquiler->obtenerPorcentajeImpuestoParaMes($fechaActual)) / 100, 2)
+                : 0.0;
+            $impuestoPagado = (float) PagoAlquiler::query()
+                ->where('id_alquiler', $alquiler->id_alquiler)
+                ->where('tipo_pago', 'impuesto')
+                ->sum('monto_pagado');
+
+            $alquiler->monto_alquiler_planilla = $montoAlquiler;
+            $alquiler->monto_total_impuesto_planilla = $montoImpuesto;
+            $alquiler->monto_impuesto_pagado_planilla = $impuestoPagado;
+            $alquiler->saldo_planilla = (float) ($alquiler->deuda_total ?? 0);
+
+            return $alquiler;
+        });
+    }
+
+    protected function calcularTotalesPlanilla($alquileres): array
+    {
+        return [
+            'alquiler' => (float) $alquileres->sum(fn ($a) => (float) ($a->monto_alquiler_planilla ?? 0)),
+            'total_impuesto' => (float) $alquileres->sum(fn ($a) => (float) ($a->monto_total_impuesto_planilla ?? 0)),
+            'impuesto_pagado' => (float) $alquileres->sum(fn ($a) => (float) ($a->monto_impuesto_pagado_planilla ?? 0)),
+            'saldo' => (float) $alquileres->sum(fn ($a) => (float) ($a->saldo_planilla ?? 0)),
+            'garantia_cancelada' => (float) $alquileres->sum(fn ($a) => (float) (data_get($a, 'suma_garantia') ?? 0)),
+        ];
+    }
+
+    protected function sumarTotalesPlanilla(array $totalesFormales, array $totalesNoFormales): array
+    {
+        return [
+            'alquiler' => ($totalesFormales['alquiler'] ?? 0) + ($totalesNoFormales['alquiler'] ?? 0),
+            'total_impuesto' => ($totalesFormales['total_impuesto'] ?? 0) + ($totalesNoFormales['total_impuesto'] ?? 0),
+            'impuesto_pagado' => ($totalesFormales['impuesto_pagado'] ?? 0) + ($totalesNoFormales['impuesto_pagado'] ?? 0),
+            'saldo' => ($totalesFormales['saldo'] ?? 0) + ($totalesNoFormales['saldo'] ?? 0),
+            'garantia_cancelada' => ($totalesFormales['garantia_cancelada'] ?? 0) + ($totalesNoFormales['garantia_cancelada'] ?? 0),
+        ];
     }
 }

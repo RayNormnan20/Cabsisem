@@ -68,6 +68,8 @@ class ReportesCristian extends Page implements HasForms
     public $creditosRecords = [];
     // Deuda de alquiler por edificio
     public $deudaAlquilerPorEdificio = [];
+    // Interés de alquiler formal por edificio
+    public $interesAlquilerPorEdificio = [];
 
     protected $listeners = [
         'refreshReportesCristian' => 'cargarDatos',
@@ -459,6 +461,7 @@ class ReportesCristian extends Page implements HasForms
 
         // Cargar deudas de alquiler por edificio (siempre listar todos los edificios)
         $this->cargarDeudaAlquilerPorEdificio();
+        $this->cargarInteresAlquilerPorEdificio();
     }
 
 
@@ -624,6 +627,158 @@ class ReportesCristian extends Page implements HasForms
         } catch (\Throwable $e) {
             // En caso de error, evitar romper la página
             $this->deudaAlquilerPorEdificio = [];
+        }
+    }
+
+    /**
+     * Calcular el interés pendiente de alquiler formal por edificio.
+     * Considera solo alquileres formales activos y resume el interés programado pendiente.
+     */
+    protected function cargarInteresAlquilerPorEdificio(): void
+    {
+        try {
+            $edificios = Edificio::query()
+                ->where('activo', true)
+                ->with(['departamentos' => function ($q) {
+                    $q->where('activo', true);
+                }])
+                ->orderBy('nombre')
+                ->get();
+
+            $fechaActual = Carbon::now()->startOfMonth();
+            $resultado = [];
+
+            foreach ($edificios as $edificio) {
+                $departamentos = $edificio->departamentos ?? collect();
+                $cantidadFormales = 0;
+                $totalInteresEdificio = 0.0;
+                $totalInteresPagadoEdificio = 0.0;
+                $totalInteresPendienteEdificio = 0.0;
+                $detallePorMes = [];
+                $departamentosDetalle = [];
+                $porcentajes = [];
+
+                foreach ($departamentos as $departamento) {
+                    $alquiler = Alquiler::with('inquilino')
+                        ->where('id_departamento', $departamento->id_departamento)
+                        ->where('estado_alquiler', 'activo')
+                        ->where('tipo_alquiler', 1)
+                        ->first();
+
+                    if (!$alquiler) {
+                        continue;
+                    }
+
+                    $realFechaInicio = $alquiler->fecha_inicio ? Carbon::parse($alquiler->fecha_inicio) : null;
+                    if (!$realFechaInicio) {
+                        continue;
+                    }
+
+                    $porcentajeActual = (float) $alquiler->obtenerPorcentajeImpuestoParaMes($fechaActual);
+                    if ($porcentajeActual > 0 && $alquiler->aplicaImpuestoParaMes($fechaActual)) {
+                        $cantidadFormales++;
+                        $porcentajes[] = $porcentajeActual;
+                    }
+
+                    $fechaInicio = $realFechaInicio->copy()->startOfMonth();
+                    $fechaFinAlquiler = $alquiler->fecha_fin ? Carbon::parse($alquiler->fecha_fin) : null;
+                    $fechaFinAlquilerMes = $fechaFinAlquiler ? $fechaFinAlquiler->copy()->startOfMonth() : null;
+                    $fechaLimite = $fechaFinAlquilerMes && $fechaFinAlquilerMes->lt($fechaActual)
+                        ? $fechaFinAlquilerMes
+                        : $fechaActual;
+
+                    $cursorMes = $fechaInicio->copy();
+                    $detalleMesesDepto = [];
+                    $totalProgramadoDepto = 0.0;
+                    $totalPagadoDepto = 0.0;
+                    $totalPendienteDepto = 0.0;
+
+                    while ($cursorMes->lte($fechaLimite)) {
+                        if (!$alquiler->aplicaImpuestoParaMes($cursorMes)) {
+                            $cursorMes->addMonth();
+                            continue;
+                        }
+
+                        $year = (int) $cursorMes->year;
+                        $month = (int) $cursorMes->month;
+                        $key = $cursorMes->format('Y-m');
+                        $label = ucfirst($cursorMes->locale('es')->isoFormat('MMMM YYYY'));
+
+                        $pagadoImpuestoMes = (float) PagoAlquiler::where('id_alquiler', $alquiler->id_alquiler)
+                            ->where('mes_correspondiente', $month)
+                            ->where('ano_correspondiente', $year)
+                            ->where('tipo_pago', 'impuesto')
+                            ->sum('monto_pagado');
+
+                        $impuestoMes = (float) $alquiler->calcularImpuestoProgramadoDelMes($cursorMes);
+                        $deudaImpuestoMes = max($impuestoMes - $pagadoImpuestoMes, 0);
+                        $totalProgramadoDepto += $impuestoMes;
+                        $totalPagadoDepto += $pagadoImpuestoMes;
+                        $totalPendienteDepto += $deudaImpuestoMes;
+
+                        $detalleMesesDepto[] = [
+                            'label' => $label,
+                            'monto_programado' => round($impuestoMes, 2),
+                            'monto_pagado' => round($pagadoImpuestoMes, 2),
+                            'monto_pendiente' => round($deudaImpuestoMes, 2),
+                        ];
+
+                        if (!isset($detallePorMes[$key])) {
+                            $detallePorMes[$key] = [
+                                'label' => $label,
+                                'monto_programado' => 0.0,
+                                'monto_pagado' => 0.0,
+                                'monto_pendiente' => 0.0,
+                            ];
+                        }
+
+                        $detallePorMes[$key]['monto_programado'] += $impuestoMes;
+                        $detallePorMes[$key]['monto_pagado'] += $pagadoImpuestoMes;
+                        $detallePorMes[$key]['monto_pendiente'] += $deudaImpuestoMes;
+                        $totalInteresEdificio += $impuestoMes;
+                        $totalInteresPagadoEdificio += $pagadoImpuestoMes;
+                        $totalInteresPendienteEdificio += $deudaImpuestoMes;
+
+                        $cursorMes->addMonth();
+                    }
+
+                    if (!empty($detalleMesesDepto) || $porcentajeActual > 0) {
+                        $departamentosDetalle[] = [
+                            'departamento_id' => $departamento->id_departamento,
+                            'departamento' => 'Depto. ' . ($departamento->numero_departamento ?? ''),
+                            'cliente_nombre' => $alquiler->inquilino->nombre_completo ?? null,
+                            'porcentaje_interes' => $porcentajeActual,
+                            'meses' => $detalleMesesDepto,
+                            'total_programado' => round($totalProgramadoDepto, 2),
+                            'total_pagado' => round($totalPagadoDepto, 2),
+                            'total_pendiente' => round($totalPendienteDepto, 2),
+                        ];
+                    }
+                }
+
+                $porcentajeMostrar = 0.0;
+                if (!empty($porcentajes)) {
+                    $porcentajeMostrar = (float) collect($porcentajes)->filter(fn ($v) => $v > 0)->max();
+                }
+
+                ksort($detallePorMes);
+                $resultado[] = [
+                    'edificio_id' => $edificio->id_edificio,
+                    'edificio' => $edificio->nombre,
+                    'porcentaje_interes' => round($porcentajeMostrar, 2),
+                    'cantidad_formales' => $cantidadFormales,
+                    'monto_total' => round($totalInteresPendienteEdificio, 2),
+                    'monto_programado' => round($totalInteresEdificio, 2),
+                    'monto_pagado' => round($totalInteresPagadoEdificio, 2),
+                    'monto_pendiente' => round($totalInteresPendienteEdificio, 2),
+                    'detalle' => array_values($detallePorMes),
+                    'departamentos_detalle' => $departamentosDetalle,
+                ];
+            }
+
+            $this->interesAlquilerPorEdificio = $resultado;
+        } catch (\Throwable $e) {
+            $this->interesAlquilerPorEdificio = [];
         }
     }
 }

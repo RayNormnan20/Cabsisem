@@ -359,6 +359,18 @@
                     </div>
                 </div>
             </div>
+
+            <div class="report-table">
+                <div class="report-table-header">
+                    <i class="fas fa-percent mr-2"></i>
+                    DEUDA DE INTERES / IMPUESTOS DE ALQUILER FORMAL
+                </div>
+                <div class="report-table-content">
+                    <div class="table-container">
+                        @include('reportes-cristian.intereses-alquileres-content')
+                    </div>
+                </div>
+            </div>
             @endif
 
             <!-- Tabla 4: Reporte de Abonos -->

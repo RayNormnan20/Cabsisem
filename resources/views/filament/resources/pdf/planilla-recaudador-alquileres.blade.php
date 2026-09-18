@@ -66,9 +66,10 @@
                 <th>Dep.</th>
                 <th>Cliente</th>
                 <th>Inicio</th>
-                <th>Próx. pago</th>
                 <th>Alquiler</th>
                 <th>Saldo</th>
+                <th>Total Impuesto</th>
+                <th>Impuesto Pagados</th>
                 <th>Garantía cancelada</th>
                 <th>Estado</th>
             </tr>
@@ -81,18 +82,21 @@
                 <td>{{ $alquiler->departamento?->numero_departamento ?? 'S/N' }}</td>
                 <td>{{ $alquiler->inquilino?->nombre_completo ?? 'Sin cliente' }}</td>
                 <td>{{ $alquiler->fecha_inicio ? \Carbon\Carbon::parse($alquiler->fecha_inicio)->format('d/m/Y') : '-' }}</td>
-                <td>{{ $alquiler->fecha_proximo_pago ? \Carbon\Carbon::parse($alquiler->fecha_proximo_pago)->format('d/m/Y') : '-' }}</td>
-                <td class="text-right">S/ {{ number_format((float) ($alquiler->precio_mensual ?? 0), 2) }}</td>
-                <td class="text-right">S/ {{ number_format((float) ($alquiler->deuda_total ?? 0), 2) }}</td>
+                <td class="text-right">S/ {{ number_format((float) ($alquiler->monto_alquiler_planilla ?? 0), 2) }}</td>
+                <td class="text-right">S/ {{ number_format((float) ($alquiler->saldo_planilla ?? 0), 2) }}</td>
+                <td class="text-right">S/ {{ number_format((float) ($alquiler->monto_total_impuesto_planilla ?? 0), 2) }}</td>
+                <td class="text-right">S/ {{ number_format((float) ($alquiler->monto_impuesto_pagado_planilla ?? 0), 2) }}</td>
                 <td class="text-right">S/ {{ number_format((float) (data_get($alquiler, 'suma_garantia') ?? 0), 2) }}</td>
                 <td>{{ strtoupper((string) ($alquiler->estado_alquiler ?? '---')) }}</td>
             </tr>
             @endforeach
             <tr style="background-color: #f59e0b; color: white; font-weight: bold;">
-                <td colspan="6">TOTALES</td>
-                <td class="text-right">S/ {{ number_format((float) $alquileresFormales->sum('precio_mensual'), 2) }}</td>
-                <td class="text-right">S/ {{ number_format((float) $alquileresFormales->sum(fn ($a) => (float) ($a->deuda_total ?? 0)), 2) }}</td>
-                <td class="text-right">S/ {{ number_format((float) $alquileresFormales->sum(fn ($a) => (float) (data_get($a, 'suma_garantia') ?? 0)), 2) }}</td>
+                <td colspan="5">TOTALES</td>
+                <td class="text-right">S/ {{ number_format((float) ($totalesFormales['alquiler'] ?? 0), 2) }}</td>
+                <td class="text-right">S/ {{ number_format((float) ($totalesFormales['saldo'] ?? 0), 2) }}</td>
+                <td class="text-right">S/ {{ number_format((float) ($totalesFormales['total_impuesto'] ?? 0), 2) }}</td>
+                <td class="text-right">S/ {{ number_format((float) ($totalesFormales['impuesto_pagado'] ?? 0), 2) }}</td>
+                <td class="text-right">S/ {{ number_format((float) ($totalesFormales['garantia_cancelada'] ?? 0), 2) }}</td>
                 <td></td>
             </tr>
         </tbody>
@@ -109,9 +113,10 @@
                 <th>Dep.</th>
                 <th>Cliente</th>
                 <th>Inicio</th>
-                <th>Próx. pago</th>
                 <th>Alquiler</th>
                 <th>Saldo</th>
+                <th>Total Impuesto</th>
+                <th>Impuesto Pagados</th>
                 <th>Garantía cancelada</th>
                 <th>Estado</th>
             </tr>
@@ -124,18 +129,21 @@
                 <td>{{ $alquiler->departamento?->numero_departamento ?? 'S/N' }}</td>
                 <td>{{ $alquiler->inquilino?->nombre_completo ?? 'Sin cliente' }}</td>
                 <td>{{ $alquiler->fecha_inicio ? \Carbon\Carbon::parse($alquiler->fecha_inicio)->format('d/m/Y') : '-' }}</td>
-                <td>{{ $alquiler->fecha_proximo_pago ? \Carbon\Carbon::parse($alquiler->fecha_proximo_pago)->format('d/m/Y') : '-' }}</td>
-                <td class="text-right">S/ {{ number_format((float) ($alquiler->precio_mensual ?? 0), 2) }}</td>
-                <td class="text-right">S/ {{ number_format((float) ($alquiler->deuda_total ?? 0), 2) }}</td>
+                <td class="text-right">S/ {{ number_format((float) ($alquiler->monto_alquiler_planilla ?? 0), 2) }}</td>
+                <td class="text-right">S/ {{ number_format((float) ($alquiler->saldo_planilla ?? 0), 2) }}</td>
+                <td class="text-right">S/ {{ number_format((float) ($alquiler->monto_total_impuesto_planilla ?? 0), 2) }}</td>
+                <td class="text-right">S/ {{ number_format((float) ($alquiler->monto_impuesto_pagado_planilla ?? 0), 2) }}</td>
                 <td class="text-right">S/ {{ number_format((float) (data_get($alquiler, 'suma_garantia') ?? 0), 2) }}</td>
                 <td>{{ strtoupper((string) ($alquiler->estado_alquiler ?? '---')) }}</td>
             </tr>
             @endforeach
             <tr style="background-color: #10b981; color: white; font-weight: bold;">
-                <td colspan="6">TOTALES</td>
-                <td class="text-right">S/ {{ number_format((float) $alquileresNoFormales->sum('precio_mensual'), 2) }}</td>
-                <td class="text-right">S/ {{ number_format((float) $alquileresNoFormales->sum(fn ($a) => (float) ($a->deuda_total ?? 0)), 2) }}</td>
-                <td class="text-right">S/ {{ number_format((float) $alquileresNoFormales->sum(fn ($a) => (float) (data_get($a, 'suma_garantia') ?? 0)), 2) }}</td>
+                <td colspan="5">TOTALES</td>
+                <td class="text-right">S/ {{ number_format((float) ($totalesNoFormales['alquiler'] ?? 0), 2) }}</td>
+                <td class="text-right">S/ {{ number_format((float) ($totalesNoFormales['saldo'] ?? 0), 2) }}</td>
+                <td class="text-right">S/ {{ number_format((float) ($totalesNoFormales['total_impuesto'] ?? 0), 2) }}</td>
+                <td class="text-right">S/ {{ number_format((float) ($totalesNoFormales['impuesto_pagado'] ?? 0), 2) }}</td>
+                <td class="text-right">S/ {{ number_format((float) ($totalesNoFormales['garantia_cancelada'] ?? 0), 2) }}</td>
                 <td></td>
             </tr>
         </tbody>

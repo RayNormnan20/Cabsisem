@@ -17,9 +17,10 @@
                         <th class="px-2 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider border border-gray-300">N° Dep.</th>
                         <th class="px-2 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider border border-gray-300">Cliente</th>
                         <th class="px-2 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider border border-gray-300">Inicio</th>
-                        <th class="px-2 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider border border-gray-300">Próx. pago</th>
                         <th class="px-2 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider border border-gray-300">Alquiler</th>
                         <th class="px-2 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider border border-gray-300">Saldo</th>
+                        <th class="px-2 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider border border-gray-300">Total Impuesto</th>
+                        <th class="px-2 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider border border-gray-300">Impuesto Pagados</th>
                         <th class="px-2 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider border border-gray-300">Garantía cancelada</th>
                         <th class="px-2 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider border border-gray-300">Contrato</th>
                         <th class="px-2 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider border border-gray-300">Video</th>
@@ -36,9 +37,10 @@
                             <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300">{{ $alquiler->departamento?->numero_departamento ?? 'S/N' }}</td>
                             <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300">{{ $alquiler->inquilino?->nombre_completo ?? 'Sin cliente' }}</td>
                             <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300">{{ $alquiler->fecha_inicio ? \Carbon\Carbon::parse($alquiler->fecha_inicio)->format('d/m/Y') : '-' }}</td>
-                            <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300">{{ $alquiler->fecha_proximo_pago ? \Carbon\Carbon::parse($alquiler->fecha_proximo_pago)->format('d/m/Y') : '-' }}</td>
-                            <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-right">S/ {{ number_format((float) ($alquiler->precio_mensual ?? 0), 2) }}</td>
-                            <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-right">S/ {{ number_format((float) ($alquiler->deuda_total ?? 0), 2) }}</td>
+                            <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-right">S/ {{ number_format((float) ($alquiler->monto_alquiler_planilla ?? 0), 2) }}</td>
+                            <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-right">S/ {{ number_format((float) ($alquiler->saldo_planilla ?? 0), 2) }}</td>
+                            <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-right">S/ {{ number_format((float) ($alquiler->monto_total_impuesto_planilla ?? 0), 2) }}</td>
+                            <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-right">S/ {{ number_format((float) ($alquiler->monto_impuesto_pagado_planilla ?? 0), 2) }}</td>
                             <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-right">S/ {{ number_format((float) (data_get($alquiler, 'suma_garantia') ?? 0), 2) }}</td>
                             <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-center">{{ !empty($alquiler->contrato_path) ? 'SI' : 'NO' }}</td>
                             <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-center">{{ !empty($alquiler->video_path) ? 'SI' : 'NO' }}</td>
@@ -126,9 +128,10 @@
 
                     <tr class="bg-yellow-100 dark:bg-yellow-900 font-bold">
                         <td colspan="5" class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-right">TOTALES:</td>
-                        <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300"></td>
                         <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-right">S/ {{ number_format($totalesFormales['alquiler'], 2) }}</td>
                         <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-right">S/ {{ number_format($totalesFormales['saldo'], 2) }}</td>
+                        <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-right">S/ {{ number_format($totalesFormales['total_impuesto'], 2) }}</td>
+                        <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-right">S/ {{ number_format($totalesFormales['impuesto_pagado'], 2) }}</td>
                         <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-right">S/ {{ number_format($totalesFormales['garantia_cancelada'], 2) }}</td>
                         <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300"></td>
                         <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300"></td>
@@ -155,9 +158,10 @@
                         <th class="px-2 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider border border-gray-300">N° Dep.</th>
                         <th class="px-2 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider border border-gray-300">Cliente</th>
                         <th class="px-2 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider border border-gray-300">Inicio</th>
-                        <th class="px-2 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider border border-gray-300">Próx. pago</th>
                         <th class="px-2 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider border border-gray-300">Alquiler</th>
                         <th class="px-2 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider border border-gray-300">Saldo</th>
+                        <th class="px-2 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider border border-gray-300">Total Impuesto</th>
+                        <th class="px-2 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider border border-gray-300">Impuesto Pagados</th>
                         <th class="px-2 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider border border-gray-300">Garantía cancelada</th>
                         <th class="px-2 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider border border-gray-300">Contrato</th>
                         <th class="px-2 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider border border-gray-300">Video</th>
@@ -174,9 +178,10 @@
                             <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300">{{ $alquiler->departamento?->numero_departamento ?? 'S/N' }}</td>
                             <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300">{{ $alquiler->inquilino?->nombre_completo ?? 'Sin cliente' }}</td>
                             <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300">{{ $alquiler->fecha_inicio ? \Carbon\Carbon::parse($alquiler->fecha_inicio)->format('d/m/Y') : '-' }}</td>
-                            <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300">{{ $alquiler->fecha_proximo_pago ? \Carbon\Carbon::parse($alquiler->fecha_proximo_pago)->format('d/m/Y') : '-' }}</td>
-                            <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-right">S/ {{ number_format((float) ($alquiler->precio_mensual ?? 0), 2) }}</td>
-                            <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-right">S/ {{ number_format((float) ($alquiler->deuda_total ?? 0), 2) }}</td>
+                            <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-right">S/ {{ number_format((float) ($alquiler->monto_alquiler_planilla ?? 0), 2) }}</td>
+                            <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-right">S/ {{ number_format((float) ($alquiler->saldo_planilla ?? 0), 2) }}</td>
+                            <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-right">S/ {{ number_format((float) ($alquiler->monto_total_impuesto_planilla ?? 0), 2) }}</td>
+                            <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-right">S/ {{ number_format((float) ($alquiler->monto_impuesto_pagado_planilla ?? 0), 2) }}</td>
                             <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-right">S/ {{ number_format((float) (data_get($alquiler, 'suma_garantia') ?? 0), 2) }}</td>
                             <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-center">{{ !empty($alquiler->contrato_path) ? 'SI' : 'NO' }}</td>
                             <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-center">{{ !empty($alquiler->video_path) ? 'SI' : 'NO' }}</td>
@@ -264,9 +269,10 @@
 
                     <tr class="bg-yellow-100 dark:bg-yellow-900 font-bold">
                         <td colspan="5" class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-right">TOTALES:</td>
-                        <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300"></td>
                         <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-right">S/ {{ number_format($totalesNoFormales['alquiler'], 2) }}</td>
                         <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-right">S/ {{ number_format($totalesNoFormales['saldo'], 2) }}</td>
+                        <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-right">S/ {{ number_format($totalesNoFormales['total_impuesto'], 2) }}</td>
+                        <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-right">S/ {{ number_format($totalesNoFormales['impuesto_pagado'], 2) }}</td>
                         <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-right">S/ {{ number_format($totalesNoFormales['garantia_cancelada'], 2) }}</td>
                         <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300"></td>
                         <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300"></td>
@@ -341,10 +347,18 @@
     <div class="bg-white dark:bg-gray-800 rounded-lg shadow p-4">
         <div class="bg-green-100 dark:bg-green-900 p-4 rounded border-2 border-green-400">
             <h3 class="text-lg font-bold text-center text-gray-800 dark:text-gray-200 mb-2">TOTAL GENERAL</h3>
-            <div class="grid grid-cols-3 gap-4 text-center">
+            <div class="grid grid-cols-2 md:grid-cols-5 gap-4 text-center">
                 <div>
                     <span class="block text-sm font-medium text-gray-600 dark:text-gray-400">Alquiler</span>
                     <span class="block text-lg font-bold text-gray-900 dark:text-gray-100">S/ {{ number_format($totalGeneral['alquiler'], 2) }}</span>
+                </div>
+                <div>
+                    <span class="block text-sm font-medium text-gray-600 dark:text-gray-400">Total Impuesto</span>
+                    <span class="block text-lg font-bold text-orange-600 dark:text-orange-400">S/ {{ number_format($totalGeneral['total_impuesto'], 2) }}</span>
+                </div>
+                <div>
+                    <span class="block text-sm font-medium text-gray-600 dark:text-gray-400">Impuesto Pagados</span>
+                    <span class="block text-lg font-bold text-blue-600 dark:text-blue-400">S/ {{ number_format($totalGeneral['impuesto_pagado'], 2) }}</span>
                 </div>
                 <div>
                     <span class="block text-sm font-medium text-gray-600 dark:text-gray-400">Saldo</span>
