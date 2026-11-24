@@ -1044,8 +1044,7 @@ class CreateAbonos extends CreateRecord
     {
         $current = (float) data_get($this->data, 'monto_abono', 0);
         $step = $this->getMobileAbonoStep();
-        $max = $this->getMobileMaxAbono();
-        $next = min($max, $current + $step);
+        $next = $current + $step;
 
         $this->syncMobileAbonoState($next);
     }
@@ -1108,11 +1107,6 @@ class CreateAbonos extends CreateRecord
         }
     }
 
-    protected function getMobileMaxAbono(): float
-    {
-        return max(0.01, (float) data_get($this->data, 'saldo_anterior', 0.01));
-    }
-
     protected function getMobileAbonoStep(): float
     {
         return max(0.01, (float) data_get($this->data, 'valor_cuota', data_get($this->data, 'monto_abono', 0.01)));
@@ -1121,10 +1115,6 @@ class CreateAbonos extends CreateRecord
     protected function syncMobileAbonoState(float $amount): void
     {
         $amount = round($amount, 2);
-
-        if (! (bool) data_get($this->data, 'es_devolucion', false)) {
-            $amount = min($amount, $this->getMobileMaxAbono());
-        }
 
         data_set($this->data, 'monto_abono', $this->formatMobileAmountForInput($amount));
         data_set($this->data, 'conceptosabonos.0.monto', $this->formatMobileAmountForInput($amount));
@@ -1315,6 +1305,31 @@ class CreateAbonos extends CreateRecord
             return;
         }
 
+        $montoAbono = (float) data_get($this->data, 'monto_abono', 0);
+        $saldoDisponible = (float) data_get($this->data, 'saldo_anterior', 0);
+        $esDevolucion = (bool) data_get($this->data, 'es_devolucion', false);
+
+        if (
+            filled(data_get($this->data, 'id_credito'))
+            && ! $esDevolucion
+            && $montoAbono > $saldoDisponible + 0.0001
+        ) {
+            Notification::make()
+                ->title('🤓 El abono supera el saldo')
+                ->body(
+                    'Ingresaste S/ ' . number_format($montoAbono, 2)
+                    . ' y el saldo disponible es S/ ' . number_format($saldoDisponible, 2)
+                    . '. No se registró el abono.'
+                )
+                ->warning()
+                ->send();
+
+            $this->mobileSubmittingAbono = false;
+            $this->dispatchBrowserEvent('mobile-abono-submit-finished');
+
+            return;
+        }
+
         $this->creatingAbono = true;
 
         try {
@@ -1497,9 +1512,10 @@ class CreateAbonos extends CreateRecord
         if ($esDevolucion) {
             $data['saldo_posterior'] = round($saldoAnterior, 2);
         } else {
-            // Validar que el abono no supere el saldo
             if ($montoAbono > $saldoAnterior + 0.0001) {
-                throw new \Exception('El abono no puede superar el saldo actual');
+                throw ValidationException::withMessages([
+                    'data.monto_abono' => '🤓 El abono supera el saldo actualizado. No se registró el abono.',
+                ]);
             }
             $data['saldo_posterior'] = round(max(0, $saldoAnterior - $montoAbono), 2);
         }
