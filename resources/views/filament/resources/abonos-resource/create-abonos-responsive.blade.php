@@ -379,7 +379,7 @@
         font-weight: 900;
         padding: 8px 24px;
         border-radius: 12px;
-        margin: 0 auto 5px;
+        margin: 0 auto 0;
         /* Reducido de 20px a 5px */
         text-align: center;
         text-transform: uppercase;
@@ -1430,7 +1430,12 @@
                         $tiposRequiereCliente = method_exists($this, 'getMobileTiposRequiereCliente') ?
                         $this->getMobileTiposRequiereCliente() : [];
                         @endphp
-                        <div class="relative w-full flex justify-center mb-1">
+
+                        <div class="w-full px-1 text-center" style="margin-bottom: 4px;">
+                            <span style="font-size: 13px; font-weight: 700; color: #0ea5e9; word-break: break-word;">{{ $summary['direccion'] ?? '---' }}</span>
+                        </div>
+
+                        <div class="relative w-full flex justify-center">
                             <div x-data="{
                                     open: false,
                                     selected: @entangle('data.conceptosabonos.0.tipo_concepto'),

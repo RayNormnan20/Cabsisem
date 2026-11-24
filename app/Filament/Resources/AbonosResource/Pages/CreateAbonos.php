@@ -812,6 +812,10 @@ class CreateAbonos extends CreateRecord
         $credito = $this->getMobileSelectedCredit();
 
         if (! $cliente || ! $credito) {
+            $direccionPorDefecto = $cliente
+                ? trim(implode(' - ', array_filter([$cliente->direccion, $cliente->direccion2])))
+                : '---';
+
             return [
                 'nombre' => '---',
                 'dias_transcurridos' => '0',
@@ -833,6 +837,7 @@ class CreateAbonos extends CreateRecord
                 'atrasadas' => 0,
                 'usuario_creador' => '---',
                 'suma_abonos' => 0,
+                'direccion' => $direccionPorDefecto ?: '---',
             ];
         }
 
@@ -883,6 +888,7 @@ class CreateAbonos extends CreateRecord
             'usuario_creador' => $credito->usuarioCreador?->name ?? '---',
             'suma_abonos' => $credito->abonos->where('es_devolucion', false)->sum('monto_abono'),
             'entrega' => $credito->conceptosCredito->map(fn($c) => "{$c->tipo_concepto}: S/ " . number_format($c->monto, 2))->join(' | '),
+            'direccion' => trim(implode(' - ', array_filter([$cliente->direccion, $cliente->direccion2]))) ?: '---',
         ];
     }
 
