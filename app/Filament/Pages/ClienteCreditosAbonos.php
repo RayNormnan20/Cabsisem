@@ -26,11 +26,13 @@ class ClienteCreditosAbonos extends Page
     protected static ?int $navigationSort = 4;
     protected static ?string $navigationGroup = 'Movimientos';
     protected static bool $shouldRegisterNavigation = false;
-    
+
     public static function canAccess(): bool
     {
-        $user = auth()->user();
-        return $user && $user->can('Listar Liquidaciones');
+        // Liquidaciones deshabilitado: no se muestra ni se permite acceso por URL
+        // $user = auth()->user();
+        // return $user && $user->can('Listar Liquidaciones');
+        return false;
     }
     
     protected static string $view = 'filament.pages.cliente-creditos-abonos';

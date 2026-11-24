@@ -5,7 +5,7 @@ namespace App\Providers;
 use Filament\Facades\Filament;
 use Filament\Navigation\NavigationItem;
 use Illuminate\Support\ServiceProvider;
-use App\Filament\Pages\ClienteCreditosAbonos;
+// use App\Filament\Pages\ClienteCreditosAbonos;
 use App\Filament\Pages\TrasladarClientes;
 use App\Filament\Pages\ReportesCristian;
 use App\Helpers\RutaPermissionHelper;
@@ -32,17 +32,17 @@ class FilamentServiceProvider extends ServiceProvider
                 'Clientes'
             ]);
 
-            // Registrar navegación condicional para Liquidaciones
-            if (auth()->check() && auth()->user()->can('Listar Liquidaciones')) {
-                Filament::registerNavigationItems([
-                    NavigationItem::make('Liquidaciones')
-                        ->url(ClienteCreditosAbonos::getUrl())
-                        ->isActiveWhen(fn (): bool => request()->url() === url(ClienteCreditosAbonos::getUrl()))
-                        ->icon('heroicon-o-document-report')
-                        ->group('Movimientos')
-                        ->sort(4)
-                ]);
-            }
+            // Liquidaciones: ocultado del menú (no se registra)
+            // if (auth()->check() && auth()->user()->can('Listar Liquidaciones')) {
+            //     Filament::registerNavigationItems([
+            //         NavigationItem::make('Liquidaciones')
+            //             ->url(ClienteCreditosAbonos::getUrl())
+            //             ->isActiveWhen(fn (): bool => request()->url() === url(ClienteCreditosAbonos::getUrl()))
+            //             ->icon('heroicon-o-document-report')
+            //             ->group('Movimientos')
+            //             ->sort(4)
+            //     ]);
+            // }
 
             // Registrar navegación condicional para Trasladar Clientes
             if (auth()->check() && auth()->user()->can('Listar Trasladar Clientes')) {
