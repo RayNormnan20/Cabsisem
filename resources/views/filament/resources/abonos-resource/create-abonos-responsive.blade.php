@@ -1027,6 +1027,10 @@
         background: #1f2937;
     }
 
+    .dark .abono-phone-address {
+        color: #7dd3fc !important;
+    }
+
     .dark .abono-phone-payment__label {
         background: #374151;
         color: #cbd5e1;
@@ -1432,7 +1436,7 @@
                         @endphp
 
                         <div class="w-full px-1 text-center" style="margin-bottom: 4px;">
-                            <span style="font-size: 13px; font-weight: 700; color: #0ea5e9; word-break: break-word;">{{ $summary['direccion'] ?? '---' }}</span>
+                            <span class="abono-phone-address" style="font-size: 18px; font-weight: 800; color: #0369a1; word-break: break-word;">{{ $summary['direccion'] ?? '---' }}</span>
                         </div>
 
                         <div class="relative w-full flex justify-center">
