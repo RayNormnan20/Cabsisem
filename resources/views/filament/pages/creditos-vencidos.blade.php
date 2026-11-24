@@ -126,6 +126,22 @@
             gap: 0.75rem;
         }
 
+        /* Tabla Filament para PC / pantallas grandes - oculta en móvil */
+        .cv-desktop-table {
+            display: none;
+        }
+
+        /* En pantallas grandes: ocultar cards y mostrar la tabla */
+        @media (min-width: 768px) {
+            .cv-mobile-only {
+                display: none !important;
+            }
+
+            .cv-desktop-table {
+                display: block;
+            }
+        }
+
         .cv-card {
             background: #ffffff;
             border-radius: 14px;
@@ -400,22 +416,22 @@
                     <div class="cv-dot dot-amarillo {{ $this->categoria === '15_dias' ? 'cv-dot-active' : '' }}">
                         {{ $contadores['amarillo'] ?? 0 }}</div>
                 </button>
-                <button type="button" class="cv-dot-btn" wire:click="setCategoria('1_mes')" title="1 mes">
-                    <div class="cv-dot dot-rojo {{ $this->categoria === '1_mes' ? 'cv-dot-active' : '' }}">
+                <button type="button" class="cv-dot-btn" wire:click="setCategoria('30_dias')" title="16 a 30 días">
+                    <div class="cv-dot dot-rojo {{ $this->categoria === '30_dias' ? 'cv-dot-active' : '' }}">
                         {{ $contadores['rojo'] ?? 0 }}</div>
                 </button>
-                <button type="button" class="cv-dot-btn" wire:click="setCategoria('3_meses')" title="3 meses">
-                    <div class="cv-dot dot-morado {{ $this->categoria === '3_meses' ? 'cv-dot-active' : '' }}">
+                <button type="button" class="cv-dot-btn" wire:click="setCategoria('60_dias')" title="31 a 60 días">
+                    <div class="cv-dot dot-morado {{ $this->categoria === '60_dias' ? 'cv-dot-active' : '' }}">
                         {{ $contadores['morado'] ?? 0 }}</div>
                 </button>
-                <button type="button" class="cv-dot-btn" wire:click="setCategoria('3_meses_mas')"
-                    title="Más de 3 meses">
-                    <div class="cv-dot dot-gris {{ $this->categoria === '3_meses_mas' ? 'cv-dot-active' : '' }}">
+                <button type="button" class="cv-dot-btn" wire:click="setCategoria('90_dias')"
+                    title="Más de 60 días">
+                    <div class="cv-dot dot-gris {{ $this->categoria === '90_dias' ? 'cv-dot-active' : '' }}">
                         {{ $contadores['gris'] ?? 0 }}</div>
                 </button>
             </div>
 
-            <div class="cv-list">
+            <div class="cv-list cv-mobile-only">
                 @forelse($creditos as $record)
                 @php
                 $totalAbonos = (float) ($record->total_abonos ?? 0);
@@ -493,6 +509,11 @@
                 </div>
                 @endforelse
             </div>
+
+            {{-- Tabla de Filament para PC / pantallas grandes --}}
+            <div class="cv-desktop-table">
+                {{ $this->table }}
+            </div>
         </div>
 
         <div x-show="openAyuda" x-transition class="cv-modal-backdrop" style="display:none;"
@@ -528,15 +549,15 @@
                     <div class="cv-help-row">
                         <div class="cv-dot dot-morado"> </div>
                         <div class="cv-help-text">
-                            <span class="font-bold block">31 a 90 días</span>
-                            <span class="text-xs text-gray-500">Créditos con retraso de uno a tres meses.</span>
+                            <span class="font-bold block">31 a 60 días</span>
+                            <span class="text-xs text-gray-500">Créditos con retraso de uno a dos meses.</span>
                         </div>
                     </div>
                     <div class="cv-help-row" style="border-bottom:0;">
                         <div class="cv-dot dot-gris"> </div>
                         <div class="cv-help-text">
-                            <span class="font-bold block">Más de 90 días</span>
-                            <span class="text-xs text-gray-500">Créditos con mora crítica superior a los tres meses.</span>
+                            <span class="font-bold block">Más de 60 días</span>
+                            <span class="text-xs text-gray-500">Créditos con mora crítica superior a los dos meses.</span>
                         </div>
                     </div>
                 </div>
