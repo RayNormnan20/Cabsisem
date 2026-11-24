@@ -102,6 +102,8 @@ class AppServiceProvider extends ServiceProvider
             Config::set('services.oidc.is_enabled', $settings->enable_oidc_login ?? false);
         } catch (QueryException $e) {
             // Error: No database configured yet
+        } catch (\Spatie\LaravelSettings\Exceptions\MissingSettings $e) {
+            // Error: Faltan propiedades de settings (pendiente de migración)
         }
     }
 

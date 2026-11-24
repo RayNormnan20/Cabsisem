@@ -26,6 +26,9 @@ class GeneralSettings extends Settings
     public bool $mostrar_numero_cuotas;
     public bool $mostrar_usuario_creador;
 
+    public string|null $cuenta_bancaria_nombre = null;
+    public string|null $cuenta_bancaria_numero = null;
+
     public static function group(): string
     {
         return 'general';

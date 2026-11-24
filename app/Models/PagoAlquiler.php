@@ -24,6 +24,8 @@ class PagoAlquiler extends Model
         'metodo_pago',
         'tipo_pago',
         'referencia_pago',
+        'cuenta_bancaria_nombre',
+        'cuenta_bancaria_numero',
         'observaciones',
         'recibo_path',
         'foto_1_path',

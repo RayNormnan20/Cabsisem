@@ -514,6 +514,10 @@
                                     'pa_create_alquiler_id' => $alquilerIdForCreateSession,
                                 ])
                                 : '';
+
+                            $generalSettings = app(\App\Settings\GeneralSettings::class);
+                            $cuentaBancariaNombre = $generalSettings->cuenta_bancaria_nombre;
+                            $cuentaBancariaNumero = $generalSettings->cuenta_bancaria_numero;
                         @endphp
 
                     <div class="p-4 space-y-4" x-data="{
@@ -662,6 +666,18 @@
                         </div>
 
                         <div class="pa-mobile-dropdown" x-data="{ openMetodo: false }">
+                            @if($cuentaBancariaNombre || $cuentaBancariaNumero)
+                                <div class="mb-2 text-center px-2 leading-6"
+                                    x-show="$wire.data.metodo_pago === 'transferencia'"
+                                    x-cloak>
+                                    @if($cuentaBancariaNombre)
+                                        <div class="text-sm font-bold text-sky-700 dark:text-sky-400">Titular: {{ $cuentaBancariaNombre }}</div>
+                                    @endif
+                                    @if($cuentaBancariaNumero)
+                                        <div class="text-sm font-bold text-sky-700 dark:text-sky-400">Cuenta: {{ $cuentaBancariaNumero }}</div>
+                                    @endif
+                                </div>
+                            @endif
                             <button type="button" class="pa-mobile-pill {{ in_array($metodoPago, ['Yape', 'yape'], true) ? 'pa-mobile-pill--yape' : '' }}" x-on:click="openMetodo = !openMetodo">
                                 <span>{{ $metodoPago ? strtoupper($metodoPago) : 'SELECCIONAR' }}</span>
                                 <svg xmlns="http://www.w3.org/2000/svg" class="pa-mobile-pill__chev" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -671,17 +687,32 @@
                             <div class="pa-mobile-dropdown__menu" x-show="openMetodo" x-cloak @click.away="openMetodo = false">
                                 <button type="button"
                                     class="pa-mobile-dropdown__item {{ $metodoPago === 'efectivo' ? 'pa-mobile-dropdown__item--active' : '' }}"
-                                    wire:click="$set('data.metodo_pago', 'efectivo')" x-on:click="openMetodo = false">
+                                    wire:click="$set('data.metodo_pago', 'efectivo'); $set('data.referencia_pago', '')" x-on:click="openMetodo = false">
                                     EFECTIVO
                                 </button>
                                 <button type="button"
                                     class="pa-mobile-dropdown__item {{ $metodoPago === 'Yape' ? 'pa-mobile-dropdown__item--active' : '' }}"
-                                    wire:click="$set('data.metodo_pago', 'Yape')" x-on:click="openMetodo = false">
+                                    wire:click="$set('data.metodo_pago', 'Yape'); $set('data.referencia_pago', '')" x-on:click="openMetodo = false">
                                     YAPE
+                                </button>
+                                <button type="button"
+                                    class="pa-mobile-dropdown__item {{ $metodoPago === 'transferencia' ? 'pa-mobile-dropdown__item--active' : '' }}"
+                                    wire:click="$set('data.metodo_pago', 'transferencia')" x-on:click="openMetodo = false">
+                                    TRANSFERENCIA
                                 </button>
                             </div>
                             @error('data.metodo_pago')
                                 <div class="text-xs text-red-600 font-semibold mt-2">{{ $message }}</div>
+                            @enderror
+                        </div>
+
+                        <div class="space-y-1" x-show="$wire.data.metodo_pago === 'transferencia'" x-cloak>
+                            <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Nro. de Operación</div>
+                            <input type="text" wire:model.defer="data.referencia_pago"
+                                class="w-full border border-slate-200 dark:border-gray-600 rounded-xl px-3 py-3 text-sm font-semibold text-slate-800 dark:text-gray-200 bg-white dark:bg-gray-700"
+                                placeholder="Ingresa el número de operación">
+                            @error('data.referencia_pago')
+                                <div class="text-xs text-red-600 font-semibold">{{ $message }}</div>
                             @enderror
                         </div>
 

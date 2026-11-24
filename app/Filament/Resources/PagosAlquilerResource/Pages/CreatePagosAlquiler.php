@@ -133,6 +133,8 @@ class CreatePagosAlquiler extends CreateRecord
         data_set($this->data, 'ano_correspondiente', (int) now()->year);
         data_set($this->data, 'referencia_pago', '');
         data_set($this->data, 'observaciones', '');
+        data_set($this->data, 'cuenta_bancaria_nombre', '');
+        data_set($this->data, 'cuenta_bancaria_numero', '');
         data_set($this->data, 'es_garantia', false);
         data_set($this->data, 'es_impuesto', false);
         data_set($this->data, 'tipo_pago', 'alquiler');
@@ -608,6 +610,8 @@ class CreatePagosAlquiler extends CreateRecord
         data_set($this->data, 'ano_correspondiente', (int) ($pago->ano_correspondiente ?? now()->year));
         data_set($this->data, 'referencia_pago', (string) ($pago->referencia_pago ?? ''));
         data_set($this->data, 'observaciones', (string) ($pago->observaciones ?? ''));
+        data_set($this->data, 'cuenta_bancaria_nombre', (string) ($pago->cuenta_bancaria_nombre ?? ''));
+        data_set($this->data, 'cuenta_bancaria_numero', (string) ($pago->cuenta_bancaria_numero ?? ''));
 
         $tipoPago = (string) ($pago->tipo_pago ?? 'alquiler');
         $esGarantia = $tipoPago === 'garantia';
@@ -692,6 +696,15 @@ class CreatePagosAlquiler extends CreateRecord
             $pago->tipo_pago = $tipoPago;
             $pago->referencia_pago = (string) (data_get($this->data, 'referencia_pago') ?? $pago->referencia_pago);
             $pago->observaciones = (string) (data_get($this->data, 'observaciones') ?? $pago->observaciones);
+
+            $nuevoMetodo = (string) (data_get($this->data, 'metodo_pago') ?? $pago->metodo_pago);
+            if ($nuevoMetodo === 'transferencia') {
+                $pago->cuenta_bancaria_nombre = (string) (data_get($this->data, 'cuenta_bancaria_nombre') ?? $pago->cuenta_bancaria_nombre);
+                $pago->cuenta_bancaria_numero = (string) (data_get($this->data, 'cuenta_bancaria_numero') ?? $pago->cuenta_bancaria_numero);
+            } else {
+                $pago->cuenta_bancaria_nombre = null;
+                $pago->cuenta_bancaria_numero = null;
+            }
 
             $oldFoto1 = $pago->foto_1_path ?: null;
             $oldFoto2 = $pago->foto_2_path ?: null;
@@ -956,6 +969,19 @@ class CreatePagosAlquiler extends CreateRecord
             throw new \Exception('Debe seleccionar una Ruta antes de registrar pagos de alquiler.');
         }
         $data['id_ruta'] = $rutaId;
+
+        if (($data['metodo_pago'] ?? null) === 'transferencia') {
+            $settings = app(\App\Settings\GeneralSettings::class);
+            if (empty($data['cuenta_bancaria_nombre'] ?? null)) {
+                $data['cuenta_bancaria_nombre'] = $settings->cuenta_bancaria_nombre;
+            }
+            if (empty($data['cuenta_bancaria_numero'] ?? null)) {
+                $data['cuenta_bancaria_numero'] = $settings->cuenta_bancaria_numero;
+            }
+        } else {
+            $data['cuenta_bancaria_nombre'] = null;
+            $data['cuenta_bancaria_numero'] = null;
+        }
 
         $monto = (float) ($data['monto_pagado'] ?? 0);
         if ($monto <= 0) {

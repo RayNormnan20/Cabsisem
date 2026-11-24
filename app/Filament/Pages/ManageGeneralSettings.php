@@ -125,6 +125,16 @@ class ManageGeneralSettings extends SettingsPage
                                         ->helperText(__('The platform default role (used mainly in OIDC Connect).'))
                                         ->searchable()
                                         ->options(Role::all()->pluck('name', 'id')->toArray()),
+
+                                    TextInput::make('cuenta_bancaria_nombre')
+                                        ->label('Nombre del Titular (Cuenta Bancaria)')
+                                        ->helperText('Nombre que se mostrará cuando se seleccione Transferencia como método de pago.')
+                                        ->maxLength(100),
+
+                                    TextInput::make('cuenta_bancaria_numero')
+                                        ->label('Número de Cuenta / CCI')
+                                        ->helperText('Número de cuenta que se mostrará cuando se seleccione Transferencia como método de pago.')
+                                        ->maxLength(50),
                                 ]),
                         ]),
                 ]),

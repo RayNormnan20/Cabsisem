@@ -141,13 +141,44 @@ class PagosAlquilerResource extends Resource
                                 ->options([
                                     'efectivo' => 'Efectivo',
                                     'Yape' => 'Yape',
-
+                                    'transferencia' => 'Transferencia',
                                 ])
                                // ->default('Efectivo')
+                                ->reactive()
+                                ->afterStateUpdated(function (callable $set, $state): void {
+                                    if ($state !== 'transferencia') {
+                                        $set('referencia_pago', null);
+                                        $set('cuenta_bancaria_nombre', null);
+                                        $set('cuenta_bancaria_numero', null);
+                                    } else {
+                                        $settings = app(\App\Settings\GeneralSettings::class);
+                                        $set('cuenta_bancaria_nombre', $settings->cuenta_bancaria_nombre);
+                                        $set('cuenta_bancaria_numero', $settings->cuenta_bancaria_numero);
+                                    }
+                                })
+                                ->helperText(function (callable $get) {
+                                    if ($get('metodo_pago') !== 'transferencia') {
+                                        return null;
+                                    }
+                                    $nombre = $get('cuenta_bancaria_nombre');
+                                    $numero = $get('cuenta_bancaria_numero');
+                                    if (!$nombre && !$numero) {
+                                        return null;
+                                    }
+                                    return new \Illuminate\Support\HtmlString(
+                                        '<span class="text-sm font-semibold text-sky-700 dark:text-sky-400">' .
+                                        ($nombre ? 'Titular: ' . e($nombre) . ' — ' : '') .
+                                        ($numero ? 'Cuenta: ' . e($numero) : '') .
+                                        '</span>'
+                                    );
+                                })
                                 ->required(),
 
                             Hidden::make('tipo_pago')
                                 ->default('alquiler'),
+
+                            Hidden::make('cuenta_bancaria_nombre'),
+                            Hidden::make('cuenta_bancaria_numero'),
 
                             Toggle::make('es_garantia')
                                 ->label('Es garantía')
@@ -276,7 +307,8 @@ class PagosAlquilerResource extends Resource
                                 ->required(),
 
                             TextInput::make('referencia_pago')
-                                ->label('Referencia/Número')
+                                ->label(fn (callable $get) => $get('metodo_pago') === 'transferencia' ? 'Nro: Operacion' : 'Referencia/Número')
+                                ->required(fn (callable $get) => $get('metodo_pago') === 'transferencia')
                                 ->maxLength(100),
                         ])->columns(3),
 
@@ -397,7 +429,7 @@ class PagosAlquilerResource extends Resource
                     ->enum([
                         'efectivo' => 'Efectivo',
                         'Yape' => 'Yape',
-
+                        'transferencia' => 'Transferencia',
                     ])
                     ->sortable(),
 
@@ -420,6 +452,17 @@ class PagosAlquilerResource extends Resource
                     ->limit(20)
                     ->toggleable(isToggledHiddenByDefault: true),
 
+                TextColumn::make('cuenta_bancaria_numero')
+                    ->label('Cuenta')
+                    ->getStateUsing(function ($record) {
+                        if (!$record->cuenta_bancaria_numero) {
+                            return '';
+                        }
+                        return ($record->cuenta_bancaria_nombre ? $record->cuenta_bancaria_nombre . ' - ' : '') . $record->cuenta_bancaria_numero;
+                    })
+                    ->limit(30)
+                    ->toggleable(isToggledHiddenByDefault: true),
+
                 TextColumn::make('created_at')
                     ->label('Registrado')
                     ->dateTime()
@@ -440,6 +483,7 @@ class PagosAlquilerResource extends Resource
                     ->options([
                         'efectivo' => 'Efectivo',
                         'Yape' => 'Yape',
+                        'transferencia' => 'Transferencia',
                     ]),
 
                 Filter::make('fecha_pago')
