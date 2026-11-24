@@ -19,6 +19,8 @@
                                     ? $creditoCancelado->abonos->sortByDesc('fecha_pago')->first()
                                     : null;
                                 $cuotaMostrada = $creditoCancelado->es_adicional ? $creditoCancelado->porcentaje_interes : $creditoCancelado->valor_cuota;
+                                $esOtroUsuario = $abonoCierre
+                                    && (int) $abonoCierre->id_usuario !== (int) auth()->id();
                             @endphp
 
                             <div class="rounded-lg border border-gray-200 dark:border-gray-700 p-3 flex items-center justify-between gap-3">
@@ -32,7 +34,7 @@
                                     <div class="text-xs text-gray-500 dark:text-gray-400">
                                         Pagó última cuota hoy: S/ {{ number_format((float) ($abonoCierre->monto_abono ?? 0), 2) }} · Saldo final: S/ {{ number_format((float) ($abonoCierre->saldo_posterior ?? 0), 2) }}
                                     </div>
-                                    <div class="text-xs text-gray-500 dark:text-gray-400">
+                                    <div class="text-xs {{ $esOtroUsuario ? 'text-red-600 dark:text-red-400' : 'text-gray-500 dark:text-gray-400' }}">
                                         Usuario: {{ $abonoCierre?->usuario?->name ?? '---' }}
                                     </div>
                                 </div>
