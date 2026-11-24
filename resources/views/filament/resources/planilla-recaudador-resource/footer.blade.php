@@ -18,6 +18,7 @@
                         <th class="px-2 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider border border-gray-300">Fecha</th>
                         <th class="px-2 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider border border-gray-300">U. Abono</th>
                         <th class="px-2 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider border border-gray-300">Cliente</th>
+                        <th class="px-2 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider border border-gray-300">Dirección</th>
                         <th class="px-2 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider border border-gray-300">Teléfono</th>
                         <th class="px-2 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider border border-gray-300">Crédito</th>
                         <th class="px-2 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider border border-gray-300">Interés</th>
@@ -36,6 +37,7 @@
                         <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300">{{ $credito->fecha_credito ? $credito->fecha_credito->format('d/m/Y') : '-' }}</td>
                         <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300">{{ $credito->ultima_fecha_pago ? \Carbon\Carbon::parse($credito->ultima_fecha_pago)->format('d/m/Y') : 'Nunca' }}</td>
                         <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300">{{ $credito->cliente_completo }}</td>
+                        <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300">{{ trim(implode(' - ', array_filter([$credito->cliente?->direccion, $credito->cliente?->direccion2]))) ?: '-' }}</td>
                         <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300">{{ $credito->telefono }}</td>
                         <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-right">S/ {{ number_format($credito->valor_credito, 2) }}</td>
                         <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-right">{{ number_format($credito->porcentaje_interes, 2) }}%</td>
@@ -90,7 +92,7 @@
                     
                     <!-- Fila de totales para préstamos regulares -->
                     <tr class="bg-yellow-100 dark:bg-yellow-900 font-bold">
-                        <td colspan="5" class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-right">TOTALES:</td>
+                        <td colspan="6" class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-right">TOTALES:</td>
                         <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-right">S/ {{ number_format($totalesRegulares['credito'], 2) }}</td>
                         <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300"></td>
                         <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-right">S/ {{ number_format($totalesRegulares['abonos'], 2) }}</td>
@@ -120,6 +122,7 @@
                         <th class="px-2 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider border border-gray-300">Fecha</th>
                         <th class="px-2 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider border border-gray-300">U. Abono</th>
                         <th class="px-2 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider border border-gray-300">Cliente</th>
+                        <th class="px-2 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider border border-gray-300">Dirección</th>
                         <th class="px-2 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider border border-gray-300">Teléfono</th>
                         <th class="px-2 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider border border-gray-300">Crédito</th>
                         <th class="px-2 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider border border-gray-300">Interés</th>
@@ -138,6 +141,7 @@
                         <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300">{{ $credito->fecha_credito ? $credito->fecha_credito->format('d/m/Y') : '-' }}</td>
                         <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300">{{ $credito->ultima_fecha_pago ? \Carbon\Carbon::parse($credito->ultima_fecha_pago)->format('d/m/Y') : 'Nunca' }}</td>
                         <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300">{{ $credito->cliente_completo }}</td>
+                        <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300">{{ trim(implode(' - ', array_filter([$credito->cliente?->direccion, $credito->cliente?->direccion2]))) ?: '-' }}</td>
                         <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300">{{ $credito->telefono }}</td>
                         <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-right">S/ {{ number_format($credito->valor_credito, 2) }}</td>
                         <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-right">S/ {{ number_format($credito->porcentaje_interes, 2) }}</td>
@@ -192,7 +196,7 @@
                     
                     <!-- Fila de totales para adicionales -->
                     <tr class="bg-yellow-100 dark:bg-yellow-900 font-bold">
-                        <td colspan="5" class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-right">TOTALES:</td>
+                        <td colspan="6" class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-right">TOTALES:</td>
                         <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-right">S/ {{ number_format($totalesAdicionales['credito'], 2) }}</td>
                         <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300"></td>
                         <td class="px-2 py-2 text-sm text-gray-900 dark:text-gray-100 border border-gray-300 text-right">S/ {{ number_format($totalesAdicionales['abonos'], 2) }}</td>

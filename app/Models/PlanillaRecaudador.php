@@ -33,6 +33,11 @@ public function ruta()
 return $this->belongsTo(Ruta::class, 'id_ruta', 'id_ruta');
 }
 
+public function cliente()
+{
+return $this->belongsTo(Clientes::class, 'id_cliente', 'id_cliente');
+}
+
 // Relación con el crédito para acceder al campo por_renovar
 public function credito()
 {

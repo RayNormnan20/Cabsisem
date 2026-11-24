@@ -72,6 +72,7 @@
                 <th>Fecha</th>
                 <th>U. Abono</th>
                 <th>Cliente</th>
+                <th>Dirección</th>
                 <th>Teléfono</th>
                 <th>Crédito</th>
                 <th>Interés</th>
@@ -88,6 +89,7 @@
                 <td>{{ optional($record->fecha_credito)->format('d/m/Y') ?: '-' }}</td>
                 <td>{{ $record->ultima_fecha_pago ? \Carbon\Carbon::parse($record->ultima_fecha_pago)->format('d/m/Y') : 'Nunca' }}</td>
                 <td>{{ $record->cliente_completo }}</td>
+                <td>{{ trim(implode(' - ', array_filter([$record->cliente?->direccion, $record->cliente?->direccion2]))) ?: '-' }}</td>
                 <td>{{ $record->telefono }}</td>
                 <td class="text-right">S/ {{ number_format($record->valor_credito, 2) }}</td>
                 <td class="text-right">{{ number_format($record->porcentaje_interes, 2) }}%</td>
@@ -98,7 +100,7 @@
             </tr>
             @endforeach
             <tr style="background-color: #f59e0b; color: white; font-weight: bold;">
-                <td colspan="5">TOTALES</td>
+                <td colspan="6">TOTALES</td>
                 <td class="text-right">S/ {{ number_format($creditosRegulares->sum('valor_credito'), 2) }}</td>
                 <td></td>
                 <td class="text-right">S/ {{ number_format($creditosRegulares->sum('total_abonos'), 2) }}</td>
@@ -121,6 +123,7 @@
                 <th>Fecha</th>
                 <th>U. Abono</th>
                 <th>Cliente</th>
+                <th>Dirección</th>
                 <th>Teléfono</th>
                 <th>Crédito</th>
                 <th>Interés</th>
@@ -137,6 +140,7 @@
                 <td>{{ optional($record->fecha_credito)->format('d/m/Y') ?: '-' }}</td>
                 <td>{{ $record->ultima_fecha_pago ? \Carbon\Carbon::parse($record->ultima_fecha_pago)->format('d/m/Y') : 'Nunca' }}</td>
                 <td>{{ $record->cliente_completo }}</td>
+                <td>{{ trim(implode(' - ', array_filter([$record->cliente?->direccion, $record->cliente?->direccion2]))) ?: '-' }}</td>
                 <td>{{ $record->telefono }}</td>
                 <td class="text-right">S/ {{ number_format($record->valor_credito, 2) }}</td>
                 <td class="text-right">S/ {{ number_format($record->porcentaje_interes, 2) }}</td>
@@ -147,7 +151,7 @@
             </tr>
             @endforeach
             <tr style="background-color: #10b981; color: white; font-weight: bold;">
-                <td colspan="5">TOTALES</td>
+                <td colspan="6">TOTALES</td>
                 <td class="text-right">S/ {{ number_format($creditosAdicionales->sum('valor_credito'), 2) }}</td>
                 <td></td>
                 <td class="text-right">S/ {{ number_format($creditosAdicionales->sum('total_abonos'), 2) }}</td>

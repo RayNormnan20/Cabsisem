@@ -174,6 +174,7 @@ class ListPlanillaRecaudadors extends ListRecords
     protected function buildPlanillaQuery(bool $onlyAdicionales = false): Builder
     {
         $query = parent::getTableQuery()
+            ->with('cliente')
             ->when($this->estadoCredito === 'activos', function (Builder $query) {
                 return $query->where('saldo_actual', '>', 0);
             })

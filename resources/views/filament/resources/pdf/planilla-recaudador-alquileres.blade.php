@@ -65,6 +65,7 @@
                 <th>Edificio</th>
                 <th>Dep.</th>
                 <th>Cliente</th>
+                <th>Dirección</th>
                 <th>Inicio</th>
                 <th>Alquiler</th>
                 <th>Saldo</th>
@@ -81,6 +82,7 @@
                 <td>{{ $alquiler->departamento?->edificio?->nombre ?? 'Sin edificio' }}</td>
                 <td>{{ $alquiler->departamento?->numero_departamento ?? 'S/N' }}</td>
                 <td>{{ $alquiler->inquilino?->nombre_completo ?? 'Sin cliente' }}</td>
+                <td>{{ trim(implode(' - ', array_filter([$alquiler->inquilino?->direccion, $alquiler->inquilino?->direccion2]))) ?: '-' }}</td>
                 <td>{{ $alquiler->fecha_inicio ? \Carbon\Carbon::parse($alquiler->fecha_inicio)->format('d/m/Y') : '-' }}</td>
                 <td class="text-right">S/ {{ number_format((float) ($alquiler->monto_alquiler_planilla ?? 0), 2) }}</td>
                 <td class="text-right">S/ {{ number_format((float) ($alquiler->saldo_planilla ?? 0), 2) }}</td>
@@ -91,7 +93,7 @@
             </tr>
             @endforeach
             <tr style="background-color: #f59e0b; color: white; font-weight: bold;">
-                <td colspan="5">TOTALES</td>
+                <td colspan="6">TOTALES</td>
                 <td class="text-right">S/ {{ number_format((float) ($totalesFormales['alquiler'] ?? 0), 2) }}</td>
                 <td class="text-right">S/ {{ number_format((float) ($totalesFormales['saldo'] ?? 0), 2) }}</td>
                 <td class="text-right">S/ {{ number_format((float) ($totalesFormales['total_impuesto'] ?? 0), 2) }}</td>
@@ -112,6 +114,7 @@
                 <th>Edificio</th>
                 <th>Dep.</th>
                 <th>Cliente</th>
+                <th>Dirección</th>
                 <th>Inicio</th>
                 <th>Alquiler</th>
                 <th>Saldo</th>
@@ -128,6 +131,7 @@
                 <td>{{ $alquiler->departamento?->edificio?->nombre ?? 'Sin edificio' }}</td>
                 <td>{{ $alquiler->departamento?->numero_departamento ?? 'S/N' }}</td>
                 <td>{{ $alquiler->inquilino?->nombre_completo ?? 'Sin cliente' }}</td>
+                <td>{{ trim(implode(' - ', array_filter([$alquiler->inquilino?->direccion, $alquiler->inquilino?->direccion2]))) ?: '-' }}</td>
                 <td>{{ $alquiler->fecha_inicio ? \Carbon\Carbon::parse($alquiler->fecha_inicio)->format('d/m/Y') : '-' }}</td>
                 <td class="text-right">S/ {{ number_format((float) ($alquiler->monto_alquiler_planilla ?? 0), 2) }}</td>
                 <td class="text-right">S/ {{ number_format((float) ($alquiler->saldo_planilla ?? 0), 2) }}</td>
@@ -138,7 +142,7 @@
             </tr>
             @endforeach
             <tr style="background-color: #10b981; color: white; font-weight: bold;">
-                <td colspan="5">TOTALES</td>
+                <td colspan="6">TOTALES</td>
                 <td class="text-right">S/ {{ number_format((float) ($totalesNoFormales['alquiler'] ?? 0), 2) }}</td>
                 <td class="text-right">S/ {{ number_format((float) ($totalesNoFormales['saldo'] ?? 0), 2) }}</td>
                 <td class="text-right">S/ {{ number_format((float) ($totalesNoFormales['total_impuesto'] ?? 0), 2) }}</td>
