@@ -1,41 +1,56 @@
+@php
+    $resumen = $this->getResumenMatriz();
+    $alquiler = $resumen['alquiler'];
+    $garantia = $resumen['garantia'];
+    $impuesto = $resumen['impuesto'];
+    $totales = $resumen['totales'];
+@endphp
+
 <div class="mt-6 border-t pt-4 bg-white dark:bg-gray-800 rounded-lg shadow w-full max-w-none">
-    <div wire:poll.5s class="px-4 py-3 flex flex-wrap gap-x-8 gap-y-4 w-full">
-        @foreach($this->getUsuariosResumen() as $usuario)
-            <div class="flex items-center gap-3 bg-gray-50 dark:bg-gray-800/50 rounded-lg px-4 py-2">
-                <span class="text-lg font-medium text-gray-800 dark:text-gray-200">
-                    {{ $usuario['name'] }}
-                </span>
+    <div wire:poll.5s class="px-4 py-4 space-y-4">
 
-                @if(($usuario['efectivo'] ?? 0) > 0)
-                    <span class="text-sm font-semibold text-green-600 dark:text-green-400">
-                        Efectivo: S/ {{ number_format($usuario['efectivo'], 2) }}
-                    </span>
-                @endif
+        <div class="text-lg font-bold text-gray-800 dark:text-gray-100">Resumen de Cobros</div>
 
-                @if(($usuario['yape'] ?? 0) > 0)
-                    <span class="text-sm font-semibold text-purple-600 dark:text-purple-400">
-                        Yape: S/ {{ number_format($usuario['yape'], 2) }}
-                    </span>
-                @endif
+        <div class="overflow-x-auto">
+            <table class="w-full border-collapse">
+                <thead>
+                    <tr class="bg-gray-100 dark:bg-gray-700">
+                        <th class="border border-gray-300 dark:border-gray-600 px-4 py-2 text-left text-sm font-bold text-gray-700 dark:text-gray-200">Tipo</th>
+                        <th class="border border-gray-300 dark:border-gray-600 px-4 py-2 text-right text-sm font-bold text-purple-700 dark:text-purple-400">Yape</th>
+                        <th class="border border-gray-300 dark:border-gray-600 px-4 py-2 text-right text-sm font-bold text-green-700 dark:text-green-400">Efectivo</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td class="border border-gray-300 dark:border-gray-600 px-4 py-2 text-sm font-semibold text-gray-800 dark:text-gray-200">Pago Alquiler</td>
+                        <td class="border border-gray-300 dark:border-gray-600 px-4 py-2 text-right text-sm font-bold text-purple-700 dark:text-purple-400">{{ number_format($alquiler['yape'], 2) }}</td>
+                        <td class="border border-gray-300 dark:border-gray-600 px-4 py-2 text-right text-sm font-bold text-green-700 dark:text-green-400">{{ number_format($alquiler['efectivo'], 2) }}</td>
+                    </tr>
+                    <tr>
+                        <td class="border border-gray-300 dark:border-gray-600 px-4 py-2 text-sm font-semibold text-gray-800 dark:text-gray-200">Garantía</td>
+                        <td class="border border-gray-300 dark:border-gray-600 px-4 py-2 text-right text-sm font-bold text-purple-700 dark:text-purple-400">{{ number_format($garantia['yape'], 2) }}</td>
+                        <td class="border border-gray-300 dark:border-gray-600 px-4 py-2 text-right text-sm font-bold text-green-700 dark:text-green-400">{{ number_format($garantia['efectivo'], 2) }}</td>
+                    </tr>
+                    <tr class="bg-gray-50 dark:bg-gray-700/50">
+                        <td class="border border-gray-300 dark:border-gray-600 px-4 py-2 text-sm font-bold text-gray-900 dark:text-gray-100">Totales</td>
+                        <td class="border border-gray-300 dark:border-gray-600 px-4 py-2 text-right text-sm font-bold text-purple-700 dark:text-purple-400">{{ number_format($totales['yape'], 2) }}</td>
+                        <td class="border border-gray-300 dark:border-gray-600 px-4 py-2 text-right text-sm font-bold text-green-700 dark:text-green-400">{{ number_format($totales['efectivo'], 2) }}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
 
-                @if(($usuario['garantia'] ?? 0) > 0)
-                    <span class="text-sm font-semibold text-yellow-700 dark:text-yellow-400">
-                        Garantía: S/ {{ number_format($usuario['garantia'], 2) }}
-                    </span>
-                @endif
-
-                @if(($usuario['impuesto'] ?? 0) > 0)
-                    <span class="text-sm font-semibold text-rose-700 dark:text-rose-400">
-                        Impuesto: S/ {{ number_format($usuario['impuesto'], 2) }}
-                    </span>
-                @endif
-
-                @if(($usuario['total_e'] ?? 0) > 0)
-                    <span class="text-sm font-bold text-blue-700 dark:text-blue-400 border-l pl-3 ml-1 border-gray-300 dark:border-gray-600">
-                        Total Efectivo: S/ {{ number_format($usuario['total_e'], 2) }}
-                    </span>
-                @endif
+        <div class="flex flex-wrap items-center gap-x-8 gap-y-3">
+            <div class="flex items-center gap-2">
+                <span class="text-base font-bold text-gray-800 dark:text-gray-200">Transferencia</span>
+                <span class="text-lg font-extrabold text-sky-700 dark:text-sky-400">= S/ {{ number_format($totales['transferencia'], 2) }}</span>
             </div>
-        @endforeach
+
+            <div class="flex items-center gap-2">
+                <span class="text-base font-bold text-gray-800 dark:text-gray-200">Impuesto</span>
+                <span class="text-lg font-extrabold text-rose-700 dark:text-rose-400">= S/ {{ number_format($impuesto['total'], 2) }}</span>
+            </div>
+        </div>
+
     </div>
 </div>

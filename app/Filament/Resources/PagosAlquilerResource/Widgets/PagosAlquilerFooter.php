@@ -157,4 +157,65 @@ class PagosAlquilerFooter extends Widget
     {
         return $this->getUsuariosResumen()->sum('total');
     }
+
+    public function getResumenMatriz(): array
+    {
+        $rows = $this->getFilteredQuery()
+            ->select([
+                'pagos_alquiler.tipo_pago as tipo_pago',
+                'pagos_alquiler.metodo_pago as metodo_pago',
+                DB::raw('SUM(pagos_alquiler.monto_pagado) as total_monto'),
+            ])
+            ->groupBy('pagos_alquiler.tipo_pago', 'pagos_alquiler.metodo_pago')
+            ->get();
+
+        $getData = function (string $tipo, string $metodo) use ($rows): float {
+            $r = $rows->first(function ($item) use ($tipo, $metodo) {
+                return strcasecmp((string) $item->tipo_pago, $tipo) === 0
+                    && strcasecmp((string) $item->metodo_pago, $metodo) === 0;
+            });
+            return (float) ($r->total_monto ?? 0);
+        };
+
+        $alquilerEfectivo = $getData('alquiler', 'efectivo');
+        $alquilerYape = $getData('alquiler', 'yape');
+        $alquilerTransferencia = $getData('alquiler', 'transferencia');
+
+        $garantiaEfectivo = $getData('garantia', 'efectivo');
+        $garantiaYape = $getData('garantia', 'yape');
+        $garantiaTransferencia = $getData('garantia', 'transferencia');
+
+        $impuestoEfectivo = $getData('impuesto', 'efectivo');
+        $impuestoYape = $getData('impuesto', 'yape');
+        $impuestoTransferencia = $getData('impuesto', 'transferencia');
+        $impuestoTotal = $impuestoEfectivo + $impuestoYape + $impuestoTransferencia;
+
+        $totalEfectivo = $alquilerEfectivo + $garantiaEfectivo + $impuestoEfectivo;
+        $totalYape = $alquilerYape + $garantiaYape + $impuestoYape;
+        $totalTransferencia = $alquilerTransferencia + $garantiaTransferencia + $impuestoTransferencia;
+
+        return [
+            'alquiler' => [
+                'efectivo' => $alquilerEfectivo,
+                'yape' => $alquilerYape,
+                'transferencia' => $alquilerTransferencia,
+            ],
+            'garantia' => [
+                'efectivo' => $garantiaEfectivo,
+                'yape' => $garantiaYape,
+                'transferencia' => $garantiaTransferencia,
+            ],
+            'impuesto' => [
+                'efectivo' => $impuestoEfectivo,
+                'yape' => $impuestoYape,
+                'transferencia' => $impuestoTransferencia,
+                'total' => $impuestoTotal,
+            ],
+            'totales' => [
+                'efectivo' => $totalEfectivo,
+                'yape' => $totalYape,
+                'transferencia' => $totalTransferencia,
+            ],
+        ];
+    }
 }
