@@ -188,6 +188,7 @@ $vistaActual = ($vista ?? 'actual') === 'cancelados_hoy' ? 'cancelados_hoy' : 'a
             Limpiar
         </button>
         @endif
+        @if($puedeExportarCreditosPdf)
         <button wire:click="exportarPDF"
             class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-sm rounded-md transition-colors flex items-center gap-1">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -197,6 +198,8 @@ $vistaActual = ($vista ?? 'actual') === 'cancelados_hoy' ? 'cancelados_hoy' : 'a
             </svg>
             {{ $clienteId ? 'PDF' : 'PDF' }}
         </button>
+        @endif
+        @if($puedeExportarCreditosExcel)
         <button wire:click="exportExcel"
             class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white text-sm rounded-md transition-colors flex items-center gap-1">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -206,6 +209,7 @@ $vistaActual = ($vista ?? 'actual') === 'cancelados_hoy' ? 'cancelados_hoy' : 'a
             </svg>
             {{ $clienteId ? 'Excel' : 'Excel' }}
         </button>
+        @endif
         <button wire:click="{{ $clienteId ? 'verHistorialCliente' : '' }}"
             class="px-4 py-2 {{ $clienteId ? 'bg-blue-600 hover:bg-blue-700' : 'bg-gray-400 cursor-not-allowed' }} text-white text-sm rounded-md transition-colors flex items-center gap-1"
             {{ !$clienteId ? 'disabled' : '' }}>

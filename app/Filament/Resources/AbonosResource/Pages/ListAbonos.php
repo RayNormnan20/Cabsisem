@@ -610,6 +610,8 @@ public function updated($name)
     }
     public function exportExcel()
     {
+        abort_unless(auth()->user()?->can('Exportar Abonos Excel') ?? false, 403);
+
         $query = $this->getTableQuery();
 
         // Verifica que la consulta tenga resultados

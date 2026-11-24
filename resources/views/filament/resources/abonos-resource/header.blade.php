@@ -301,12 +301,14 @@
                 </div>
                 
                 <div class="flex items-center gap-1">
+                    @can('Exportar Abonos Excel')
                     <button type="button"
                         wire:click="exportExcel"
                         class="p-1 text-gray-400 hover:text-blue-600 transition-colors"
                         title="Exportar">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
                     </button>
+                    @endcan
                     <button type="button"
                         wire:click="toggleCreditos"
                         class="flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold uppercase transition-all {{ ($mostrarCreditos ?? false) ? 'bg-blue-600 text-white shadow-sm' : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300 hover:bg-gray-200' }}">

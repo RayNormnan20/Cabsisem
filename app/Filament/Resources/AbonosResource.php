@@ -681,6 +681,7 @@ class AbonosResource extends Resource
                 Action::make('Exportar')
                     ->icon('heroicon-o-document-download')
                     ->tooltip('Exportar Excel con imágenes')
+                    ->visible(fn() => auth()->user()?->can('Exportar Abonos Excel') ?? false)
                     ->action(fn($livewire) => $livewire->exportExcel())
                     ->button(),
 

@@ -360,11 +360,15 @@ class ListCreditos extends ListRecords
             'fechaHasta' => $this->fechaHasta,
             'vista' => $this->vista,
             'puedeVerCreditosCancelados' => auth()->user()?->can('Ver Creditos Cancelados') ?? false,
+            'puedeExportarCreditosPdf' => auth()->user()?->can('Exportar Créditos PDF') ?? false,
+            'puedeExportarCreditosExcel' => auth()->user()?->can('Exportar Créditos Excel') ?? false,
         ]);
     }
 
     public function exportarPDF()
     {
+        abort_unless(auth()->user()?->can('Exportar Créditos PDF') ?? false, 403);
+
         $creditos = $this->getTableQuery()->get();
 
         if ($creditos->isEmpty()) {
@@ -430,6 +434,8 @@ class ListCreditos extends ListRecords
 
     public function exportExcel()
     {
+        abort_unless(auth()->user()?->can('Exportar Créditos Excel') ?? false, 403);
+
         $query = $this->getTableQuery();
 
         // Verifica que la consulta tenga resultados
