@@ -1243,20 +1243,15 @@
                     canSelect: @js(method_exists($this, 'cargarDatosCliente')),
                     rutaCerrada: @js((bool) ($this->rutaCerrada ?? false)),
                     selectedClienteId: @entangle('cliente_id'),
-                    clientesActivos: @js($this->clientesActivos ?? []),
-                    clientes: @js($this->clientes),
+                    clientesActivos: @entangle('clientesActivos'),
+                    clientes: @entangle('clientes'),
                     get filteredClientes() {
                         const clientes = this.clientes || {};
-                        if (!this.search) return clientes;
                         const term = String(this.search || '').toLowerCase();
-                        const filtered = {};
-                        Object.keys(clientes).forEach(id => {
-                            const name = String(clientes[id] ?? '').toLowerCase();
-                            if (name.includes(term)) {
-                                filtered[id] = clientes[id];
-                            }
-                        });
-                        return filtered;
+                        return Object.entries(clientes)
+                            .filter(([, nombre]) => String(nombre ?? '').toLowerCase().includes(term))
+                            .sort((a, b) => String(a[1]).localeCompare(String(b[1]), 'es', { sensitivity: 'base' }))
+                            .slice(0, 20);
                     },
                     get selectedClienteName() {
                         const clientes = this.clientes || {};
@@ -1289,8 +1284,13 @@
                         <div x-show="open" @click.away="open = false" x-cloak
                             class="absolute z-[60] mt-1 w-full left-0 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg shadow-xl max-h-80 overflow-hidden">
                             <div class="p-2 border-b border-gray-200 dark:border-gray-700">
-                                <input x-model="search" type="text" placeholder="Buscar cliente..."
+                                <input x-model="search"
+                                    @input.debounce.500ms="$wire.buscarClientesMobile($event.target.value)"
+                                    type="text" placeholder="Buscar cliente..."
                                     class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-1 focus:ring-primary-500">
+                                <p class="mt-1 px-1 text-[10px] text-gray-500 dark:text-gray-400">
+                                    Escribe para buscar entre todos los clientes. Se muestran hasta 20 coincidencias.
+                                </p>
                             </div>
                             <div class="max-h-60 overflow-y-auto">
                                 <button @click="selectCliente('')" type="button"
@@ -1298,7 +1298,7 @@
                                     :class="{ 'bg-primary-50 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400 font-bold': selectedClienteId === null }">
                                     Todos los clientes
                                 </button>
-                                <template x-for="[id, nombre] in Object.entries(filteredClientes)" :key="id">
+                                <template x-for="[id, nombre] in filteredClientes" :key="id">
                                     <button @click="selectCliente(id)" type="button"
                                         class="w-full px-3 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-700 dark:text-gray-100"
                                         :class="{ 'bg-primary-50 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400 font-bold': selectedClienteId == id }">
@@ -1306,6 +1306,10 @@
                                             :class="!clientesActivos[id] ? 'text-red-500 font-medium' : ''"></span>
                                     </button>
                                 </template>
+                                <div x-show="filteredClientes.length === 0"
+                                    class="px-3 py-3 text-center text-xs text-gray-500 dark:text-gray-400">
+                                    No se encontraron clientes.
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -1870,6 +1874,44 @@
                     </div>
                 </div>
 
+                @if($mobileListadoTab === 'abonos')
+                <div
+                    class="mb-4 flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm dark:border-slate-700 dark:bg-gray-800">
+                    <div class="flex min-w-0 items-center gap-2.5">
+                        <span
+                            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-600 dark:bg-primary-900/30 dark:text-primary-300">
+                            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M4 6h16M4 12h16M4 18h16" />
+                            </svg>
+                        </span>
+                        <div class="min-w-0">
+                            <label for="mobile-abonos-per-page"
+                                class="block truncate text-xs font-bold text-slate-800 dark:text-slate-100">
+                                Mostrar abonos
+                            </label>
+                            <p class="truncate text-[10px] text-slate-500 dark:text-slate-400">
+                                Del filtro seleccionado
+                            </p>
+                        </div>
+                    </div>
+                    <div class="relative shrink-0">
+                        <select id="mobile-abonos-per-page" wire:model.live="mobileAbonosPerPage"
+                            class="w-40 max-w-[44vw] appearance-none rounded-lg border border-slate-300 bg-slate-50 py-2 pl-2.5 pr-8 text-xs font-semibold text-slate-700 shadow-sm outline-none transition focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 dark:border-slate-600 dark:bg-gray-700 dark:text-slate-100">
+                            <option value="20">20 por página</option>
+                            <option value="all">Todos los filtrados</option>
+                        </select>
+                        <svg class="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500 dark:text-slate-300"
+                            viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                            <path fill-rule="evenodd"
+                                d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.09 1.032l-4.25 4.5a.75.75 0 01-1.09 0l-4.25-4.5a.75.75 0 01.02-1.06z"
+                                clip-rule="evenodd" />
+                        </svg>
+                    </div>
+                </div>
+                @endif
+
                 <div class="space-y-4">
                     @if($mobileListadoTab === 'creditos')
                     @once
@@ -2090,9 +2132,7 @@
                     return number_format((float) $value, 2);
                     };
 
-                    // Obtener nombre de la forma de pago
-                    $formaPagoId = $credito?->forma_pago;
-                    $formaPago = $formaPagoId ? \App\Models\TipoPago::find($formaPagoId)?->nombre : '---';
+                    $formaPago = $credito?->tipoPago?->nombre ?? '---';
                     @endphp
                     <div
                         class="bg-white dark:bg-gray-800 rounded-xl shadow-md border border-gray-200 dark:border-gray-700 overflow-hidden transition-all active:scale-[0.99]">
@@ -2197,6 +2237,11 @@
                         <div class="text-[11px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest">Sin registros</div>
                     </div>
                     @endforelse
+                    @if($mobileListadoTab === 'abonos' && method_exists($abonosRecords, 'links') && $abonosRecords->hasPages())
+                    <div class="pt-2">
+                        {{ $abonosRecords->links() }}
+                    </div>
+                    @endif
                     @endif
                 </div>
             </div>

@@ -18,13 +18,14 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\ValidationException;
 use Livewire\TemporaryUploadedFile;
+use Livewire\WithPagination;
 use Carbon\Carbon;
 
 class CreateAbonos extends CreateRecord
 {
     public bool $rutaCerrada = false;
 
-    use HasResponsiveMobileView;
+    use HasResponsiveMobileView, WithPagination;
 
     protected static string $resource = AbonosResource::class;
     protected static string $view = 'filament.resources.abonos-resource.create-abonos-responsive';
@@ -48,6 +49,7 @@ class CreateAbonos extends CreateRecord
     public bool $showListadoMobile = false;
     public string $mobileListadoTab = 'abonos';
     public $tipoConceptoFiltro = '';
+    public string $mobileAbonosPerPage = '20';
     public $clientesActivos = [];
     public array $clientesDiasVencidos = [];
     public ?int $prefillCreditoId = null;
@@ -92,48 +94,53 @@ class CreateAbonos extends CreateRecord
             $this->showListadoMobile = true;
         }
 
-        // Obtener lista de todos los clientes de la ruta (para poder mostrar los que no tienen crédito en rojo)
-        $this->clientes = Clientes::where('activo', true)
-            ->when($this->currentRutaId, function ($query) {
-                $query->where('id_ruta', $this->currentRutaId);
-            })
-            ->orderBy('nombre')
-            ->get()
-            ->pluck('nombre_completo', 'id_cliente')
-            ->toArray();
+        if ($this->isResponsiveRequest()) {
+            $this->loadMobileClientOptions();
+        } else {
+            // El selector de escritorio conserva la lista completa de clientes.
+            $this->clientes = Clientes::where('activo', true)
+                ->when($this->currentRutaId, function ($query) {
+                    $query->where('id_ruta', $this->currentRutaId);
+                })
+                ->orderBy('nombre')
+                ->get()
+                ->pluck('nombre_completo', 'id_cliente')
+                ->toArray();
 
-        // Identificar cuáles SÍ tienen créditos activos
-        $this->clientesActivos = Clientes::whereHas('creditos', fn($q) => $q->where('saldo_actual', '>', 0))
-            ->when($this->currentRutaId, function ($query) {
-                $query->where('id_ruta', $this->currentRutaId);
-            })
-            ->pluck('id_cliente', 'id_cliente')
-            ->toArray();
+            $this->clientesActivos = Clientes::whereHas('creditos', fn($q) => $q->where('saldo_actual', '>', 0))
+                ->when($this->currentRutaId, function ($query) {
+                    $query->where('id_ruta', $this->currentRutaId);
+                })
+                ->pluck('id_cliente', 'id_cliente')
+                ->toArray();
+        }
 
         $this->clientesDiasVencidos = [];
-        $creditosActivos = Creditos::query()
-            ->select(['id_cliente', 'fecha_vencimiento'])
-            ->where('saldo_actual', '>', 0)
-            ->when($this->currentRutaId, function ($query) {
-                $query->whereHas('cliente', function ($q) {
-                    $q->where('id_ruta', $this->currentRutaId);
-                });
-            })
-            ->get();
+        if (! $this->isResponsiveRequest()) {
+            $creditosActivos = Creditos::query()
+                ->select(['id_cliente', 'fecha_vencimiento'])
+                ->where('saldo_actual', '>', 0)
+                ->when($this->currentRutaId, function ($query) {
+                    $query->whereHas('cliente', function ($q) {
+                        $q->where('id_ruta', $this->currentRutaId);
+                    });
+                })
+                ->get();
 
-        foreach ($creditosActivos as $credito) {
-            $clienteId = (int) ($credito->id_cliente ?? 0);
-            if ($clienteId <= 0) {
-                continue;
+            foreach ($creditosActivos as $credito) {
+                $clienteId = (int) ($credito->id_cliente ?? 0);
+                if ($clienteId <= 0) {
+                    continue;
+                }
+
+                $dias = 0;
+                if (!empty($credito->fecha_vencimiento)) {
+                    $fv = Carbon::parse($credito->fecha_vencimiento)->startOfDay();
+                    $dias = $fv->isPast() ? $fv->diffInDays(now()->startOfDay()) : 0;
+                }
+
+                $this->clientesDiasVencidos[$clienteId] = max((int) ($this->clientesDiasVencidos[$clienteId] ?? 0), (int) $dias);
             }
-
-            $dias = 0;
-            if (!empty($credito->fecha_vencimiento)) {
-                $fv = Carbon::parse($credito->fecha_vencimiento)->startOfDay();
-                $dias = $fv->isPast() ? $fv->diffInDays(now()->startOfDay()) : 0;
-            }
-
-            $this->clientesDiasVencidos[$clienteId] = max((int) ($this->clientesDiasVencidos[$clienteId] ?? 0), (int) $dias);
         }
 
         // Obtener método de pago de la URL si existe, sino por defecto Efectivo
@@ -176,6 +183,9 @@ class CreateAbonos extends CreateRecord
             if (is_numeric($clienteFromSession)) {
                 $this->cliente_id = (int) $clienteFromSession;
             }
+        }
+        if ($this->isResponsiveRequest() && $this->cliente_id && ! array_key_exists((int) $this->cliente_id, $this->clientes ?? [])) {
+            $this->loadMobileClientOptions('', (int) $this->cliente_id);
         }
         if ($this->cliente_id) {
             $this->cargarDatosCliente($this->cliente_id);
@@ -277,6 +287,8 @@ class CreateAbonos extends CreateRecord
 
     public function aplicarPeriodo(): void
     {
+        $this->resetPage('mobileAbonosPage');
+
         $hoy = Carbon::today();
 
         switch ($this->periodoSeleccionado) {
@@ -312,6 +324,26 @@ class CreateAbonos extends CreateRecord
         }
     }
 
+    public function updatedFechaDesde(): void
+    {
+        $this->resetPage('mobileAbonosPage');
+    }
+
+    public function updatedFechaHasta(): void
+    {
+        $this->resetPage('mobileAbonosPage');
+    }
+
+    public function updatedTipoConceptoFiltro(): void
+    {
+        $this->resetPage('mobileAbonosPage');
+    }
+
+    public function updatedMobileAbonosPerPage(): void
+    {
+        $this->resetPage('mobileAbonosPage');
+    }
+
     public function getMobileAbonosList()
     {
         $rutaId = $this->currentRutaId ?: (Session::get('selected_ruta_id') ? (int) Session::get('selected_ruta_id') : null);
@@ -324,8 +356,8 @@ class CreateAbonos extends CreateRecord
             return collect();
         }
 
-        return \App\Models\Abonos::query()
-            ->with(['cliente', 'usuario', 'conceptosabonos', 'credito'])
+        $query = \App\Models\Abonos::query()
+            ->with(['cliente', 'usuario', 'conceptosabonos', 'credito.tipoPago'])
             ->where('id_ruta', $rutaId)
             ->when($this->cliente_id, fn($q) => $q->where('id_cliente', $this->cliente_id))
             ->when($this->tipoConceptoFiltro, function ($q) {
@@ -333,8 +365,13 @@ class CreateAbonos extends CreateRecord
             })
             ->when($this->fechaDesde, fn($q) => $q->whereDate('fecha_pago', '>=', $this->fechaDesde))
             ->when($this->fechaHasta, fn($q) => $q->whereDate('fecha_pago', '<=', $this->fechaHasta))
-            ->orderBy('fecha_pago', 'desc')
-            ->get();
+            ->orderBy('fecha_pago', 'desc');
+
+        if ($this->mobileAbonosPerPage === 'all') {
+            return $query->get();
+        }
+
+        return $query->simplePaginate(20, ['*'], 'mobileAbonosPage');
     }
 
     public function editMobileAbono($id)
@@ -468,6 +505,68 @@ class CreateAbonos extends CreateRecord
         }
     }
 
+    public function buscarClientesMobile(string $search = ''): void
+    {
+        if (! $this->isResponsiveRequest()) {
+            return;
+        }
+
+        $this->loadMobileClientOptions($search, is_numeric($this->cliente_id) ? (int) $this->cliente_id : null);
+    }
+
+    protected function loadMobileClientOptions(string $search = '', ?int $selectedClienteId = null): void
+    {
+        $query = Clientes::query()
+            ->where('activo', true)
+            ->when($this->currentRutaId, function ($query) {
+                $query->where('id_ruta', $this->currentRutaId);
+            });
+
+        $searchTerms = preg_split('/\s+/u', trim($search), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        if ($searchTerms !== []) {
+            $query->where(function ($query) use ($searchTerms) {
+                foreach ($searchTerms as $term) {
+                    $query->where(function ($nameQuery) use ($term) {
+                        $nameQuery
+                            ->where('nombre', 'like', '%' . $term . '%')
+                            ->orWhere('apellido', 'like', '%' . $term . '%');
+                    });
+                }
+            });
+        }
+
+        $clientes = $query
+            ->orderBy('nombre')
+            ->orderBy('apellido')
+            ->limit(20)
+            ->get();
+
+        if ($selectedClienteId && ! $clientes->contains('id_cliente', $selectedClienteId)) {
+            $selectedCliente = Clientes::query()
+                ->where('activo', true)
+                ->when($this->currentRutaId, function ($query) {
+                    $query->where('id_ruta', $this->currentRutaId);
+                })
+                ->where('id_cliente', $selectedClienteId)
+                ->first();
+
+            if ($selectedCliente) {
+                if ($clientes->count() >= 20) {
+                    $clientes->pop();
+                }
+
+                $clientes->push($selectedCliente);
+            }
+        }
+
+        $this->clientes = $clientes->pluck('nombre_completo', 'id_cliente')->toArray();
+        $this->clientesActivos = Clientes::query()
+            ->whereIn('id_cliente', array_keys($this->clientes))
+            ->whereHas('creditos', fn ($query) => $query->where('saldo_actual', '>', 0))
+            ->pluck('id_cliente', 'id_cliente')
+            ->toArray();
+    }
+
     public function cargarDatosCliente($clienteId = null)
     {
         $hasArg = func_num_args() > 0;
@@ -490,6 +589,7 @@ class CreateAbonos extends CreateRecord
         }
 
         $this->cliente_id = $clienteId;
+        $this->resetPage('mobileAbonosPage');
         Session::put('abonos_cliente_id', (int) $clienteId);
 
         // Si el usuario cambia de cliente manualmente, no debemos seguir "amarrados"
@@ -679,6 +779,7 @@ class CreateAbonos extends CreateRecord
         $clienteId = is_numeric($clienteId) ? (int) $clienteId : null;
 
         $this->cliente_id = $clienteId;
+        $this->resetPage('mobileAbonosPage');
 
         if ($clienteId) {
             Session::put('abonos_cliente_id', $clienteId);
@@ -1436,7 +1537,7 @@ class CreateAbonos extends CreateRecord
     }
     protected function getHeader(): ?View
     {
-        if (session('is_mobile_device')) {
+        if ($this->isResponsiveRequest()) {
             return null;
         }
 
