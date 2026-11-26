@@ -206,12 +206,21 @@ class AlquileresResource extends Resource
                                 ->helperText('Elige el mes desde el que aplica.')
                                 ->visible(fn (callable $get) => (int) ($get('tipo_alquiler') ?? 0) === 1 && (bool) ($get('aplica_impuesto_formal') ?? false)),
 
-                            TextInput::make('vigencia_cambios_desde')
-                                ->label('Aplicar cambios de monto/impuesto desde')
-                                ->type('month')
-                                ->dehydrated(false)
-                                ->helperText('Solo se tomará el mes y año. Úsalo al editar para que el nuevo monto afecte meses nuevos o el mes que elijas.')
-                                ->visible(fn ($record) => $record !== null),
+                            \Filament\Forms\Components\Grid::make(2)
+                                ->schema([
+                                    TextInput::make('vigencia_cambios_desde')
+                                        ->label('Mes de aplicación')
+                                        ->type('month')
+                                        ->dehydrated(false)
+                                        ->helperText('Desde este mes en adelante')
+                                        ->visible(fn ($record) => $record !== null),
+
+                                    Toggle::make('vigencia_solo_mes')
+                                        ->label('Solo este mes')
+                                        ->dehydrated(false)
+                                        ->helperText('Solo ese mes')
+                                        ->visible(fn ($record) => $record !== null),
+                                ]),
 
                             /*
                             TextInput::make('dia_pago')

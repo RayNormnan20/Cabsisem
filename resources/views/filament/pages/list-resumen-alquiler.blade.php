@@ -207,6 +207,10 @@
                     letter-spacing: 0.025em;
                 }
 
+                .resumen-label-impuesto {
+                    color: #2563eb;
+                }
+
                 .dark .resumen-label {
                     color: #9ca3af;
                 }
@@ -216,6 +220,10 @@
                     font-weight: 800;
                     text-align: right;
                     flex: 0 0 auto;
+                }
+
+                .resumen-value-impuesto {
+                    color: #be123c;
                 }
 
                 .dark .resumen-value {
@@ -382,45 +390,46 @@
                         @endif
 
                         @forelse($this->pagosMensuales as $pago)
+                        @php
+                        $hasImpuesto = (float) ($pago['impuesto_total'] ?? 0) > 0;
+                        $estadoAlquiler = $pago['alquiler_estado'] ?? 'PENDIENTE';
+                        @endphp
                         <div class="resumen-item">
                             <div class="resumen-header">
                                 <div class="resumen-mes">{{ $pago['mes'] }}</div>
                                 <div class="resumen-estado
-                                            @if($pago['estado'] === 'CANCELADO') estado-cancelado
-                                            @elseif($pago['estado'] === 'DEUDA PENDIENTE') estado-deuda
-                                            @elseif($pago['estado'] === 'PAGO PARCIAL') estado-parcial
+                                            @if($estadoAlquiler === 'CANCELADO') estado-cancelado
+                                            @elseif($estadoAlquiler === 'DEUDA PENDIENTE') estado-deuda
+                                            @elseif($estadoAlquiler === 'PAGO PARCIAL') estado-parcial
                                             @else estado-otro
                                             @endif">
-                                    {{ $pago['estado'] }}
+                                    {{ $estadoAlquiler }}
                                 </div>
                             </div>
                             <div class="resumen-body">
                                 <div class="resumen-info">
-                                    <span class="resumen-label">Tipo:</span>
-                                    @php
-                                    $tipoPago = (string) ($pago['tipo'] ?? 'Alquiler');
-                                    $tipoPagoNormalizado = mb_strtolower($tipoPago);
-                                    $isGarantia = $tipoPagoNormalizado === 'garantía' || $tipoPagoNormalizado === 'garantia';
-                                    $isImpuesto = $tipoPagoNormalizado === 'impuesto';
-                                    @endphp
-                                    <span class="resumen-value">
-                                        <span
-                                            class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold {{ $isGarantia ? 'bg-yellow-100 text-yellow-800' : ($isImpuesto ? 'bg-rose-100 text-rose-800' : 'bg-blue-100 text-blue-800') }}">
-                                            {{ $tipoPago }}
-                                        </span>
-                                    </span>
+                                    <span class="resumen-label">Alquiler:</span>
+                                    <span class="resumen-value">S/ {{ number_format($pago['alquiler_total'], 2) }}</span>
                                 </div>
                                 <div class="resumen-info">
-                                    <span class="resumen-label">Cliente:</span>
-                                    <span class="resumen-value">{{ $this->clienteResumen ?: 'N/A' }}</span>
+                                    <span class="resumen-label">Alq. Pagado:</span>
+                                    <span class="resumen-value">S/ {{ number_format($pago['alquiler_pagado'], 2) }}</span>
                                 </div>
                                 <div class="resumen-info">
-                                    <span class="resumen-label">Total:</span>
-                                    <span class="resumen-value">S/ {{ number_format($pago['total'], 2) }}</span>
+                                    <span class="resumen-label resumen-label-impuesto">Impuesto:</span>
+                                    @if($hasImpuesto)
+                                    <span class="resumen-value resumen-value-impuesto">S/ {{ number_format($pago['impuesto_total'], 2) }}</span>
+                                    @else
+                                    <span class="resumen-value text-gray-400">—</span>
+                                    @endif
                                 </div>
                                 <div class="resumen-info">
-                                    <span class="resumen-label">Pagado:</span>
-                                    <span class="resumen-value">S/ {{ number_format($pago['pagado'], 2) }}</span>
+                                    <span class="resumen-label resumen-label-impuesto">Imp. Pagado:</span>
+                                    @if($hasImpuesto)
+                                    <span class="resumen-value">S/ {{ number_format($pago['impuesto_pagado'], 2) }}</span>
+                                    @else
+                                    <span class="resumen-value text-gray-400">—</span>
+                                    @endif
                                 </div>
                             </div>
                         </div>
@@ -453,8 +462,8 @@
                                 </div>
                             </div>
                             <div class="resumen-total-stats">
-                                {{ count(array_filter($this->pagosMensuales, fn($p) => $p['estado'] === 'CANCELADO')) }}
-                                de {{ count($this->pagosMensuales) }} pagos completados
+                                {{ count(array_filter($this->pagosMensuales, fn($p) => ($p['alquiler_estado'] ?? '') === 'CANCELADO')) }}
+                                de {{ count($this->pagosMensuales) }} meses completados
                             </div>
                         </div>
                         @endif
@@ -478,16 +487,20 @@
                                         MES
                                     </th>
                                     <th
-                                        class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                                        TIPO
+                                        class="px-6 py-3 text-center text-xs font-medium text-blue-600 dark:text-blue-400 uppercase tracking-wider">
+                                        ALQ. TOTAL
                                     </th>
                                     <th
-                                        class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                                        TOTAL
+                                        class="px-6 py-3 text-center text-xs font-medium text-blue-600 dark:text-blue-400 uppercase tracking-wider">
+                                        ALQ. PAGADO
                                     </th>
                                     <th
-                                        class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                                        PAGADO
+                                        class="px-6 py-3 text-center text-xs font-medium text-rose-600 dark:text-rose-400 uppercase tracking-wider">
+                                        IMP. TOTAL
+                                    </th>
+                                    <th
+                                        class="px-6 py-3 text-center text-xs font-medium text-rose-600 dark:text-rose-400 uppercase tracking-wider">
+                                        IMP. PAGADO
                                     </th>
                                     <th
                                         class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
@@ -512,19 +525,18 @@
                                         GARANTÍA
                                     </td>
                                     <td
-                                        class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white">
-                                        <span
-                                            class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-yellow-100 text-yellow-800 dark:bg-yellow-800 dark:text-yellow-100">
-                                            Garantía
-                                        </span>
+                                        class="px-6 py-4 whitespace-nowrap text-sm font-bold text-blue-900 dark:text-blue-300 text-center">
+                                        S/ {{ number_format($totalGarantia, 2) }}
                                     </td>
                                     <td
-                                        class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white">
-                                        S/ {{ number_format($this->garantiaTotal ?? 0, 2) }}
+                                        class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white text-center">
+                                        S/ {{ number_format($pagadoGarantia, 2) }}
                                     </td>
-                                    <td
-                                        class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white">
-                                        S/ {{ number_format($this->garantiaPagada ?? 0, 2) }}
+                                    <td class="px-6 py-4 text-center">
+                                        <span class="text-gray-300 dark:text-gray-600">—</span>
+                                    </td>
+                                    <td class="px-6 py-4 text-center">
+                                        <span class="text-gray-300 dark:text-gray-600">—</span>
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap">
                                         <span
@@ -536,59 +548,66 @@
                                 @endif
 
                                 @forelse($this->pagosMensuales as $pago)
+                                @php
+                                $hasImpuesto = (float) ($pago['impuesto_total'] ?? 0) > 0;
+                                $estadoAlquiler = $pago['alquiler_estado'] ?? 'PENDIENTE';
+                                @endphp
                                 <tr class="hover:bg-gray-50 dark:hover:bg-gray-800">
                                     <td
                                         class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white">
                                         {{ $pago['mes'] }}
                                     </td>
                                     <td
-                                        class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white font-bold">
-                                        @php
-                                        $tipoPago = (string) ($pago['tipo'] ?? 'Alquiler');
-                                        $tipoPagoNormalizado = mb_strtolower($tipoPago);
-                                        $isGarantia = $tipoPagoNormalizado === 'garantía' || $tipoPagoNormalizado === 'garantia';
-                                        $isImpuesto = $tipoPagoNormalizado === 'impuesto';
-                                        @endphp
-                                        <span
-                                            class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold {{ $isGarantia ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-800 dark:text-yellow-100' : ($isImpuesto ? 'bg-rose-100 text-rose-800 dark:bg-rose-900/30 dark:text-rose-200' : 'bg-blue-100 text-blue-800 dark:bg-blue-800 dark:text-blue-100') }}">
-                                            {{ $tipoPago }}
-                                        </span>
+                                        class="px-6 py-4 whitespace-nowrap text-sm text-blue-900 dark:text-blue-300 font-bold text-center">
+                                        S/ {{ number_format($pago['alquiler_total'], 2) }}
                                     </td>
                                     <td
-                                        class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white font-bold">
-                                        S/ {{ number_format($pago['total'], 2) }}
+                                        class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white font-bold text-center">
+                                        S/ {{ number_format($pago['alquiler_pagado'], 2) }}
                                     </td>
                                     <td
-                                        class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white font-bold">
-                                        S/ {{ number_format($pago['pagado'], 2) }}
+                                        class="px-6 py-4 whitespace-nowrap text-sm text-rose-900 dark:text-rose-300 font-bold text-center">
+                                        @if($hasImpuesto)
+                                        S/ {{ number_format($pago['impuesto_total'], 2) }}
+                                        @else
+                                        <span class="text-gray-300 dark:text-gray-600">—</span>
+                                        @endif
+                                    </td>
+                                    <td
+                                        class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white font-bold text-center">
+                                        @if($hasImpuesto)
+                                        S/ {{ number_format($pago['impuesto_pagado'], 2) }}
+                                        @else
+                                        <span class="text-gray-300 dark:text-gray-600">—</span>
+                                        @endif
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap">
-                                        @if($pago['estado'] === 'CANCELADO')
+                                        @if($estadoAlquiler === 'CANCELADO')
                                         <span
                                             class="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800 dark:bg-green-800 dark:text-green-100">
-                                            {{ $pago['estado'] }}
+                                            {{ $estadoAlquiler }}
                                         </span>
-                                        @elseif($pago['estado'] === 'DEUDA PENDIENTE')
+                                        @elseif($estadoAlquiler === 'DEUDA PENDIENTE')
                                         <span
                                             class="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-red-100 text-red-800 dark:bg-red-800 dark:text-red-100">
-                                            {{ $pago['estado'] }}
+                                            {{ $estadoAlquiler }}
                                         </span>
-                                        @elseif($pago['estado'] === 'PAGO PARCIAL')
+                                        @elseif($estadoAlquiler === 'PAGO PARCIAL')
                                         <span
                                             class="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-orange-100 text-orange-800 dark:bg-orange-800 dark:text-orange-100">
-                                            {{ $pago['estado'] }}
+                                            {{ $estadoAlquiler }}
                                         </span>
                                         @else
                                         <span
                                             class="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-yellow-100 text-yellow-800 dark:bg-yellow-800 dark:text-yellow-100">
-                                            {{ $pago['estado'] }}
+                                            {{ $estadoAlquiler }}
                                         </span>
                                         @endif
                                     </td>
                                 </tr>
                                 @empty
                                 <tr>
-                                    <td colspan="5"
+                                    <td colspan="6"
                                         class="px-6 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
                                         No hay datos disponibles para la selección actual
                                     </td>
@@ -596,21 +615,32 @@
                                 @endforelse
 
                                 @if(count($this->pagosMensuales) > 0)
+                                @php
+                                $totalAlquiler = collect($this->pagosMensuales)->sum('alquiler_total');
+                                $totalAlquilerPagado = collect($this->pagosMensuales)->sum('alquiler_pagado');
+                                $totalImpuesto = collect($this->pagosMensuales)->sum('impuesto_total');
+                                $totalImpuestoPagado = collect($this->pagosMensuales)->sum('impuesto_pagado');
+                                @endphp
                                 <tr class="bg-gray-100 dark:bg-gray-800 font-bold">
                                     <td
                                         class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white">
                                         TOTAL
                                     </td>
                                     <td
-                                        class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white">
+                                        class="px-6 py-4 whitespace-nowrap text-sm font-bold text-blue-900 dark:text-blue-300 text-center">
+                                        S/ {{ number_format($totalAlquiler, 2) }}
                                     </td>
                                     <td
-                                        class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white">
-                                        S/ {{ number_format($this->totalGenerado, 2) }}
+                                        class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white text-center">
+                                        S/ {{ number_format($totalAlquilerPagado, 2) }}
                                     </td>
                                     <td
-                                        class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white">
-                                        S/ {{ number_format($this->totalAbonos, 2) }}
+                                        class="px-6 py-4 whitespace-nowrap text-sm font-bold text-rose-900 dark:text-rose-300 text-center">
+                                        S/ {{ number_format($totalImpuesto, 2) }}
+                                    </td>
+                                    <td
+                                        class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white text-center">
+                                        S/ {{ number_format($totalImpuestoPagado, 2) }}
                                     </td>
                                     <td
                                         class="px-6 py-4 whitespace-nowrap text-sm font-bold text-red-700 dark:text-red-300">
@@ -621,7 +651,7 @@
                                 @endif
                                 @else
                                 <tr>
-                                    <td colspan="5"
+                                    <td colspan="6"
                                         class="px-6 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
                                         Selecciona un edificio y departamento para ver los datos
                                     </td>

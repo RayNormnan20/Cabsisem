@@ -16,6 +16,53 @@ class EditPagosAlquiler extends EditRecord
 
     public ?string $returnUrl = null;
 
+    /**
+     * Determina si el impuesto aplica para un mes específico.
+     * Usa los campos del alquiler (aplica_impuesto_formal e impuesto_aplica_desde).
+     */
+    private function impuestoAplicaParaMes($alquiler, Carbon $fechaMes): bool
+    {
+        if ((int) ($alquiler->tipo_alquiler ?? 0) !== 1) {
+            return false;
+        }
+
+        if (!(bool) ($alquiler->aplica_impuesto_formal ?? false)) {
+            return false;
+        }
+
+        $aplicaDesde = $alquiler->impuesto_aplica_desde
+            ? Carbon::parse($alquiler->impuesto_aplica_desde)->startOfMonth()
+            : null;
+
+        if ($aplicaDesde && $fechaMes->copy()->startOfMonth()->lt($aplicaDesde)) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Calcula el impuesto generado en un mes (sobre el precio mensual completo).
+     */
+    private function calcularImpuestoDelMes($alquiler, Carbon $fechaMes): float
+    {
+        if (!$this->impuestoAplicaParaMes($alquiler, $fechaMes)) {
+            return 0.0;
+        }
+
+        $porcentaje = $alquiler->obtenerPorcentajeImpuestoParaMes($fechaMes);
+        if ($porcentaje <= 0) {
+            $porcentaje = (float) ($alquiler->porcentaje_impuesto_formal ?? 0);
+        }
+        if ($porcentaje <= 0) {
+            return 0.0;
+        }
+
+        $precioMensualCompleto = $alquiler->obtenerPrecioMensualParaMes($fechaMes);
+
+        return round(($precioMensualCompleto * $porcentaje) / 100, 2);
+    }
+
     public function mount($record): void
     {
         parent::mount($record);
@@ -43,7 +90,7 @@ class EditPagosAlquiler extends EditRecord
                 1
             );
 
-            $totalImpuesto = $alquiler?->calcularImpuestoProgramadoDelMes($fechaMes) ?? 0;
+            $totalImpuesto = $this->calcularImpuestoDelMes($alquiler, $fechaMes);
             $pagadoImpuesto = $alquiler
                 ? (float) \App\Models\PagoAlquiler::where('id_alquiler', $alquiler->id_alquiler)
                     ->where('tipo_pago', 'impuesto')

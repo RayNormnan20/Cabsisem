@@ -188,6 +188,120 @@ class Alquiler extends Model
         ]);
     }
 
+    /**
+     * Devuelve la lista de meses del alquiler (formato Y-m) desde fecha_inicio
+     * hasta fecha_fin (o 12 meses después de la fecha actual si no hay fecha_fin).
+     */
+    public function mesesDelAlquiler(): array
+    {
+        $fechaInicio = $this->fecha_inicio
+            ? Carbon::parse($this->fecha_inicio)->startOfMonth()
+            : Carbon::now()->startOfMonth();
+
+        $fechaFin = $this->fecha_fin
+            ? Carbon::parse($this->fecha_fin)->endOfMonth()
+            : Carbon::now()->startOfMonth()->addMonth(12);
+
+        $meses = [];
+        $cursor = $fechaInicio->copy();
+
+        while ($cursor->lte($fechaFin)) {
+            $meses[] = $cursor->format('Y-m');
+            $cursor->addMonth();
+        }
+
+        return $meses;
+    }
+
+    /**
+     * Aplica una configuración (precio, impuesto) SOLO a los meses seleccionados.
+     * Crea configuraciones de continuación en los meses no seleccionados para
+     * preservar sus valores originales.
+     */
+    public function aplicarConfiguracionEnMeses(
+        array $meses,
+        float $nuevoPrecio,
+        bool $nuevoAplicaImpuesto,
+        float $nuevoPorcentajeImpuesto
+    ): void {
+        if (empty($meses)) {
+            return;
+        }
+
+        $meses = array_values(array_unique($meses));
+        sort($meses);
+        $mesesSeleccionados = collect($meses);
+
+        // Capturar configuraciones originales antes de modificar
+        $configuracionesOriginales = $this->configuraciones()
+            ->orderBy('vigencia_desde')
+            ->get()
+            ->keyBy(fn ($c) => Carbon::parse($c->vigencia_desde)->format('Y-m'));
+
+        // Aplicar nuevos valores a cada mes seleccionado
+        foreach ($mesesSeleccionados as $mes) {
+            $fechaMes = Carbon::createFromFormat('Y-m', $mes)->startOfMonth();
+            $configuracion = $this->configuraciones()
+                ->whereDate('vigencia_desde', $fechaMes->toDateString())
+                ->first();
+
+            $payload = [
+                'precio_mensual' => $nuevoPrecio,
+                'aplica_impuesto' => $nuevoAplicaImpuesto,
+                'porcentaje_impuesto' => $nuevoPorcentajeImpuesto,
+            ];
+
+            if ($configuracion) {
+                $configuracion->update($payload);
+            } else {
+                $this->configuraciones()->create([
+                    'vigencia_desde' => $fechaMes->toDateString(),
+                    ...$payload,
+                ]);
+            }
+        }
+
+        // Para cada mes seleccionado, verificar el mes siguiente:
+        // si no está seleccionado y no tiene configuración propia,
+        // crear una configuración de continuación con los valores originales.
+        foreach ($mesesSeleccionados as $mes) {
+            $fechaMes = Carbon::createFromFormat('Y-m', $mes)->startOfMonth();
+            $mesSiguiente = $fechaMes->copy()->addMonth();
+            $keySiguiente = $mesSiguiente->format('Y-m');
+
+            // Si el mes siguiente también está seleccionado, no hacer nada
+            if ($mesesSeleccionados->contains($keySiguiente)) {
+                continue;
+            }
+
+            // Si el mes siguiente ya tiene configuración propia, no hacer nada
+            $tieneConfigPropia = $this->configuraciones()
+                ->whereDate('vigencia_desde', $mesSiguiente->toDateString())
+                ->exists();
+
+            if ($tieneConfigPropia) {
+                continue;
+            }
+
+            // Buscar los valores originales vigentes para el mes siguiente
+            $configOriginal = $configuracionesOriginales
+                ->filter(function ($c) use ($mesSiguiente) {
+                    return Carbon::parse($c->vigencia_desde)->lte($mesSiguiente->endOfMonth());
+                })
+                ->sortByDesc('vigencia_desde')
+                ->first();
+
+            if ($configOriginal) {
+                $this->configuraciones()->create([
+                    'vigencia_desde' => $mesSiguiente->toDateString(),
+                    'precio_mensual' => $configOriginal->precio_mensual,
+                    'aplica_impuesto' => (bool) $configOriginal->aplica_impuesto,
+                    'porcentaje_impuesto' => $configOriginal->porcentaje_impuesto,
+                ]);
+            }
+        }
+    }
+
     public function obtenerConfiguracionParaMes(Carbon $fechaMes): ?AlquilerConfiguracion
     {
         $this->asegurarConfiguracionInicial();

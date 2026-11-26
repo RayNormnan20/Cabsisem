@@ -250,7 +250,22 @@ class PagosAlquilerResource extends Resource
                                         1
                                     );
 
-                                    $total = $alquiler->calcularImpuestoProgramadoDelMes($fechaMes);
+                                    $total = 0.0;
+                                    if ((int) ($alquiler->tipo_alquiler ?? 0) === 1 && (bool) ($alquiler->aplica_impuesto_formal ?? false)) {
+                                        $aplicaDesde = $alquiler->impuesto_aplica_desde
+                                            ? \Carbon\Carbon::parse($alquiler->impuesto_aplica_desde)->startOfMonth()
+                                            : null;
+                                        if (!$aplicaDesde || $fechaMes->copy()->startOfMonth()->gte($aplicaDesde)) {
+                                            $porcentaje = $alquiler->obtenerPorcentajeImpuestoParaMes($fechaMes);
+                                            if ($porcentaje <= 0) {
+                                                $porcentaje = (float) ($alquiler->porcentaje_impuesto_formal ?? 0);
+                                            }
+                                            if ($porcentaje > 0) {
+                                                $precioMensual = $alquiler->obtenerPrecioMensualParaMes($fechaMes);
+                                                $total = round(($precioMensual * $porcentaje) / 100, 2);
+                                            }
+                                        }
+                                    }
                                     $pagado = (float) \App\Models\PagoAlquiler::where('id_alquiler', $alquilerId)
                                         ->where('tipo_pago', 'impuesto')
                                         ->where('mes_correspondiente', $fechaMes->month)

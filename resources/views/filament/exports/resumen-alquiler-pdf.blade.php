@@ -412,20 +412,40 @@
         <thead>
             <tr>
                 <th>Mes</th>
-                <th>Monto Esperado</th>
-                <th>Monto Pagado</th>
+                <th>Alq. Esperado</th>
+                <th>Alq. Pagado</th>
+                <th>Impuesto</th>
+                <th>Imp. Pagado</th>
                 <th>Estado</th>
             </tr>
         </thead>
         <tbody>
             @foreach($pagosMensuales as $pago)
+            @php
+            $hasImpuesto = (float) ($pago['impuesto_total'] ?? 0) > 0;
+            $estadoAlquiler = $pago['alquiler_estado'] ?? 'PENDIENTE';
+            @endphp
             <tr>
                 <td>{{ $pago['mes'] }}</td>
-                <td class="money">S/ {{ number_format($pago['total'], 2) }}</td>
-                <td class="money">S/ {{ number_format($pago['pagado'], 2) }}</td>
+                <td class="money">S/ {{ number_format($pago['alquiler_total'], 2) }}</td>
+                <td class="money">S/ {{ number_format($pago['alquiler_pagado'], 2) }}</td>
+                <td class="money">
+                    @if($hasImpuesto)
+                    S/ {{ number_format($pago['impuesto_total'], 2) }}
+                    @else
+                    —
+                    @endif
+                </td>
+                <td class="money">
+                    @if($hasImpuesto)
+                    S/ {{ number_format($pago['impuesto_pagado'], 2) }}
+                    @else
+                    —
+                    @endif
+                </td>
                 <td>
-                    <span class="status-badge status-{{ strtolower(str_replace(' ', '-', $pago['estado'])) }}">
-                        {{ $pago['estado'] }}
+                    <span class="status-badge status-{{ strtolower(str_replace(' ', '-', $estadoAlquiler)) }}">
+                        {{ $estadoAlquiler }}
                     </span>
                 </td>
             </tr>

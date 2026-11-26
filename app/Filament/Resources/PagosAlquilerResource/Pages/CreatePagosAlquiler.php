@@ -57,6 +57,74 @@ class CreatePagosAlquiler extends CreateRecord
     public bool $mobileCreateInProgress = false;
     public bool $mobileSaveInProgress = false;
 
+    /**
+     * Determina si el impuesto aplica para un mes específico.
+     * Usa los campos del alquiler (aplica_impuesto_formal e impuesto_aplica_desde)
+     * como fuente de verdad.
+     */
+    private function impuestoAplicaParaMes($alquiler, Carbon $fechaMes): bool
+    {
+        if ((int) ($alquiler->tipo_alquiler ?? 0) !== 1) {
+            return false;
+        }
+
+        if (!(bool) ($alquiler->aplica_impuesto_formal ?? false)) {
+            return false;
+        }
+
+        $aplicaDesde = $alquiler->impuesto_aplica_desde
+            ? Carbon::parse($alquiler->impuesto_aplica_desde)->startOfMonth()
+            : null;
+
+        if ($aplicaDesde && $fechaMes->copy()->startOfMonth()->lt($aplicaDesde)) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Calcula el impuesto generado en un mes (sobre el precio mensual completo).
+     */
+    private function calcularImpuestoDelMes($alquiler, Carbon $fechaMes): float
+    {
+        if (!$this->impuestoAplicaParaMes($alquiler, $fechaMes)) {
+            return 0.0;
+        }
+
+        $porcentaje = $alquiler->obtenerPorcentajeImpuestoParaMes($fechaMes);
+        if ($porcentaje <= 0) {
+            $porcentaje = (float) ($alquiler->porcentaje_impuesto_formal ?? 0);
+        }
+        if ($porcentaje <= 0) {
+            return 0.0;
+        }
+
+        $precioMensualCompleto = $alquiler->obtenerPrecioMensualParaMes($fechaMes);
+
+        return round(($precioMensualCompleto * $porcentaje) / 100, 2);
+    }
+
+    /**
+     * Determina si el impuesto de un mes ya es exigible (cobrable),
+     * es decir, si ya pasó el mes siguiente al mes evaluado.
+     */
+    private function calcularImpuestoExigibleDelMes($alquiler, Carbon $fechaMes, Carbon $fechaActual): float
+    {
+        if (!$this->impuestoAplicaParaMes($alquiler, $fechaMes)) {
+            return 0.0;
+        }
+
+        $fechaReferencia = $fechaActual->copy()->startOfMonth();
+        $mesCobro = $fechaMes->copy()->startOfMonth()->addMonth();
+
+        if (!$mesCobro->lte($fechaReferencia)) {
+            return 0.0;
+        }
+
+        return $this->calcularImpuestoDelMes($alquiler, $fechaMes);
+    }
+
     protected function obtenerEstadoRegistroAbono(?int $excludePagoId = null): array
     {
         $esImpuesto = (bool) (data_get($this->data, 'es_impuesto') ?? false);
@@ -80,7 +148,7 @@ class CreatePagosAlquiler extends CreateRecord
 
         $alquiler = Alquiler::find($alquilerId);
         $fechaMes = Carbon::createFromDate($anio, $mes, 1);
-        $totalImpuesto = $alquiler?->calcularImpuestoProgramadoDelMes($fechaMes) ?? 0;
+        $totalImpuesto = $this->calcularImpuestoDelMes($alquiler, $fechaMes);
         $pagadoImpuesto = $alquiler
             ? (float) PagoAlquiler::where('id_alquiler', $alquiler->id_alquiler)
                 ->where('tipo_pago', 'impuesto')
@@ -940,7 +1008,7 @@ class CreatePagosAlquiler extends CreateRecord
                 1
             );
 
-            $totalImpuesto = $alquiler?->calcularImpuestoProgramadoDelMes($fechaMes) ?? 0;
+            $totalImpuesto = $this->calcularImpuestoDelMes($alquiler, $fechaMes);
             $pagadoImpuesto = $alquiler
                 ? (float) \App\Models\PagoAlquiler::where('id_alquiler', $alquiler->id_alquiler)
                     ->where('tipo_pago', 'impuesto')
@@ -1176,7 +1244,7 @@ class CreatePagosAlquiler extends CreateRecord
             1
         );
 
-        $total = $alquiler->calcularImpuestoProgramadoDelMes($fechaMes);
+        $total = $this->calcularImpuestoDelMes($alquiler, $fechaMes);
         $pagado = (float) PagoAlquiler::where('id_alquiler', $alquiler->id_alquiler)
             ->where('tipo_pago', 'impuesto')
             ->where('mes_correspondiente', $fechaMes->month)
@@ -1270,8 +1338,8 @@ class CreatePagosAlquiler extends CreateRecord
             $totalAbonos += $abonosDelMes;
             $totalGenerado += (float) $totalDelMes;
 
-            $impuestoGeneradoDelMes = $alquiler->calcularImpuestoGeneradoDelMes($fechaMes, $fechaActual);
-            $impuestoExigibleDelMes = $alquiler->calcularImpuestoProgramadoDelMes($fechaMes, $fechaActual);
+            $impuestoGeneradoDelMes = $this->calcularImpuestoDelMes($alquiler, $fechaMes);
+            $impuestoExigibleDelMes = $this->calcularImpuestoExigibleDelMes($alquiler, $fechaMes, $fechaActual);
             if ($impuestoGeneradoDelMes > 0) {
                 $abonosImpuestoDelMes = (float) PagoAlquiler::where('id_alquiler', $alquiler->id_alquiler)
                     ->where('mes_correspondiente', $fechaMes->month)

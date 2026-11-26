@@ -6,9 +6,12 @@ use App\Filament\Resources\AlquileresResource;
 use App\Models\EstadoDepartamento;
 use App\Models\Departamento;
 use App\Models\LogActividad;
+use App\Models\PagoAlquiler;
 use Carbon\Carbon;
+use Filament\Notifications\Notification;
 use Filament\Pages\Actions;
 use Filament\Resources\Pages\EditRecord;
+use Illuminate\Support\Facades\Session;
 
 class EditAlquileres extends EditRecord
 {
@@ -28,7 +31,7 @@ class EditAlquileres extends EditRecord
         $data['impuesto_aplica_desde'] = $this->record->impuesto_aplica_desde
             ? Carbon::parse($this->record->impuesto_aplica_desde)->format('Y-m')
             : null;
-        $data['vigencia_cambios_desde'] = now()->startOfMonth()->addMonth()->format('Y-m');
+        $data['vigencia_cambios_desde'] = now()->startOfMonth()->format('Y-m');
 
         return $data;
     }
@@ -111,6 +114,9 @@ class EditAlquileres extends EditRecord
         $this->record->asegurarConfiguracionInicial();
         $this->actualizarConfiguracionVigente();
 
+        // Si se estableció depósito de garantía y no hay pago registrado, crear uno automáticamente
+        $this->sincronizarDepositoGarantia();
+
         // Si el estado del alquiler cambió a 'finalizado' y la fecha de inicio es hoy,
         // establecer la fecha de próximo pago un mes después de la fecha de inicio
         if ($this->record->estado_alquiler === 'finalizado') {
@@ -145,21 +151,73 @@ class EditAlquileres extends EditRecord
         );
     }
 
+    protected function sincronizarDepositoGarantia(): void
+    {
+        $deposito = (float) ($this->record->deposito_garantia ?? 0);
+        if ($deposito <= 0) {
+            return;
+        }
+
+        // Verificar si ya existe un pago de garantía
+        $pagoGarantia = PagoAlquiler::where('id_alquiler', $this->record->id_alquiler)
+            ->where('tipo_pago', 'garantia')
+            ->first();
+
+        // Si no existe, crear uno automáticamente por el monto del depósito
+        if (!$pagoGarantia) {
+            $fechaPago = Carbon::now();
+            $departamento = $this->record->departamento ?? Departamento::find($this->record->id_departamento);
+            $rutaId = $departamento?->id_ruta ?? Session::get('selected_ruta_id');
+
+            PagoAlquiler::create([
+                'id_alquiler' => $this->record->id_alquiler,
+                'id_ruta' => $rutaId,
+                'fecha_pago' => $fechaPago->toDateString(),
+                'monto_pagado' => $deposito,
+                'mes_correspondiente' => (int) $fechaPago->month,
+                'ano_correspondiente' => (int) $fechaPago->year,
+                'metodo_pago' => 'efectivo',
+                'tipo_pago' => 'garantia',
+                'id_usuario_registro' => auth()->id(),
+            ]);
+
+            Notification::make()
+                ->title('Depósito de garantía registrado automáticamente')
+                ->success()
+                ->send();
+        }
+    }
+
     protected function actualizarConfiguracionVigente(): void
     {
+        $soloMes = (bool) data_get($this->data, 'vigencia_solo_mes', false);
+
         $vigenciaRaw = data_get($this->data, 'vigencia_cambios_desde');
         $vigenciaDesde = $vigenciaRaw
             ? Carbon::createFromFormat('Y-m', $vigenciaRaw)->startOfMonth()
-            : now()->startOfMonth()->addMonth();
-
-        $ultimaConfiguracion = $this->record->configuraciones()
-            ->orderByDesc('vigencia_desde')
-            ->first();
+            : now()->startOfMonth();
 
         $nuevoPrecio = round((float) ($this->record->precio_mensual ?? 0), 2);
         $aplicaImpuesto = (int) ($this->record->tipo_alquiler ?? 0) === 1
             && (bool) ($this->record->aplica_impuesto_formal ?? false);
         $porcentajeImpuesto = round((float) ($this->record->porcentaje_impuesto_formal ?? 0), 2);
+
+        // Modo "solo ese mes": aplicar el cambio únicamente al mes seleccionado
+        if ($soloMes) {
+            $mes = $vigenciaDesde->format('Y-m');
+            $this->record->aplicarConfiguracionEnMeses(
+                [$mes],
+                $nuevoPrecio,
+                $aplicaImpuesto,
+                $porcentajeImpuesto
+            );
+            return;
+        }
+
+        // Modo por defecto: aplicar desde el mes en adelante
+        $ultimaConfiguracion = $this->record->configuraciones()
+            ->orderByDesc('vigencia_desde')
+            ->first();
 
         if (
             $aplicaImpuesto
@@ -179,12 +237,17 @@ class EditAlquileres extends EditRecord
             return;
         }
 
+        $this->crearOActualizarConfiguracion($vigenciaDesde, $nuevoPrecio, $aplicaImpuesto, $porcentajeImpuesto);
+    }
+
+    private function crearOActualizarConfiguracion(Carbon $vigenciaDesde, float $precio, bool $aplicaImpuesto, float $porcentajeImpuesto): void
+    {
         $configuracionObjetivo = $this->record->configuraciones()
             ->whereDate('vigencia_desde', $vigenciaDesde->toDateString())
             ->first();
 
         $payload = [
-            'precio_mensual' => $nuevoPrecio,
+            'precio_mensual' => $precio,
             'aplica_impuesto' => $aplicaImpuesto,
             'porcentaje_impuesto' => $porcentajeImpuesto,
         ];
