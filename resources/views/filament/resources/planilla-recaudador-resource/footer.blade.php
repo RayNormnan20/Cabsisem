@@ -2,8 +2,18 @@
     <!-- TABLA DE PRÉSTAMOS REGULARES -->
     @if($estadoCredito !== 'adicionales')
     <div class="bg-white dark:bg-gray-800 rounded-lg shadow overflow-hidden">
-        <div class="bg-yellow-400 px-4 py-2">
-            <h2 class="text-center font-bold text-black text-lg">PLANILLA RECAUDADOR</h2>
+        <div class="bg-yellow-400 px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+            <div class="hidden sm:block w-16"></div>
+            <h2 class="font-bold text-black text-lg flex-1 text-center min-w-0">PLANILLA RECAUDADOR</h2>
+            <div class="flex items-center gap-2 shrink-0">
+                <span class="text-xs font-medium text-black whitespace-nowrap">Mostrar:</span>
+                <select
+                    wire:change="$set('todosRegistros', $event.target.value === '1')"
+                    class="text-xs border border-gray-300 rounded px-2 py-1 bg-white text-black focus:outline-none focus:ring-1 focus:ring-blue-500">
+                    <option value="0" @if(!$todosRegistros) selected @endif>50</option>
+                    <option value="1" @if($todosRegistros) selected @endif>Todos</option>
+                </select>
+            </div>
         </div>
         
         <div class="bg-gray-100 dark:bg-gray-700 px-4 py-2">

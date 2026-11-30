@@ -57,8 +57,13 @@ class AppServiceProvider extends ServiceProvider
         try {
             Filament::registerScripts([
                 app(Vite::class)('resources/js/filament.js'),
-                'alpine-functions' => asset('js/alpine-functions.js'),
+                'alpine-functions' => asset('js/alpine-functions.js') . '?v=3',
             ]);
+
+            // Cargar en el <head> para que se ejecute ANTES que app.js (Alpine)
+            Filament::registerScripts([
+                'planilla-date-filter' => asset('js/planilla-date-filter.js') . '?v=5',
+            ], true);
         } catch (\Exception $e) {
             // Manifest not built yet!
         }

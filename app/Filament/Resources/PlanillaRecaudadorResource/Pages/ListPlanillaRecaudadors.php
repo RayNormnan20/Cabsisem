@@ -32,7 +32,18 @@ class ListPlanillaRecaudadors extends ListRecords
     public ?string $ordenarPor = 'ruta';
     public ?string $estadoCredito = 'activos';
     public ?string $rutaId = null;
+    public ?string $fechaVencimientoDesde = null;
+    public ?string $fechaVencimientoHasta = null;
+    public ?string $fechaPeriodo = 'personalizado';
     public bool $filtrosValidos = true;
+    public bool $todosRegistros = false;
+
+    // Cuando cambia cualquier filtro, mostrar automáticamente todos los registros
+    public function updatedRutaId(): void { $this->todosRegistros = true; }
+    public function updatedOrdenarPor(): void { $this->todosRegistros = true; }
+    public function updatedEstadoCredito(): void { $this->todosRegistros = true; }
+    public function updatedFechaVencimientoDesde(): void { $this->todosRegistros = true; }
+    public function updatedFechaVencimientoHasta(): void { $this->todosRegistros = true; }
 
     public function mount(): void
     {
@@ -91,6 +102,9 @@ class ListPlanillaRecaudadors extends ListRecords
             'ordenarPor' => $this->ordenarPor,
             'estadoCredito' => $this->estadoCredito, // Corregido: estaba como $this->estadoCredito
             'rutaId' => $this->rutaId,
+            'fechaVencimientoDesde' => $this->fechaVencimientoDesde,
+            'fechaVencimientoHasta' => $this->fechaVencimientoHasta,
+            'fechaPeriodo' => $this->fechaPeriodo,
             'filtrosValidos' => $this->filtrosValidos
         ]);
     }
@@ -111,7 +125,10 @@ class ListPlanillaRecaudadors extends ListRecords
 
     protected function getFooter(): View
     {
-        $registros = $this->buildPlanillaQuery($this->estadoCredito === 'adicionales')->get();
+        $query = $this->buildPlanillaQuery($this->estadoCredito === 'adicionales');
+
+        // Por defecto 50 registros; si "Todos" está activado, mostrar todos (respetando filtros)
+        $registros = $this->todosRegistros ? $query->get() : $query->take(50)->get();
         $creditosMeta = $this->loadCreditosMeta($registros);
 
         $creditosRegulares = $this->estadoCredito === 'adicionales'
@@ -160,6 +177,7 @@ class ListPlanillaRecaudadors extends ListRecords
             'totalGeneral' => $totalGeneral,
             'estadoCredito' => $this->estadoCredito,
             'creditosMeta' => $creditosMeta,
+            'todosRegistros' => $this->todosRegistros,
             'renovacionEnabled' => $this->isRenovacionEnabled(),
             'canUpdateCreditos' => auth()->user()?->can('Actualizar Creditos') ?? false,
             'canDeleteCreditos' => auth()->user()?->can('Eliminar Creditos') ?? false,
@@ -182,7 +200,7 @@ class ListPlanillaRecaudadors extends ListRecords
                 return $query->where('saldo_actual', '<=', 0);
             })
             ->when($this->estadoCredito === 'vencidos', function (Builder $query) {
-                return $query->whereDate('fecha_vencimiento', '<', Carbon::now())
+                return $query->whereDate('fecha_vencimiento', '<', Carbon::today())
                              ->where('saldo_actual', '>', 0);
             })
             ->when($this->estadoCredito === 'adicionales', function (Builder $query) {
@@ -190,6 +208,16 @@ class ListPlanillaRecaudadors extends ListRecords
             })
             ->when($this->rutaId, function (Builder $query) {
                 return $query->where('id_ruta', $this->rutaId);
+            })
+            ->when($this->fechaVencimientoDesde && $this->fechaVencimientoHasta, function (Builder $query) {
+                return $query->whereDate('fecha_vencimiento', '>=', $this->fechaVencimientoDesde)
+                             ->whereDate('fecha_vencimiento', '<=', $this->fechaVencimientoHasta);
+            })
+            ->when($this->fechaVencimientoDesde && !$this->fechaVencimientoHasta, function (Builder $query) {
+                return $query->whereDate('fecha_vencimiento', '>=', $this->fechaVencimientoDesde);
+            })
+            ->when(!$this->fechaVencimientoDesde && $this->fechaVencimientoHasta, function (Builder $query) {
+                return $query->whereDate('fecha_vencimiento', '<=', $this->fechaVencimientoHasta);
             });
 
         if ($onlyAdicionales && $this->estadoCredito !== 'adicionales') {
@@ -282,9 +310,14 @@ class ListPlanillaRecaudadors extends ListRecords
         return new \Illuminate\Pagination\LengthAwarePaginator(
             collect([]),
             0,
-            10,
+            50,
             1
         );
+    }
+
+    protected function getDefaultTableRecordsPerPage(): int
+    {
+        return 50;
     }
 
     protected function getTableHeading(): ?string
@@ -342,6 +375,19 @@ class ListPlanillaRecaudadors extends ListRecords
     {
         $this->filtrosValidos = true;
         // Puedes agregar validaciones adicionales aquí si es necesario
+    }
+
+    public function limpiarFiltroFechasVencimiento(): void
+    {
+        $hoy = Carbon::today()->toDateString();
+        $this->fechaVencimientoDesde = $hoy;
+        $this->fechaVencimientoHasta = $hoy;
+        $this->fechaPeriodo = 'hoy';
+    }
+
+    public function mostrarTodosRegistros(): void
+    {
+        $this->todosRegistros = !$this->todosRegistros;
     }
 
     public function editarCreditoDesdePlanilla(int $creditoId)
