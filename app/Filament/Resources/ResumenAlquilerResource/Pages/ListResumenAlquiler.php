@@ -336,11 +336,19 @@ class ListResumenAlquiler extends ListRecords
      */
     private function obtenerConfiguracionParaMesEnMemoria($configuraciones, Carbon $fechaMes)
     {
-        $fechaBuscar = $fechaMes->copy()->startOfMonth()->toDateString();
+        $fechaBuscar = $fechaMes->copy()->startOfMonth();
 
         return $configuraciones
-            ->where('vigencia_desde', '<=', $fechaBuscar)
-            ->sortByDesc('vigencia_desde')
+            ->filter(function ($configuracion) use ($fechaBuscar) {
+                if (empty($configuracion->vigencia_desde)) {
+                    return false;
+                }
+
+                return Carbon::parse($configuracion->vigencia_desde)
+                    ->startOfMonth()
+                    ->lte($fechaBuscar);
+            })
+            ->sortByDesc(fn ($configuracion) => Carbon::parse($configuracion->vigencia_desde)->getTimestamp())
             ->first();
     }
 
