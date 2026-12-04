@@ -398,7 +398,16 @@ class ListResumenAlquiler extends ListRecords
         $diasBase = 30;
         $totalDelMes = $precioMensual;
 
-        if ($mesEvaluado->isSameMonth($fechaInicio)) {
+        if ($mesEvaluado->isSameMonth($fechaReferencia)) {
+            // Mes actual: cobrar según los días transcurridos desde el inicio
+            // del alquiler (o desde el inicio del mes si empezó antes).
+            $diaInicioMes = $mesEvaluado->isSameMonth($fechaInicio)
+                ? min(max((int) $fechaInicio->day, 1), $diasBase)
+                : 1;
+            $diaActual = min(max((int) $fechaReferencia->day, 1), $diasBase);
+            $diasCobrar = max(1, $diaActual - $diaInicioMes + 1);
+            $totalDelMes = round(($precioMensual / $diasBase) * $diasCobrar, 2);
+        } elseif ($mesEvaluado->isSameMonth($fechaInicio)) {
             $diaInicio = min(max((int) $fechaInicio->day, 1), $diasBase);
             $diasCobrar = max(0, $diasBase - $diaInicio);
             $totalDelMes = round(($precioMensual / $diasBase) * $diasCobrar, 2);
@@ -406,9 +415,6 @@ class ListResumenAlquiler extends ListRecords
             $diaFin = min(max((int) $fechaFin->day, 1), $diasBase);
             $diasCobrar = $diaFin;
             $totalDelMes = round(($precioMensual / $diasBase) * $diasCobrar, 2);
-        } elseif ($mesEvaluado->isSameMonth($fechaReferencia)) {
-            $diasTranscurridos = min(max((int) $fechaReferencia->day, 1), $diasBase);
-            $totalDelMes = round(($precioMensual / $diasBase) * $diasTranscurridos, 2);
         }
 
         return round(min(max($totalDelMes, 0), $precioMensual), 2);
