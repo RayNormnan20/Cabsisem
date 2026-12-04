@@ -35,6 +35,8 @@ class ListPlanillaRecaudadors extends ListRecords
     public ?string $fechaVencimientoDesde = null;
     public ?string $fechaVencimientoHasta = null;
     public ?string $fechaPeriodo = 'personalizado';
+    public ?string $diasVencidos = null;
+    public ?string $diasVencidosCustom = null;
     public bool $filtrosValidos = true;
     public bool $todosRegistros = false;
 
@@ -44,6 +46,14 @@ class ListPlanillaRecaudadors extends ListRecords
     public function updatedEstadoCredito(): void { $this->todosRegistros = true; }
     public function updatedFechaVencimientoDesde(): void { $this->todosRegistros = true; }
     public function updatedFechaVencimientoHasta(): void { $this->todosRegistros = true; }
+    public function updatedDiasVencidos(): void
+    {
+        $this->todosRegistros = true;
+        if ($this->diasVencidos !== 'personalizado') {
+            $this->diasVencidosCustom = null;
+        }
+    }
+    public function updatedDiasVencidosCustom(): void { $this->todosRegistros = true; }
 
     public function mount(): void
     {
@@ -105,6 +115,8 @@ class ListPlanillaRecaudadors extends ListRecords
             'fechaVencimientoDesde' => $this->fechaVencimientoDesde,
             'fechaVencimientoHasta' => $this->fechaVencimientoHasta,
             'fechaPeriodo' => $this->fechaPeriodo,
+            'diasVencidos' => $this->diasVencidos,
+            'diasVencidosCustom' => $this->diasVencidosCustom,
             'filtrosValidos' => $this->filtrosValidos
         ]);
     }
@@ -218,6 +230,9 @@ class ListPlanillaRecaudadors extends ListRecords
             })
             ->when(!$this->fechaVencimientoDesde && $this->fechaVencimientoHasta, function (Builder $query) {
                 return $query->whereDate('fecha_vencimiento', '<=', $this->fechaVencimientoHasta);
+            })
+            ->when($this->diasVencidos, function (Builder $query) {
+                return $this->applyDiasVencidosFilter($query);
             });
 
         if ($onlyAdicionales && $this->estadoCredito !== 'adicionales') {
@@ -242,6 +257,26 @@ class ListPlanillaRecaudadors extends ListRecords
         }
 
         return $query;
+    }
+
+    protected function applyDiasVencidosFilter(Builder $query): Builder
+    {
+        // Personalizado: el número ingresado es la cantidad exacta de días vencidos
+        if ($this->diasVencidos === 'personalizado') {
+            $dias = (int) $this->diasVencidosCustom;
+
+            return $dias > 0 ? $query->where('dias_atraso', '=', $dias) : $query;
+        }
+
+        return match ($this->diasVencidos) {
+            '1' => $query->whereBetween('dias_atraso', [1, 9]),
+            '10' => $query->whereBetween('dias_atraso', [10, 14]),
+            '15' => $query->whereBetween('dias_atraso', [15, 19]),
+            '20' => $query->whereBetween('dias_atraso', [20, 29]),
+            '30' => $query->where('dias_atraso', '=', 30),
+            'mas_30' => $query->where('dias_atraso', '>=', 31),
+            default => $query,
+        };
     }
 
     protected function loadCreditosMeta(Collection $registros): Collection

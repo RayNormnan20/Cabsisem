@@ -85,7 +85,7 @@
     </div>
 
     <!-- Fila con filtros alineados a la izquierda -->
-    <div class="flex items-start gap-4">
+    <div class="flex flex-wrap items-start gap-4">
         <!-- Filtro de Orden de Ruta -->
 
         <!-- Filtro de Ruta -->
@@ -265,6 +265,27 @@
                 </div>
             </div>
             </div>
+        </div>
+
+        <!-- Filtro de Días Vencidos -->
+        <div class="w-56">
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">Días vencidos</label>
+            <select wire:model="diasVencidos"
+                class="w-full border-gray-300 dark:border-gray-600 rounded-md shadow-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
+                <option value="">Todos</option>
+                <option value="1">1 día (1-9)</option>
+                <option value="10">10 días (10-14)</option>
+                <option value="15">15 días (15-19)</option>
+                <option value="20">20 días (20-29)</option>
+                <option value="30">30 días</option>
+                <option value="mas_30">Más de 30 días</option>
+                <option value="personalizado">Personalizado</option>
+            </select>
+            @if($diasVencidos === 'personalizado')
+            <input type="number" min="1" wire:model.debounce.500ms="diasVencidosCustom"
+                placeholder="N° de días exactos"
+                class="mt-2 w-full border-gray-300 dark:border-gray-600 rounded-md shadow-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
+            @endif
         </div>
     </div>
 </div>
