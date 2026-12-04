@@ -51,13 +51,12 @@ class CreateAlquileres extends CreateRecord
                 : $fechaInicio->copy()->startOfMonth()->toDateString())
             : null;
 
-        // Si la fecha de inicio es hoy, establecer la fecha de próximo pago un mes después de la fecha de inicio
+        // Establecer siempre la fecha de próximo pago: un mes después de la fecha de inicio.
+        // Antes solo se asignaba si la fecha de inicio era hoy, lo que causaba el error
+        // SQLSTATE 1364: Field 'fecha_proximo_pago' doesn't have a default value
+        // cuando el usuario seleccionaba una fecha de inicio distinta a la de hoy.
         if (isset($data['fecha_inicio'])) {
-            $hoy = \Carbon\Carbon::today();
-
-            if ($fechaInicio->isSameDay($hoy)) {
-                $data['fecha_proximo_pago'] = $fechaInicio->copy()->addMonth();
-            }
+            $data['fecha_proximo_pago'] = $fechaInicio->copy()->addMonth()->toDateString();
         }
 
         return $data;
