@@ -37,13 +37,21 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
+            gap: 0.75rem;
+        }
+
+        .credito-header-left {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            flex: 1;
         }
 
         .credito-cliente {
             font-weight: 600;
             font-size: 0.9rem;
             color: #2c3e50;
-            max-width: 60%;
+            max-width: 100%;
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
@@ -68,6 +76,14 @@
 
         .credito-body {
             padding: 0.75rem 1rem;
+        }
+
+        .credito-direccion {
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: #0ea5e9;
+            margin-top: 0.15rem;
+            word-break: break-word;
         }
 
         .abono-phone-summary__row {
@@ -203,6 +219,10 @@
 
         .dark .credito-cliente {
             color: #f1f5f9;
+        }
+
+        .dark .credito-direccion {
+            color: #38bdf8;
         }
 
         .dark .estado-activo {
@@ -413,7 +433,18 @@
             @endphp
             <div class="credito-item {{ $esPagado ? 'credito-item--pagado' : '' }}">
                 <div class="credito-header">
-                    <div class="credito-cliente">{{ $record->cliente->nombre_completo ?? 'Sin cliente' }}</div>
+                    <div class="credito-header-left">
+                        <div class="credito-cliente">{{ $record->cliente->nombre_completo ?? 'Sin cliente' }}</div>
+                        @php
+                        $direccionCliente = trim(implode(' - ', array_filter([
+                            $record->cliente?->direccion,
+                            $record->cliente?->direccion2,
+                        ])));
+                        @endphp
+                        @if($direccionCliente)
+                        <div class="credito-direccion">{{ $direccionCliente }}</div>
+                        @endif
+                    </div>
                     <div class="credito-estado {{ $record->saldo_actual > 0 ? 'estado-activo' : 'estado-pagado' }}">
                         {{ $record->saldo_actual > 0 ? 'ACTIVO' : 'PAGADO' }}
                     </div>
