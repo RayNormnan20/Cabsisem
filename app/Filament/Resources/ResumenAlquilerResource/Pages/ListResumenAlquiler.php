@@ -409,9 +409,11 @@ class ListResumenAlquiler extends ListRecords
             $totalDelMes = round(($precioMensual / $diasBase) * $diasCobrar, 2);
         } elseif ($mesEvaluado->isSameMonth($fechaInicio)) {
             $diaInicio = min(max((int) $fechaInicio->day, 1), $diasBase);
-            // Contar desde el día de inicio hasta el fin del mes (inclusive),
-            // así un inicio el día 1 cobra el mes completo (30 días) y no 29.
-            $diasCobrar = max(0, min($diasBase, $diasBase - $diaInicio + 1));
+            // Mes de inicio: si arranca el día 1 corresponde el mes completo (30 días);
+            // si arranca otro día, se cobran los días restantes del mes (30 - día).
+            $diasCobrar = $diaInicio === 1
+                ? $diasBase
+                : max(0, $diasBase - $diaInicio);
             $totalDelMes = round(($precioMensual / $diasBase) * $diasCobrar, 2);
         } elseif ($fechaFin && $mesEvaluado->isSameMonth($fechaFin)) {
             $diaFin = min(max((int) $fechaFin->day, 1), $diasBase);
