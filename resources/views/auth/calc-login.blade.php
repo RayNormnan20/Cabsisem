@@ -122,26 +122,41 @@
 
     /* Móvil a pantalla completa */
     @media (max-width:480px) {
+        html,
+        body {
+            height: 100%;
+            overflow: hidden;
+        }
+
         .wrap {
             padding: 0;
-            padding-bottom: 50px;
+            min-height: 0;
+            height: 100vh;
+            height: 100dvh;
+            overflow: hidden;
         }
 
         .calc {
             width: 100vw;
             height: 100vh;
+            height: 100dvh;
+            display: flex;
+            flex-direction: column;
             border-radius: 0;
             box-shadow: none;
         }
 
         .screen {
-            min-height: 30vh;
+            min-height: 0;
+            flex: 1 1 auto;
             font-size: 50px;
-            padding: 40px 16px;
+            padding: 24px 16px;
         }
 
         .grid {
+            flex: 0 0 auto;
             height: 65vh;
+            height: 65dvh;
             grid-template-rows: repeat(5, 1fr);
         }
 
