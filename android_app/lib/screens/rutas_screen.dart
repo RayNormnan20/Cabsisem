@@ -109,7 +109,7 @@ class _RutasScreenState extends State<RutasScreen> {
                         return Card(
                           child: ListTile(
                             leading: CircleAvatar(
-                              backgroundColor: const Color(0xFF0B5D2E),
+                              backgroundColor: const Color(0xFF0284C7),
                               child: Text(
                                 '${indice + 1}',
                                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),

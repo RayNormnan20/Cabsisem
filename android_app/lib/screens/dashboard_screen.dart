@@ -22,11 +22,10 @@ class DashboardScreen extends StatelessWidget {
 
     final data = estado.dashboard;
     if (data == null) {
-      return Center(
-        child: estado.cargandoDashboard
-            ? const CircularProgressIndicator()
-            : _sinRuta(),
-      );
+      if (estado.cargandoDashboard) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      return _sinDatos(context);
     }
 
     return RefreshIndicator(
@@ -225,6 +224,33 @@ class DashboardScreen extends StatelessWidget {
               style: const TextStyle(color: WebColors.textoTenue, fontSize: 10, height: 1.3),
             ),
         ],
+      ),
+    );
+  }
+
+  /// Ruta elegida pero el servidor aun no devuelve las metricas.
+  Widget _sinDatos(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.cloud_off_outlined, size: 56, color: WebColors.textoTenue),
+            const SizedBox(height: 12),
+            const Text(
+              'No se pudieron cargar los datos del escritorio.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: WebColors.textoSuave),
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: () => AppScope.of(context).cargarDashboard(),
+              icon: const Icon(Icons.refresh),
+              label: const Text('Reintentar'),
+            ),
+          ],
+        ),
       ),
     );
   }

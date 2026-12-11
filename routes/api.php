@@ -242,6 +242,7 @@ Route::prefix('v1')->group(function () {
         // Rutas del cobrador y descarga de datos para trabajar offline
         Route::get('/rutas', [RutaApiController::class, 'index']);
         Route::get('/rutas/{idRuta}/creditos', [RutaApiController::class, 'creditos']);
+        Route::get('/rutas/{idRuta}/clientes', [RutaApiController::class, 'clientes']);
         Route::get('/rutas/{idRuta}/abonos', [RutaApiController::class, 'abonos']);
 
         // CRUD de abonos

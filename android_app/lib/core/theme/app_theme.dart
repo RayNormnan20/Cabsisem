@@ -4,10 +4,15 @@ import 'package:flutter/material.dart';
 class AppTheme {
   AppTheme._();
 
-  static const Color _verde = Color(0xFF0B5D2E);
+  /// Azul celeste de la marca (el mismo de la vista responsive del web).
+  static const Color _celeste = Color(0xFF0EA5E9);
+  static const Color _celesteOscuro = Color(0xFF0284C7);
 
   static ThemeData claro() {
-    final esquema = ColorScheme.fromSeed(seedColor: _verde);
+    final esquema = ColorScheme.fromSeed(
+      seedColor: _celeste,
+      primary: _celesteOscuro,
+    );
 
     return ThemeData(
       useMaterial3: true,

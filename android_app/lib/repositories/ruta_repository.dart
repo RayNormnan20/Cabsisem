@@ -94,6 +94,26 @@ class RutaRepository {
     await lote.commit(noResult: true);
   }
 
+  /// Descarga todos los clientes de la ruta (seccion Clientes).
+  Future<void> descargarClientes(int idRuta) async {
+    final respuesta = await _api.get(Endpoints.clientesDeRuta(idRuta));
+    final lista = (respuesta as Map)['data'] as List;
+
+    final db = await AppDatabase.instancia;
+    final lote = db.batch();
+    lote.delete('clientes', where: 'id_ruta = ?', whereArgs: [idRuta]);
+
+    for (final item in lista.whereType<Map>()) {
+      lote.insert(
+        'clientes',
+        Cliente.fromJson(item).toDb(),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    }
+
+    await lote.commit(noResult: true);
+  }
+
   Future<List<Ruta>> rutasLocales() async {
     final db = await AppDatabase.instancia;
     final filas = await db.query('rutas', orderBy: 'nombre');
@@ -137,6 +157,18 @@ class RutaRepository {
       limit: 1,
     );
     return filas.isEmpty ? null : Cliente.fromDb(filas.first);
+  }
+
+  /// Clientes de la ruta guardados localmente (seccion Clientes).
+  Future<List<Cliente>> clientesDeRuta(int idRuta) async {
+    final db = await AppDatabase.instancia;
+    final filas = await db.query(
+      'clientes',
+      where: 'id_ruta = ?',
+      whereArgs: [idRuta],
+      orderBy: 'nombre COLLATE NOCASE, apellido COLLATE NOCASE',
+    );
+    return filas.map(Cliente.fromDb).toList();
   }
 
   /// Actualiza el saldo local de un credito (lo usan los abonos offline).

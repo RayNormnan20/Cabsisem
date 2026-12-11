@@ -13,8 +13,22 @@ class AppDatabase {
   static Future<Database> get instancia async {
     if (_db != null) return _db!;
     final ruta = p.join(await getDatabasesPath(), 'cabsisem.db');
-    _db = await openDatabase(ruta, version: 1, onCreate: _crearEsquema);
+    _db = await openDatabase(
+      ruta,
+      version: 2,
+      onCreate: _crearEsquema,
+      onUpgrade: _migrar,
+    );
     return _db!;
+  }
+
+  static Future<void> _migrar(Database db, int anterior, int nueva) async {
+    // v2: estado y fotos del cliente (seccion Clientes de la app).
+    if (anterior < 2) {
+      await db.execute('ALTER TABLE clientes ADD COLUMN activo INTEGER NOT NULL DEFAULT 1');
+      await db.execute('ALTER TABLE clientes ADD COLUMN foto1_url TEXT');
+      await db.execute('ALTER TABLE clientes ADD COLUMN foto2_url TEXT');
+    }
   }
 
   static Future<void> _crearEsquema(Database db, int version) async {
@@ -31,7 +45,7 @@ class AppDatabase {
       )
     ''');
 
-    // Clientes descargados (los que tienen credito activo en la ruta).
+    // Clientes de la ruta (para el listado y para poder abonar sin conexion).
     await db.execute('''
       CREATE TABLE clientes (
         id_cliente INTEGER PRIMARY KEY,
@@ -43,7 +57,10 @@ class AppDatabase {
         celular TEXT,
         telefono TEXT,
         direccion TEXT,
-        nombre_negocio TEXT
+        nombre_negocio TEXT,
+        activo INTEGER NOT NULL DEFAULT 1,
+        foto1_url TEXT,
+        foto2_url TEXT
       )
     ''');
 

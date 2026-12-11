@@ -11,6 +11,9 @@ class Cliente {
     this.telefono,
     this.direccion,
     this.nombreNegocio,
+    this.activo = true,
+    this.foto1Url,
+    this.foto2Url,
   });
 
   final int idCliente;
@@ -23,6 +26,13 @@ class Cliente {
   final String? telefono;
   final String? direccion;
   final String? nombreNegocio;
+
+  /// Estado del cliente (Activo / Inactivo), como en el listado del web.
+  final bool activo;
+
+  /// URLs de las fotos del cliente (si las tiene).
+  final String? foto1Url;
+  final String? foto2Url;
 
   String get etiqueta {
     final completo = nombreCompleto?.trim();
@@ -42,6 +52,9 @@ class Cliente {
         telefono: json['telefono'] as String?,
         direccion: json['direccion'] as String?,
         nombreNegocio: json['nombre_negocio'] as String?,
+        activo: json['activo'] == null ? true : (json['activo'] == true || json['activo'] == 1),
+        foto1Url: json['foto1_url'] as String?,
+        foto2Url: json['foto2_url'] as String?,
       );
 
   factory Cliente.fromDb(Map<String, Object?> map) => Cliente(
@@ -55,6 +68,9 @@ class Cliente {
         telefono: map['telefono'] as String?,
         direccion: map['direccion'] as String?,
         nombreNegocio: map['nombre_negocio'] as String?,
+        activo: (map['activo'] as num?)?.toInt() != 0,
+        foto1Url: map['foto1_url'] as String?,
+        foto2Url: map['foto2_url'] as String?,
       );
 
   Map<String, Object?> toDb() => {
@@ -68,5 +84,8 @@ class Cliente {
         'telefono': telefono,
         'direccion': direccion,
         'nombre_negocio': nombreNegocio,
+        'activo': activo ? 1 : 0,
+        'foto1_url': foto1Url,
+        'foto2_url': foto2Url,
       };
 }

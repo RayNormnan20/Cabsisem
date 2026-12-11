@@ -6,6 +6,7 @@ import '../state/app_scope.dart';
 import '../state/app_state.dart';
 import '../widgets/boton_sync.dart';
 import 'ajustes_screen.dart';
+import 'clientes_screen.dart';
 import 'creditos_screen.dart';
 import 'dashboard_screen.dart';
 
@@ -89,6 +90,13 @@ class _HomeShellState extends State<HomeShell> {
       elevation: 0,
       iconTheme: const IconThemeData(color: WebColors.texto),
       titleSpacing: 0,
+      // Feedback mientras se descargan los datos de la ruta elegida.
+      bottom: estado.descargando
+          ? const PreferredSize(
+              preferredSize: Size.fromHeight(3),
+              child: LinearProgressIndicator(minHeight: 3),
+            )
+          : null,
       actions: [
         IconButton(
           tooltip: 'Notificaciones',
@@ -184,7 +192,7 @@ class _HomeShellState extends State<HomeShell> {
               _item(
                 icono: Icons.people_outline,
                 titulo: 'Clientes',
-                onTap: () => _abrir(const _Proximamente('Clientes')),
+                onTap: () => _abrir(const ClientesScreen()),
               ),
             if (_puede('Listar Creditos'))
               _item(
@@ -328,17 +336,12 @@ class _Proximamente extends StatelessWidget {
   }
 }
 
-/// Modal de seleccion de ruta, con la misma forma que la web
-/// ("-- Seleccionar --" + lista de rutas + botones Seleccionar / Cerrar).
-class _DialogoSeleccionRuta extends StatefulWidget {
+/// Modal de seleccion de ruta.
+///
+/// Al tocar una ruta se selecciona al instante (se aplica y se cierra el
+/// modal), sin tener que pulsar un boton aparte. "Cerrar" solo cancela.
+class _DialogoSeleccionRuta extends StatelessWidget {
   const _DialogoSeleccionRuta();
-
-  @override
-  State<_DialogoSeleccionRuta> createState() => _DialogoSeleccionRutaState();
-}
-
-class _DialogoSeleccionRutaState extends State<_DialogoSeleccionRuta> {
-  int? _elegida;
 
   @override
   Widget build(BuildContext context) {
@@ -385,36 +388,28 @@ class _DialogoSeleccionRutaState extends State<_DialogoSeleccionRuta> {
                 child: ListView(
                   shrinkWrap: true,
                   children: [
-                    _opcion(null, '-- Seleccionar --'),
-                    for (final ruta in estado.rutas) _opcion(ruta.idRuta, '- ${ruta.etiqueta}'),
+                    for (final ruta in estado.rutas)
+                      _opcion(
+                        context,
+                        ruta,
+                        seleccionada: ruta.idRuta == estado.ruta?.idRuta,
+                      ),
                   ],
                 ),
               ),
             const Divider(height: 1, color: WebColors.borde),
             Padding(
               padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  FilledButton(
-                    onPressed: _elegida == null
-                        ? null
-                        : () {
-                            final ruta = estado.rutas
-                                .firstWhere((r) => r.idRuta == _elegida);
-                            Navigator.of(context).pop(ruta);
-                          },
-                    child: const Text('Seleccionar'),
+              child: SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: WebColors.textoSuave,
+                    side: const BorderSide(color: WebColors.borde),
                   ),
-                  const SizedBox(width: 8),
-                  OutlinedButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: WebColors.textoSuave,
-                      side: const BorderSide(color: WebColors.borde),
-                    ),
-                    child: const Text('Cerrar'),
-                  ),
-                ],
+                  child: const Text('Cerrar'),
+                ),
               ),
             ),
           ],
@@ -423,29 +418,32 @@ class _DialogoSeleccionRutaState extends State<_DialogoSeleccionRuta> {
     );
   }
 
-  Widget _opcion(int? id, String etiqueta) {
-    final seleccionado = _elegida == id;
+  Widget _opcion(BuildContext context, Ruta ruta, {required bool seleccionada}) {
     return InkWell(
-      onTap: () => setState(() => _elegida = id),
-      child: Padding(
+      // Un solo toque: aplica la ruta y cierra el modal.
+      onTap: () => Navigator.of(context).pop(ruta),
+      child: Container(
+        color: seleccionada ? WebColors.panelClaro : Colors.transparent,
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
         child: Row(
           children: [
             Icon(
-              seleccionado ? Icons.check : Icons.check_box_outline_blank,
+              seleccionada ? Icons.radio_button_checked : Icons.radio_button_unchecked,
               size: 18,
-              color: seleccionado ? WebColors.seleccion : WebColors.textoTenue,
+              color: seleccionada ? WebColors.seleccion : WebColors.textoTenue,
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                etiqueta,
+                '- ${ruta.etiqueta}',
                 style: TextStyle(
-                  color: seleccionado ? WebColors.texto : WebColors.textoSuave,
+                  color: seleccionada ? WebColors.texto : WebColors.textoSuave,
                   fontSize: 14,
+                  fontWeight: seleccionada ? FontWeight.w600 : FontWeight.normal,
                 ),
               ),
             ),
+            const Icon(Icons.chevron_right, size: 18, color: WebColors.textoTenue),
           ],
         ),
       ),

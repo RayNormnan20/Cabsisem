@@ -19,6 +19,9 @@ class ClienteResource extends JsonResource
             'telefono' => $this->telefono,
             'direccion' => $this->direccion,
             'nombre_negocio' => $this->nombre_negocio,
+            'activo' => (bool) $this->activo,
+            'foto1_url' => $this->foto1_url,
+            'foto2_url' => $this->foto2_url,
         ];
     }
 }

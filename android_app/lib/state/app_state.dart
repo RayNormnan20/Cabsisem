@@ -225,6 +225,11 @@ class AppState extends ChangeNotifier {
       catalogo = _catalogos.local();
       rutas = await _rutas.descargarRutas();
       await _rutas.descargarCreditos(actual.idRuta);
+      try {
+        await _rutas.descargarClientes(actual.idRuta);
+      } catch (_) {
+        // Los clientes no bloquean la descarga previa de creditos/abonos.
+      }
       await _abonos.descargarDeRuta(actual.idRuta);
       final ahora = DateTime.now().toIso8601String();
       await prefs.setUltimaDescarga(ahora);
@@ -339,6 +344,21 @@ class AppState extends ChangeNotifier {
   Future<Credito?> creditoPorId(int idCredito) => _rutas.creditoPorId(idCredito);
 
   Future<Cliente?> clientePorId(int idCliente) => _rutas.clientePorId(idCliente);
+
+  /// Clientes de la ruta actual (seccion Clientes).
+  Future<List<Cliente>> clientesDeRuta() async {
+    final actual = ruta;
+    if (actual == null) return const [];
+    return _rutas.clientesDeRuta(actual.idRuta);
+  }
+
+  /// Vuelve a pedir al servidor los clientes de la ruta actual.
+  Future<void> recargarClientes() async {
+    final actual = ruta;
+    if (actual == null) return;
+    await _rutas.descargarClientes(actual.idRuta);
+    _notificar();
+  }
 
   Future<List<Abono>> abonos({int? idCredito, String? texto}) async {
     final actual = ruta;

@@ -17,12 +17,12 @@ class EstadoSyncChip extends StatelessWidget {
           : const Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.cloud_done_outlined, size: 14, color: Color(0xFF2E7D32)),
+                Icon(Icons.cloud_done_outlined, size: 14, color: Color(0xFF0284C7)),
                 SizedBox(width: 4),
                 Text(
                   'Sincronizado',
                   style: TextStyle(
-                    color: Color(0xFF2E7D32),
+                    color: Color(0xFF0284C7),
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),

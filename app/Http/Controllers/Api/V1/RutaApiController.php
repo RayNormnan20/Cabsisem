@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\AbonoResource;
+use App\Http\Resources\Api\V1\ClienteResource;
 use App\Http\Resources\Api\V1\CreditoResource;
 use App\Http\Resources\Api\V1\RutaResource;
 use App\Models\Abonos;
+use App\Models\Clientes;
 use App\Models\Creditos;
 use App\Models\Ruta;
 use Illuminate\Http\Request;
@@ -39,6 +41,26 @@ class RutaApiController extends Controller
             'status' => 'success',
             'ruta' => new RutaResource(Ruta::findOrFail($idRuta)),
             'data' => CreditoResource::collection($creditos),
+            'generado_en' => now()->toIso8601String(),
+        ]);
+    }
+
+    /**
+     * Clientes de la ruta (seccion Clientes de la app).
+     */
+    public function clientes(Request $request, int $idRuta)
+    {
+        $this->autorizarRuta($request, $idRuta);
+
+        $clientes = Clientes::query()
+            ->where('id_ruta', $idRuta)
+            ->orderBy('nombre')
+            ->orderBy('apellido')
+            ->get();
+
+        return response()->json([
+            'status' => 'success',
+            'data' => ClienteResource::collection($clientes),
             'generado_en' => now()->toIso8601String(),
         ]);
     }

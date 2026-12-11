@@ -157,7 +157,7 @@ class _CreditosScreenState extends State<CreditosScreen> {
     return Card(
       child: ListTile(
         leading: CircleAvatar(
-          backgroundColor: credito.vencido ? const Color(0xFFC62828) : const Color(0xFF0B5D2E),
+          backgroundColor: credito.vencido ? const Color(0xFFC62828) : const Color(0xFF0284C7),
           child: Text(
             (credito.clienteNombre ?? '?').trim().isEmpty
                 ? '?'

@@ -168,7 +168,7 @@ class _AbonosScreenState extends State<AbonosScreen> {
         leading: CircleAvatar(
           backgroundColor: abono.esDevolucion
               ? const Color(0xFF6A1B9A)
-              : const Color(0xFF0B5D2E),
+              : const Color(0xFF0284C7),
           child: Icon(
             abono.esDevolucion ? Icons.undo : Icons.attach_money,
             color: Colors.white,
