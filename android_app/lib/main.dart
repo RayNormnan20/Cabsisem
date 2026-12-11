@@ -2,9 +2,8 @@ import 'package:flutter/material.dart';
 
 import 'core/config/app_config.dart';
 import 'core/theme/app_theme.dart';
-import 'screens/creditos_screen.dart';
+import 'screens/home_shell.dart';
 import 'screens/login_screen.dart';
-import 'screens/rutas_screen.dart';
 import 'state/app_scope.dart';
 import 'state/app_state.dart';
 
@@ -51,7 +50,8 @@ class _CabsisemAppState extends State<CabsisemApp> {
   }
 }
 
-/// Elige la pantalla segun el estado: login, seleccion de ruta o creditos.
+/// Elige la pantalla segun el estado: login o el contenedor con el menu
+/// lateral (que abre el modal de ruta si aun no hay ninguna elegida).
 class _Raiz extends StatelessWidget {
   const _Raiz();
 
@@ -67,9 +67,6 @@ class _Raiz extends StatelessWidget {
     if (!estado.autenticado) {
       return const LoginScreen();
     }
-    if (estado.ruta == null) {
-      return const RutasScreen();
-    }
-    return const CreditosScreen();
+    return const HomeShell();
   }
 }

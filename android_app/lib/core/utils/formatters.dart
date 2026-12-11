@@ -10,8 +10,15 @@ class Moneda {
     decimalDigits: 2,
   );
 
+  /// Mismo formato que la web (number_format: miles con punto, decimales con
+  /// coma). Ejemplo: "S/ 70.907,21".
+  static final NumberFormat _web = NumberFormat('#,##0.00', 'de_DE');
+
   /// Formatea un numero como "S/ 1,234.50". Acepta null.
   static String formatear(num? valor) => _formato.format(valor ?? 0);
+
+  /// Formato identico al del escritorio web: "S/ 70.907,21".
+  static String web(num? valor) => 'S/ ${_web.format(valor ?? 0)}';
 
   /// Texto plano solo con los dos decimales ("1234.50").
   static String plano(num? valor) => (valor ?? 0).toStringAsFixed(2);

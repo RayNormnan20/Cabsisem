@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\AbonoApiController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CatalogoApiController;
+use App\Http\Controllers\Api\V1\DashboardApiController;
 use App\Http\Controllers\Api\V1\RutaApiController;
 use App\Http\Controllers\Api\V1\SyncController;
 use Illuminate\Http\Request;
@@ -231,6 +232,9 @@ Route::prefix('v1')->group(function () {
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/me', [AuthController::class, 'me']);
         Route::post('/logout', [AuthController::class, 'logout']);
+
+        // Metricas del escritorio (dashboard) filtradas por ruta
+        Route::get('/dashboard', [DashboardApiController::class, 'index']);
 
         // Catalogos para selects offline
         Route::get('/catalogos', [CatalogoApiController::class, 'index']);

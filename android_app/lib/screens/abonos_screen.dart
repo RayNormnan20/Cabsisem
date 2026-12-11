@@ -81,6 +81,9 @@ class _AbonosScreenState extends State<AbonosScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final usuario = AppScope.of(context).usuario;
+    final puedeCrear = usuario == null || usuario.permisos.isEmpty || usuario.puede('Crear Abonos');
+
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -88,11 +91,13 @@ class _AbonosScreenState extends State<AbonosScreen> {
           overflow: TextOverflow.ellipsis,
         ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _nuevo,
-        icon: const Icon(Icons.add),
-        label: const Text('Nuevo abono'),
-      ),
+      floatingActionButton: puedeCrear
+          ? FloatingActionButton.extended(
+              onPressed: _nuevo,
+              icon: const Icon(Icons.add),
+              label: const Text('Nuevo abono'),
+            )
+          : null,
       body: _cargando
           ? const Center(child: CircularProgressIndicator())
           : Column(
@@ -153,6 +158,11 @@ class _AbonosScreenState extends State<AbonosScreen> {
   }
 
   Widget _fila(Abono abono) {
+    final usuario = AppScope.of(context).usuario;
+    final sinPermisos = usuario == null || usuario.permisos.isEmpty;
+    final puedeEditar = sinPermisos || usuario.puede('Actualizar Abonos');
+    final puedeEliminar = sinPermisos || usuario.puede('Eliminar Abonos');
+
     return Card(
       child: ListTile(
         leading: CircleAvatar(
@@ -185,16 +195,18 @@ class _AbonosScreenState extends State<AbonosScreen> {
           ],
         ),
         isThreeLine: true,
-        trailing: PopupMenuButton<String>(
-          onSelected: (valor) {
-            if (valor == 'editar') _editar(abono);
-            if (valor == 'eliminar') _eliminar(abono);
-          },
-          itemBuilder: (_) => const [
-            PopupMenuItem(value: 'editar', child: Text('Editar')),
-            PopupMenuItem(value: 'eliminar', child: Text('Eliminar')),
-          ],
-        ),
+        trailing: (puedeEditar || puedeEliminar)
+            ? PopupMenuButton<String>(
+                onSelected: (valor) {
+                  if (valor == 'editar') _editar(abono);
+                  if (valor == 'eliminar') _eliminar(abono);
+                },
+                itemBuilder: (_) => [
+                  if (puedeEditar) const PopupMenuItem(value: 'editar', child: Text('Editar')),
+                  if (puedeEliminar) const PopupMenuItem(value: 'eliminar', child: Text('Eliminar')),
+                ],
+              )
+            : null,
       ),
     );
   }

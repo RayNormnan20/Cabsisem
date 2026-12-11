@@ -12,12 +12,15 @@ import '../core/storage/preferences.dart';
 import '../core/storage/token_store.dart';
 import '../models/abono.dart';
 import '../models/catalogo.dart';
+import '../models/cliente.dart';
 import '../models/credito.dart';
+import '../models/dashboard.dart';
 import '../models/ruta.dart';
 import '../models/usuario.dart';
 import '../repositories/abono_repository.dart';
 import '../repositories/auth_repository.dart';
 import '../repositories/catalogo_repository.dart';
+import '../repositories/dashboard_repository.dart';
 import '../repositories/ruta_repository.dart';
 
 /// Estado global de la app: sesion, ruta seleccionada, catalogos y la
@@ -31,16 +34,19 @@ class AppState extends ChangeNotifier {
   late RutaRepository _rutas;
   late AbonoRepository _abonos;
   late CatalogoRepository _catalogos;
+  late DashboardRepository _dashboard;
   late SyncService _sync;
 
   Usuario? usuario;
   List<Ruta> rutas = const [];
   Ruta? ruta;
   Catalogo catalogo = Catalogo.vacio;
+  Dashboard? dashboard;
 
   bool iniciando = true;
   bool descargando = false;
   bool sincronizando = false;
+  bool cargandoDashboard = false;
   int pendientes = 0;
   String? avisoSync;
 
@@ -60,6 +66,7 @@ class AppState extends ChangeNotifier {
     _rutas = RutaRepository(api);
     _abonos = AbonoRepository(api);
     _catalogos = CatalogoRepository(api, prefs);
+    _dashboard = DashboardRepository(api);
     _sync = SyncService(api: api, abonos: _abonos, rutas: _rutas, prefs: prefs);
 
     catalogo = _catalogos.local();
@@ -100,6 +107,7 @@ class AppState extends ChangeNotifier {
 
     if (autenticado && ruta != null && enLinea) {
       unawaited(sincronizar());
+      unawaited(cargarDashboard());
     }
   }
 
@@ -113,6 +121,7 @@ class AppState extends ChangeNotifier {
     await _rutas.guardarRutas(sesion.rutas);
     await prefs.setUsuarioJson(jsonEncode(sesion.usuario.toJson()));
     ruta = null;
+    dashboard = null;
     await prefs.limpiarRuta();
     pendientes = await _abonos.contarPendientes();
     _notificar();
@@ -132,6 +141,7 @@ class AppState extends ChangeNotifier {
     usuario = null;
     rutas = const [];
     ruta = null;
+    dashboard = null;
     pendientes = 0;
     avisoSync = null;
     _notificar();
@@ -154,9 +164,34 @@ class AppState extends ChangeNotifier {
 
   Future<void> seleccionarRuta(Ruta nueva, {bool descargarDatos = true}) async {
     ruta = nueva;
+    dashboard = null;
     await prefs.setRuta(nueva.idRuta, nueva.etiqueta);
     _notificar();
     if (descargarDatos) await descargar();
+    unawaited(cargarDashboard());
+  }
+
+  /// Pide al servidor las metricas del escritorio para la ruta actual.
+  Future<void> cargarDashboard() async {
+    final actual = ruta;
+    if (actual == null || cargandoDashboard) return;
+
+    cargandoDashboard = true;
+    _notificar();
+    try {
+      dashboard = await _dashboard.cargar(actual.idRuta);
+    } on ApiException catch (error) {
+      if (error.noAutorizado) {
+        await _sesionExpirada();
+        return;
+      }
+      // Sin conexion se conserva el ultimo dashboard descargado.
+    } catch (_) {
+      // Se mantiene el dashboard anterior.
+    } finally {
+      cargandoDashboard = false;
+      _notificar();
+    }
   }
 
   /// Vuelve a pedir al servidor las rutas asignadas al usuario.
@@ -302,6 +337,8 @@ class AppState extends ChangeNotifier {
   }
 
   Future<Credito?> creditoPorId(int idCredito) => _rutas.creditoPorId(idCredito);
+
+  Future<Cliente?> clientePorId(int idCliente) => _rutas.clientePorId(idCliente);
 
   Future<List<Abono>> abonos({int? idCredito, String? texto}) async {
     final actual = ruta;

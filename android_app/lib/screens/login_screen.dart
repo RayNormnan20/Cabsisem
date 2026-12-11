@@ -289,67 +289,43 @@ class _LoginScreenState extends State<LoginScreen> {
     return Scaffold(
       backgroundColor: _bg,
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 360),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    decoration: BoxDecoration(
-                      color: _panel,
-                      borderRadius: BorderRadius.circular(12),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x59000000),
-                          blurRadius: 36,
-                          offset: Offset(0, 16),
-                        ),
-                      ],
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [_pantalla(), _teclado()],
-                    ),
-                  ),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: IconButton(
-                      tooltip: 'Servidor: ${estado.baseUrl}',
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const AjustesScreen()),
-                      ),
-                      icon: const Icon(Icons.settings, size: 18, color: Color(0x59E5EEF5)),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+        child: Column(
+          children: [
+            // Area de pantalla (crece para ocupar el resto de la altura).
+            Expanded(flex: 2, child: _pantalla(estado.baseUrl)),
+            // Teclado a pantalla completa.
+            Expanded(flex: 3, child: _teclado()),
+          ],
         ),
       ),
     );
   }
 
-  Widget _pantalla() {
+  Widget _pantalla(String baseUrl) {
     final mostrar = _paso == 1
         ? (_valor.isEmpty ? '\u00A0' : _valor.replaceAll('*', 'x'))
         : (_clave.isEmpty ? '\u00A0' : '*' * _clave.length);
 
-    return Container(
-      constraints: const BoxConstraints(minHeight: 140),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 32),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Align(
+            alignment: Alignment.topRight,
+            child: IconButton(
+              tooltip: 'Servidor: $baseUrl',
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const AjustesScreen()),
+              ),
+              icon: const Icon(Icons.settings, size: 18, color: Color(0x59E5EEF5)),
+            ),
+          ),
+          const Spacer(),
           Text(
             _etiqueta,
             style: TextStyle(
-              fontSize: _etiqueta.isEmpty ? 13 : 22,
+              fontSize: _etiqueta.isEmpty ? 15 : 24,
               fontWeight: _etiqueta.isEmpty ? FontWeight.normal : FontWeight.w600,
               color: _etiqueta.isEmpty ? _muted : _text,
             ),
@@ -358,10 +334,11 @@ class _LoginScreenState extends State<LoginScreen> {
           Text(
             mostrar,
             textAlign: TextAlign.right,
-            style: const TextStyle(fontSize: 28, color: _text),
+            style: const TextStyle(fontSize: 40, color: _text),
           ),
-          const SizedBox(height: 10),
-          Text(_error, style: const TextStyle(fontSize: 12, color: _rojo)),
+          const SizedBox(height: 8),
+          Text(_error, style: const TextStyle(fontSize: 13, color: _rojo)),
+          const SizedBox(height: 8),
         ],
       ),
     );
@@ -371,40 +348,49 @@ class _LoginScreenState extends State<LoginScreen> {
     return ColoredBox(
       color: _gridBg,
       child: Column(
-        mainAxisSize: MainAxisSize.min,
         children: [
-          _fila([
-            _boton('C', _limpiar, operador: true),
-            _boton('⌫', _borrar, operador: true),
-            _boton('.', _punto, operador: true),
-            _boton('/', () => _operador('/'), operador: true),
-          ]),
+          Expanded(
+            child: _fila([
+              _boton('C', _limpiar, operador: true),
+              _boton('⌫', _borrar, operador: true),
+              _boton('.', _punto, operador: true),
+              _boton('/', () => _operador('/'), operador: true),
+            ]),
+          ),
           const SizedBox(height: 1),
-          _fila([
-            _boton('7', () => _digito('7')),
-            _boton('8', () => _digito('8')),
-            _boton('9', () => _digito('9')),
-            _boton('x', () => _operador('*'), operador: true),
-          ]),
+          Expanded(
+            child: _fila([
+              _boton('7', () => _digito('7')),
+              _boton('8', () => _digito('8')),
+              _boton('9', () => _digito('9')),
+              _boton('x', () => _operador('*'), operador: true),
+            ]),
+          ),
           const SizedBox(height: 1),
-          _fila([
-            _boton('4', () => _digito('4')),
-            _boton('5', () => _digito('5')),
-            _boton('6', () => _digito('6')),
-            _boton('−', () => _operador('-'), operador: true),
-          ]),
+          Expanded(
+            child: _fila([
+              _boton('4', () => _digito('4')),
+              _boton('5', () => _digito('5')),
+              _boton('6', () => _digito('6')),
+              _boton('−', () => _operador('-'), operador: true),
+            ]),
+          ),
           const SizedBox(height: 1),
-          _fila([
-            _boton('1', () => _digito('1')),
-            _boton('2', () => _digito('2')),
-            _boton('3', () => _digito('3')),
-            _boton('+', () => _operador('+'), operador: true),
-          ]),
+          Expanded(
+            child: _fila([
+              _boton('1', () => _digito('1')),
+              _boton('2', () => _digito('2')),
+              _boton('3', () => _digito('3')),
+              _boton('+', () => _operador('+'), operador: true),
+            ]),
+          ),
           const SizedBox(height: 1),
-          _fila([
-            _boton('0', () => _digito('0'), flex: 2),
-            _boton('=', _igual, flex: 2, igual: true),
-          ]),
+          Expanded(
+            child: _fila([
+              _boton('0', () => _digito('0'), flex: 2),
+              _boton('=', _igual, flex: 2, igual: true),
+            ]),
+          ),
         ],
       ),
     );
@@ -416,7 +402,7 @@ class _LoginScreenState extends State<LoginScreen> {
       if (i > 0) hijos.add(const SizedBox(width: 1));
       hijos.add(botones[i]);
     }
-    return SizedBox(height: 62, child: Row(children: hijos));
+    return Row(children: hijos);
   }
 
   Widget _boton(

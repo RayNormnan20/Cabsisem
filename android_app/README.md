@@ -28,3 +28,8 @@ flutter build apk --release
 - Debug (para pruebas rápidas):
 
 flutter build apk --debug
+
+
+
+
+$env:FLUTTER_ROOT='C:\flutter'; $env:PUB_CACHE="$env:LOCALAPPDATA\Pub\Cache"; & 'C:\flutter\bin\cache\dart-sdk\bin\dart.exe' 'C:\flutter\bin\cache\flutter_tools.snapshot' build apk --release
