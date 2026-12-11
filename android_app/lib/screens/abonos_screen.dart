@@ -1,0 +1,201 @@
+import 'package:flutter/material.dart';
+
+import '../core/utils/formatters.dart';
+import '../models/abono.dart';
+import '../models/credito.dart';
+import '../state/app_scope.dart';
+import '../widgets/estado_sync_chip.dart';
+import 'abono_form_screen.dart';
+
+/// Historial de abonos de un credito, con opciones de crear, editar y eliminar.
+class AbonosScreen extends StatefulWidget {
+  const AbonosScreen({super.key, required this.credito});
+
+  final Credito credito;
+
+  @override
+  State<AbonosScreen> createState() => _AbonosScreenState();
+}
+
+class _AbonosScreenState extends State<AbonosScreen> {
+  late Credito _credito = widget.credito;
+  List<Abono> _abonos = const [];
+  bool _cargando = true;
+  bool _primero = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_primero) {
+      _primero = false;
+      _cargar();
+    }
+  }
+
+  Future<void> _cargar() async {
+    final estado = AppScope.of(context);
+    final credito = await estado.creditoPorId(widget.credito.idCredito);
+    final abonos = await estado.abonos(idCredito: widget.credito.idCredito);
+    if (!mounted) return;
+    setState(() {
+      _credito = credito ?? widget.credito;
+      _abonos = abonos;
+      _cargando = false;
+    });
+  }
+
+  Future<void> _nuevo() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => AbonoFormScreen(credito: _credito)),
+    );
+    if (mounted) await _cargar();
+  }
+
+  Future<void> _editar(Abono abono) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => AbonoFormScreen(credito: _credito, abono: abono)),
+    );
+    if (mounted) await _cargar();
+  }
+
+  Future<void> _eliminar(Abono abono) async {
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Eliminar abono'),
+        content: Text(
+          'Se eliminara el abono de ${Moneda.formatear(abono.montoAbono)}'
+          '${abono.pendiente ? ' (aun no sincronizado)' : ''}. ¿Continuar?',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Eliminar')),
+        ],
+      ),
+    );
+    if (confirmar != true || !mounted) return;
+
+    await AppScope.of(context).eliminarAbono(abono);
+    if (mounted) await _cargar();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          _credito.clienteNombre ?? 'Credito #${_credito.idCredito}',
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _nuevo,
+        icon: const Icon(Icons.add),
+        label: const Text('Nuevo abono'),
+      ),
+      body: _cargando
+          ? const Center(child: CircularProgressIndicator())
+          : Column(
+              children: [
+                _encabezado(),
+                const Divider(height: 1),
+                Expanded(
+                  child: _abonos.isEmpty
+                      ? const Center(child: Text('Aun no hay abonos registrados.'))
+                      : RefreshIndicator(
+                          onRefresh: _cargar,
+                          child: ListView.builder(
+                            padding: const EdgeInsets.only(bottom: 90),
+                            itemCount: _abonos.length,
+                            itemBuilder: (context, indice) => _fila(_abonos[indice]),
+                          ),
+                        ),
+                ),
+              ],
+            ),
+    );
+  }
+
+  Widget _encabezado() {
+    return Container(
+      width: double.infinity,
+      color: Colors.white,
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Saldo actual', style: TextStyle(color: Colors.black54, fontSize: 12)),
+              Text(
+                Moneda.formatear(_credito.saldoActual),
+                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+              ),
+            ],
+          ),
+          const Spacer(),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text('Credito: ${Moneda.plano(_credito.valorCredito)}',
+                  style: const TextStyle(fontSize: 12, color: Colors.black54)),
+              if (_credito.valorCuota > 0)
+                Text('Cuota: ${Moneda.plano(_credito.valorCuota)}',
+                    style: const TextStyle(fontSize: 12, color: Colors.black54)),
+              if (_credito.fechaVencimiento != null)
+                Text('Vence: ${Fechas.fecha(_credito.fechaVencimiento)}',
+                    style: const TextStyle(fontSize: 12, color: Colors.black54)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _fila(Abono abono) {
+    return Card(
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: abono.esDevolucion
+              ? const Color(0xFF6A1B9A)
+              : const Color(0xFF0B5D2E),
+          child: Icon(
+            abono.esDevolucion ? Icons.undo : Icons.attach_money,
+            color: Colors.white,
+            size: 20,
+          ),
+        ),
+        title: Text(
+          Moneda.formatear(abono.montoAbono),
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('${abono.metodoPago} • ${Fechas.fechaHora(abono.fechaPago?.toIso8601String())}'),
+            if (abono.observaciones != null && abono.observaciones!.isNotEmpty)
+              Text(abono.observaciones!, maxLines: 1, overflow: TextOverflow.ellipsis),
+            if (abono.conError && abono.errorSync != null)
+              Text(
+                abono.errorSync!,
+                style: const TextStyle(color: Color(0xFFC62828), fontSize: 12),
+              ),
+            const SizedBox(height: 4),
+            EstadoSyncChip(abono: abono),
+          ],
+        ),
+        isThreeLine: true,
+        trailing: PopupMenuButton<String>(
+          onSelected: (valor) {
+            if (valor == 'editar') _editar(abono);
+            if (valor == 'eliminar') _eliminar(abono);
+          },
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: 'editar', child: Text('Editar')),
+            PopupMenuItem(value: 'eliminar', child: Text('Eliminar')),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -1,0 +1,44 @@
+/// Configuracion global de la app.
+///
+/// Toda la comunicacion con el servidor pasa por [Endpoints]; si cambia la
+/// version de la API solo hay que tocar este archivo.
+class AppConfig {
+  AppConfig._();
+
+  static const String appName = 'Cabsisem';
+
+  /// URL base de la API v1. Se puede cambiar desde la pantalla de Ajustes.
+  /// Nota: 10.0.2.2 equivale al localhost de la PC cuando se usa el emulador.
+  /// 
+  ///   static const String defaultBaseUrl = 'https://kassisem.tech/api/v1';
+  static const String defaultBaseUrl = 'http://10.0.2.2:8000/api/v1';
+
+  static const Duration timeout = Duration(seconds: 20);
+  static const Duration timeoutSubida = Duration(seconds: 60);
+
+  /// La foto del comprobante se reduce antes de guardarla/enviarla.
+  static const int maxAnchoImagen = 1280;
+  static const int calidadImagen = 70;
+}
+
+/// Rutas de la API v1 (relativas a la URL base).
+class Endpoints {
+  Endpoints._();
+
+  static const String login = '/login';
+  static const String loginCheck = '/login/check';
+  static const String me = '/me';
+  static const String logout = '/logout';
+
+  static const String catalogos = '/catalogos';
+  static const String rutas = '/rutas';
+
+  static String creditosDeRuta(int idRuta) => '/rutas/$idRuta/creditos';
+  static String abonosDeRuta(int idRuta) => '/rutas/$idRuta/abonos';
+
+  static const String abonos = '/abonos';
+  static String abono(int idAbono) => '/abonos/$idAbono';
+
+  static const String syncPush = '/sync/push';
+  static const String syncPull = '/sync/pull';
+}

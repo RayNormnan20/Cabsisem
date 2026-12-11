@@ -1,0 +1,135 @@
+import 'package:path/path.dart' as p;
+import 'package:sqflite/sqflite.dart';
+
+/// Base de datos local (SQLite).
+///
+/// Es la fuente de verdad mientras el dispositivo trabaja sin senal: la app
+/// lee y escribe aqui, y luego [SyncService] reconcilia con el servidor.
+class AppDatabase {
+  AppDatabase._();
+
+  static Database? _db;
+
+  static Future<Database> get instancia async {
+    if (_db != null) return _db!;
+    final ruta = p.join(await getDatabasesPath(), 'cabsisem.db');
+    _db = await openDatabase(ruta, version: 1, onCreate: _crearEsquema);
+    return _db!;
+  }
+
+  static Future<void> _crearEsquema(Database db, int version) async {
+    // Rutas asignadas al usuario.
+    await db.execute('''
+      CREATE TABLE rutas (
+        id_ruta INTEGER PRIMARY KEY,
+        nombre TEXT,
+        codigo TEXT,
+        nombre_completo TEXT,
+        activa INTEGER NOT NULL DEFAULT 1,
+        cerrada INTEGER NOT NULL DEFAULT 0,
+        id_oficina INTEGER
+      )
+    ''');
+
+    // Clientes descargados (los que tienen credito activo en la ruta).
+    await db.execute('''
+      CREATE TABLE clientes (
+        id_cliente INTEGER PRIMARY KEY,
+        id_ruta INTEGER,
+        numero_documento TEXT,
+        nombre TEXT,
+        apellido TEXT,
+        nombre_completo TEXT,
+        celular TEXT,
+        telefono TEXT,
+        direccion TEXT,
+        nombre_negocio TEXT
+      )
+    ''');
+
+    // Creditos activos con su saldo para poder abonar sin conexion.
+    await db.execute('''
+      CREATE TABLE creditos (
+        id_credito INTEGER PRIMARY KEY,
+        id_cliente INTEGER,
+        id_ruta INTEGER,
+        valor_credito REAL NOT NULL DEFAULT 0,
+        porcentaje_interes REAL NOT NULL DEFAULT 0,
+        saldo_actual REAL NOT NULL DEFAULT 0,
+        valor_cuota REAL NOT NULL DEFAULT 0,
+        numero_cuotas INTEGER,
+        forma_pago TEXT,
+        fecha_credito TEXT,
+        fecha_vencimiento TEXT,
+        fecha_proximo_pago TEXT,
+        segundo_recorrido INTEGER NOT NULL DEFAULT 0,
+        es_adicional INTEGER NOT NULL DEFAULT 0,
+        cliente_nombre TEXT
+      )
+    ''');
+
+    // Abonos: mezcla de los descargados del servidor y los creados sin senal.
+    await db.execute('''
+      CREATE TABLE abonos (
+        clave TEXT PRIMARY KEY,
+        client_uuid TEXT,
+        id_abono INTEGER,
+        id_credito INTEGER NOT NULL,
+        id_cliente INTEGER NOT NULL,
+        id_ruta INTEGER NOT NULL,
+        id_usuario INTEGER,
+        fecha_pago TEXT,
+        monto_abono REAL NOT NULL DEFAULT 0,
+        saldo_anterior REAL NOT NULL DEFAULT 0,
+        saldo_posterior REAL NOT NULL DEFAULT 0,
+        observaciones TEXT,
+        es_devolucion INTEGER NOT NULL DEFAULT 0,
+        conceptos_json TEXT,
+        estado_sync TEXT NOT NULL DEFAULT 'sincronizado',
+        error_sync TEXT,
+        cliente_nombre TEXT,
+        created_at TEXT,
+        updated_at TEXT
+      )
+    ''');
+
+    // Cola de operaciones pendientes de enviar al servidor.
+    await db.execute('''
+      CREATE TABLE outbox (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        clave TEXT NOT NULL,
+        tipo TEXT NOT NULL,
+        payload TEXT NOT NULL,
+        intentos INTEGER NOT NULL DEFAULT 0,
+        error_mensaje TEXT,
+        created_at TEXT
+      )
+    ''');
+
+    // Valores auxiliares (ultima sincronizacion, etc.).
+    await db.execute('''
+      CREATE TABLE app_meta (
+        clave TEXT PRIMARY KEY,
+        valor TEXT
+      )
+    ''');
+
+    await db.execute('CREATE INDEX idx_abonos_ruta ON abonos (id_ruta, fecha_pago)');
+    await db.execute('CREATE INDEX idx_abonos_credito ON abonos (id_credito)');
+    await db.execute('CREATE INDEX idx_abonos_estado ON abonos (estado_sync)');
+    await db.execute('CREATE INDEX idx_creditos_ruta ON creditos (id_ruta)');
+    await db.execute('CREATE INDEX idx_clientes_ruta ON clientes (id_ruta)');
+    await db.execute('CREATE INDEX idx_outbox_clave ON outbox (clave)');
+  }
+
+  /// Elimina todos los datos locales (se usa al cerrar sesion).
+  static Future<void> vaciar() async {
+    final db = await instancia;
+    await db.delete('abonos');
+    await db.delete('creditos');
+    await db.delete('clientes');
+    await db.delete('rutas');
+    await db.delete('outbox');
+    await db.delete('app_meta');
+  }
+}

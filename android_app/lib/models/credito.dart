@@ -1,0 +1,120 @@
+import 'cliente.dart';
+
+/// Credito del cliente. Se guarda localmente para poder calcular los abonos
+/// sin conexion (saldo anterior, saldo posterior, etc.).
+class Credito {
+  const Credito({
+    required this.idCredito,
+    required this.idCliente,
+    required this.idRuta,
+    this.valorCredito = 0,
+    this.porcentajeInteres = 0,
+    this.saldoActual = 0,
+    this.valorCuota = 0,
+    this.numeroCuotas,
+    this.formaPago,
+    this.fechaCredito,
+    this.fechaVencimiento,
+    this.fechaProximoPago,
+    this.segundoRecorrido = false,
+    this.esAdicional = false,
+    this.clienteNombre,
+  });
+
+  final int idCredito;
+  final int idCliente;
+  final int idRuta;
+  final double valorCredito;
+  final double porcentajeInteres;
+  final double saldoActual;
+  final double valorCuota;
+  final int? numeroCuotas;
+  final String? formaPago;
+  final String? fechaCredito;
+  final String? fechaVencimiento;
+  final String? fechaProximoPago;
+  final bool segundoRecorrido;
+  final bool esAdicional;
+
+  /// Nombre del cliente repetido aqui para listar sin hacer join.
+  final String? clienteNombre;
+
+  bool get activo => saldoActual > 0;
+  bool get vencido {
+    final vencimiento = fechaVencimiento;
+    if (vencimiento == null) return false;
+    final fecha = DateTime.tryParse(vencimiento);
+    if (fecha == null) return false;
+    return fecha.isBefore(DateTime.now());
+  }
+
+  int get diasVencidos {
+    final fecha = DateTime.tryParse(fechaVencimiento ?? '');
+    if (fecha == null) return 0;
+    final hoy = DateTime.now();
+    final dias = DateTime(hoy.year, hoy.month, hoy.day)
+        .difference(DateTime(fecha.year, fecha.month, fecha.day))
+        .inDays;
+    return dias > 0 ? dias : 0;
+  }
+
+  factory Credito.fromJson(Map<dynamic, dynamic> json) {
+    final clienteJson = json['cliente'];
+    Cliente? cliente;
+    if (clienteJson is Map) cliente = Cliente.fromJson(clienteJson);
+
+    return Credito(
+      idCredito: (json['id_credito'] as num).toInt(),
+      idCliente: (json['id_cliente'] as num).toInt(),
+      idRuta: (json['id_ruta'] as num).toInt(),
+      valorCredito: (json['valor_credito'] as num?)?.toDouble() ?? 0,
+      porcentajeInteres: (json['porcentaje_interes'] as num?)?.toDouble() ?? 0,
+      saldoActual: (json['saldo_actual'] as num?)?.toDouble() ?? 0,
+      valorCuota: (json['valor_cuota'] as num?)?.toDouble() ?? 0,
+      numeroCuotas: (json['numero_cuotas'] as num?)?.toInt(),
+      formaPago: json['forma_pago'] as String?,
+      fechaCredito: json['fecha_credito'] as String?,
+      fechaVencimiento: json['fecha_vencimiento'] as String?,
+      fechaProximoPago: json['fecha_proximo_pago'] as String?,
+      segundoRecorrido: json['segundo_recorrido'] == true || json['segundo_recorrido'] == 1,
+      esAdicional: json['es_adicional'] == true || json['es_adicional'] == 1,
+      clienteNombre: cliente?.etiqueta,
+    );
+  }
+
+  factory Credito.fromDb(Map<String, Object?> map) => Credito(
+        idCredito: (map['id_credito'] as num).toInt(),
+        idCliente: (map['id_cliente'] as num).toInt(),
+        idRuta: (map['id_ruta'] as num).toInt(),
+        valorCredito: (map['valor_credito'] as num?)?.toDouble() ?? 0,
+        porcentajeInteres: (map['porcentaje_interes'] as num?)?.toDouble() ?? 0,
+        saldoActual: (map['saldo_actual'] as num?)?.toDouble() ?? 0,
+        valorCuota: (map['valor_cuota'] as num?)?.toDouble() ?? 0,
+        numeroCuotas: (map['numero_cuotas'] as num?)?.toInt(),
+        formaPago: map['forma_pago'] as String?,
+        fechaCredito: map['fecha_credito'] as String?,
+        fechaVencimiento: map['fecha_vencimiento'] as String?,
+        fechaProximoPago: map['fecha_proximo_pago'] as String?,
+        segundoRecorrido: (map['segundo_recorrido'] as num?)?.toInt() == 1,
+        esAdicional: (map['es_adicional'] as num?)?.toInt() == 1,
+        clienteNombre: map['cliente_nombre'] as String?,
+      );
+
+  Map<String, Object?> toDb() => {
+        'id_credito': idCredito,
+        'id_cliente': idCliente,
+        'id_ruta': idRuta,
+        'valor_credito': valorCredito,
+        'porcentaje_interes': porcentajeInteres,
+        'saldo_actual': saldoActual,
+        'valor_cuota': valorCuota,
+        'numero_cuotas': numeroCuotas,
+        'forma_pago': formaPago,
+        'fecha_credito': fechaCredito,
+        'fecha_vencimiento': fechaVencimiento,
+        'fecha_proximo_pago': fechaProximoPago,
+        'segundo_recorrido': segundoRecorrido ? 1 : 0,
+        'es_adicional': esAdicional ? 1 : 0,
+        'cliente_nombre': clienteNombre,
+      };
+}

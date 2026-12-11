@@ -1,0 +1,29 @@
+<?php
+
+namespace App\Http\Resources\Api\V1;
+
+use Illuminate\Http\Resources\Json\JsonResource;
+
+class CreditoResource extends JsonResource
+{
+    public function toArray($request): array
+    {
+        return [
+            'id_credito' => $this->id_credito,
+            'id_cliente' => (int) $this->id_cliente,
+            'id_ruta' => (int) $this->id_ruta,
+            'valor_credito' => (float) $this->valor_credito,
+            'porcentaje_interes' => (float) $this->porcentaje_interes,
+            'saldo_actual' => (float) $this->saldo_actual,
+            'valor_cuota' => (float) $this->valor_cuota,
+            'numero_cuotas' => $this->numero_cuotas === null ? null : (int) $this->numero_cuotas,
+            'forma_pago' => $this->forma_pago,
+            'fecha_credito' => optional($this->fecha_credito)->format('Y-m-d'),
+            'fecha_vencimiento' => optional($this->fecha_vencimiento)->format('Y-m-d'),
+            'fecha_proximo_pago' => optional($this->fecha_proximo_pago)->format('Y-m-d'),
+            'segundo_recorrido' => (bool) $this->segundo_recorrido,
+            'es_adicional' => (bool) $this->es_adicional,
+            'cliente' => new ClienteResource($this->whenLoaded('cliente')),
+        ];
+    }
+}

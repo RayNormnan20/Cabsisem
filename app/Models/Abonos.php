@@ -20,6 +20,7 @@ class Abonos extends Model
     protected $primaryKey = 'id_abono';
 
     protected $fillable = [
+        'client_uuid',
         'id_credito',
         'id_cliente',
         'id_ruta',

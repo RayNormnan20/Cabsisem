@@ -1,0 +1,151 @@
+import 'package:sqflite/sqflite.dart';
+
+import '../core/config/app_config.dart';
+import '../core/db/app_database.dart';
+import '../core/network/api_client.dart';
+import '../models/cliente.dart';
+import '../models/credito.dart';
+import '../models/ruta.dart';
+
+/// Rutas, clientes y creditos: descarga desde la API y consulta local.
+class RutaRepository {
+  RutaRepository(this._api);
+
+  final ApiClient _api;
+
+  /// Descarga las rutas asignadas al usuario.
+  Future<List<Ruta>> descargarRutas() async {
+    final respuesta = await _api.get(Endpoints.rutas);
+    final lista = (respuesta as Map)['data'] as List;
+
+    final rutas = lista.whereType<Map>().map((e) => Ruta.fromJson(e)).toList();
+    await guardarRutas(rutas);
+    return rutas;
+  }
+
+  /// Guarda localmente las rutas recibidas (login o descarga).
+  Future<void> guardarRutas(List<Ruta> rutas) async {
+    final db = await AppDatabase.instancia;
+    final lote = db.batch();
+    for (final ruta in rutas) {
+      lote.insert('rutas', ruta.toDb(), conflictAlgorithm: ConflictAlgorithm.replace);
+    }
+    await lote.commit(noResult: true);
+  }
+
+  /// Aplica los creditos llegados por la sincronizacion incremental.
+  /// Devuelve los ids afectados para recalcular su saldo con los pendientes.
+  Future<List<int>> guardarDesdePull(List<dynamic> creditosJson) async {
+    final db = await AppDatabase.instancia;
+    final afectados = <int>[];
+    final lote = db.batch();
+
+    for (final item in creditosJson.whereType<Map>()) {
+      final credito = Credito.fromJson(item);
+      final clienteJson = item['cliente'];
+      if (clienteJson is Map) {
+        lote.insert(
+          'clientes',
+          Cliente.fromJson(clienteJson).toDb(),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+      lote.insert(
+        'creditos',
+        credito.toDb(),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+      afectados.add(credito.idCredito);
+    }
+
+    await lote.commit(noResult: true);
+    return afectados;
+  }
+
+  /// Descarga los creditos activos de la ruta junto con sus clientes.
+  ///
+  /// Es la "descarga previa" que permite registrar abonos sin conexion.
+  Future<void> descargarCreditos(int idRuta) async {
+    final respuesta = await _api.get(Endpoints.creditosDeRuta(idRuta));
+    final lista = (respuesta as Map)['data'] as List;
+
+    final db = await AppDatabase.instancia;
+    final lote = db.batch();
+    lote.delete('clientes', where: 'id_ruta = ?', whereArgs: [idRuta]);
+    lote.delete('creditos', where: 'id_ruta = ?', whereArgs: [idRuta]);
+
+    for (final item in lista.whereType<Map>()) {
+      final credito = Credito.fromJson(item);
+      final clienteJson = item['cliente'];
+      if (clienteJson is Map) {
+        lote.insert(
+          'clientes',
+          Cliente.fromJson(clienteJson).toDb(),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+      lote.insert(
+        'creditos',
+        credito.toDb(),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    }
+
+    await lote.commit(noResult: true);
+  }
+
+  Future<List<Ruta>> rutasLocales() async {
+    final db = await AppDatabase.instancia;
+    final filas = await db.query('rutas', orderBy: 'nombre');
+    return filas.map(Ruta.fromDb).toList();
+  }
+
+  Future<Ruta?> rutaLocal(int idRuta) async {
+    final db = await AppDatabase.instancia;
+    final filas = await db.query('rutas', where: 'id_ruta = ?', whereArgs: [idRuta], limit: 1);
+    return filas.isEmpty ? null : Ruta.fromDb(filas.first);
+  }
+
+  Future<List<Credito>> creditosDeRuta(int idRuta) async {
+    final db = await AppDatabase.instancia;
+    final filas = await db.query(
+      'creditos',
+      where: 'id_ruta = ?',
+      whereArgs: [idRuta],
+      orderBy: 'cliente_nombre COLLATE NOCASE',
+    );
+    return filas.map(Credito.fromDb).toList();
+  }
+
+  Future<Credito?> creditoPorId(int idCredito) async {
+    final db = await AppDatabase.instancia;
+    final filas = await db.query(
+      'creditos',
+      where: 'id_credito = ?',
+      whereArgs: [idCredito],
+      limit: 1,
+    );
+    return filas.isEmpty ? null : Credito.fromDb(filas.first);
+  }
+
+  Future<Cliente?> clientePorId(int idCliente) async {
+    final db = await AppDatabase.instancia;
+    final filas = await db.query(
+      'clientes',
+      where: 'id_cliente = ?',
+      whereArgs: [idCliente],
+      limit: 1,
+    );
+    return filas.isEmpty ? null : Cliente.fromDb(filas.first);
+  }
+
+  /// Actualiza el saldo local de un credito (lo usan los abonos offline).
+  Future<void> guardarSaldo(DatabaseExecutor db, int idCredito, double saldo) async {
+    await db.update(
+      'creditos',
+      {'saldo_actual': saldo},
+      where: 'id_credito = ?',
+      whereArgs: [idCredito],
+    );
+  }
+}

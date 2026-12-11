@@ -1,5 +1,10 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AbonoApiController;
+use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\CatalogoApiController;
+use App\Http\Controllers\Api\V1\RutaApiController;
+use App\Http\Controllers\Api\V1\SyncController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Cache;
@@ -208,4 +213,42 @@ Route::post('/creditos/limpiar-cache', function () {
             'message' => $e->getMessage()
         ], 500);
     }
+});
+
+/*
+|--------------------------------------------------------------------------
+| API v1 - App movil (cobradores)
+|--------------------------------------------------------------------------
+| Autenticacion por token Sanctum. La app descarga catalogos y creditos de
+| la ruta para operar sin conexion y luego sincroniza su cola de abonos.
+*/
+
+Route::prefix('v1')->group(function () {
+    // Autenticacion
+    Route::post('/login', [AuthController::class, 'login']);
+    Route::post('/login/check', [AuthController::class, 'checkLogin']);
+
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::get('/me', [AuthController::class, 'me']);
+        Route::post('/logout', [AuthController::class, 'logout']);
+
+        // Catalogos para selects offline
+        Route::get('/catalogos', [CatalogoApiController::class, 'index']);
+
+        // Rutas del cobrador y descarga de datos para trabajar offline
+        Route::get('/rutas', [RutaApiController::class, 'index']);
+        Route::get('/rutas/{idRuta}/creditos', [RutaApiController::class, 'creditos']);
+        Route::get('/rutas/{idRuta}/abonos', [RutaApiController::class, 'abonos']);
+
+        // CRUD de abonos
+        Route::get('/abonos', [AbonoApiController::class, 'index']);
+        Route::post('/abonos', [AbonoApiController::class, 'store']);
+        Route::get('/abonos/{idAbono}', [AbonoApiController::class, 'show']);
+        Route::put('/abonos/{idAbono}', [AbonoApiController::class, 'update']);
+        Route::delete('/abonos/{idAbono}', [AbonoApiController::class, 'destroy']);
+
+        // Sincronizacion de la cola offline
+        Route::post('/sync/push', [SyncController::class, 'push']);
+        Route::get('/sync/pull', [SyncController::class, 'pull']);
+    });
 });

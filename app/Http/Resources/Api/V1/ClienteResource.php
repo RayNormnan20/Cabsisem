@@ -1,0 +1,24 @@
+<?php
+
+namespace App\Http\Resources\Api\V1;
+
+use Illuminate\Http\Resources\Json\JsonResource;
+
+class ClienteResource extends JsonResource
+{
+    public function toArray($request): array
+    {
+        return [
+            'id_cliente' => $this->id_cliente,
+            'id_ruta' => $this->id_ruta,
+            'numero_documento' => $this->numero_documento,
+            'nombre' => $this->nombre,
+            'apellido' => $this->apellido,
+            'nombre_completo' => $this->nombre_completo,
+            'celular' => $this->celular,
+            'telefono' => $this->telefono,
+            'direccion' => $this->direccion,
+            'nombre_negocio' => $this->nombre_negocio,
+        ];
+    }
+}
