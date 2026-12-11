@@ -72,9 +72,13 @@ class AppState extends ChangeNotifier {
     catalogo = _catalogos.local();
     await ConnectivityService.instancia.iniciar();
 
-    // Al recuperar la senal se intenta subir lo pendiente automaticamente.
+    // Al recuperar la senal se sube lo pendiente y se vuelven a pedir los
+    // datos del escritorio de la ruta seleccionada (esto cubre el arranque en
+    // el que la red aun no estaba lista al abrir la app).
     ConnectivityService.instancia.cambios.listen((enLinea) {
-      if (enLinea && autenticado) unawaited(sincronizar());
+      if (!enLinea || !autenticado) return;
+      unawaited(sincronizar());
+      if (ruta != null) unawaited(cargarDashboard());
     });
 
     final token = await TokenStore.leer();
@@ -105,9 +109,12 @@ class AppState extends ChangeNotifier {
     iniciando = false;
     _notificar();
 
-    if (autenticado && ruta != null && enLinea) {
-      unawaited(sincronizar());
+    // Al arrancar, con sesion y ruta, se piden los datos del escritorio. No se
+    // condiciona a enLinea porque ese estado puede venir aun sin resolver: la
+    // llamada falla de forma controlada y, al recuperar senal, se reintenta.
+    if (autenticado && ruta != null) {
       unawaited(cargarDashboard());
+      if (enLinea) unawaited(sincronizar());
     }
   }
 

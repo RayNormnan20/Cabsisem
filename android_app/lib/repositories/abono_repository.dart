@@ -48,20 +48,39 @@ class AbonoRepository {
   final ApiClient _api;
   static const Uuid _uuid = Uuid();
 
+  /// Tamano de pagina que se le pide a la API de abonos (tope del backend).
+  static const int _abonosPorPagina = 1000;
+
   // ---------------------------------------------------------------------------
   // Descarga desde el servidor
   // ---------------------------------------------------------------------------
 
-  /// Descarga los abonos de la ruta. Sin [since] reemplaza el histórico local.
+  /// Descarga los abonos de la ruta recorriendo todas las paginas de la API.
+  ///
+  /// La API entrega el historial por paginas para no agotar su memoria; aqui
+  /// se recorren todas y, sin [since], se reemplaza el historico local.
   Future<List<Abono>> descargarDeRuta(int idRuta, {String? since}) async {
-    final respuesta = await _api.get(
-      Endpoints.abonosDeRuta(idRuta),
-      query: {if (since != null && since.isNotEmpty) 'since': since},
-    );
+    final abonos = <Abono>[];
+    var pagina = 1;
+    var ultimaPagina = 1;
 
-    final lista = (respuesta as Map)['data'] as List;
-    final abonos =
-        lista.whereType<Map>().map((e) => Abono.desdeApi(e)).toList();
+    do {
+      final respuesta = await _api.get(
+        Endpoints.abonosDeRuta(idRuta),
+        query: {
+          if (since != null && since.isNotEmpty) 'since': since,
+          'page': pagina,
+          'per_page': _abonosPorPagina,
+        },
+      );
+
+      final mapa = respuesta as Map;
+      final lista = mapa['data'] as List? ?? const [];
+      abonos.addAll(lista.whereType<Map>().map(Abono.desdeApi));
+
+      ultimaPagina = (mapa['last_page'] as num?)?.toInt() ?? 1;
+      pagina++;
+    } while (pagina <= ultimaPagina);
 
     final db = await AppDatabase.instancia;
     await db.transaction((txn) async {

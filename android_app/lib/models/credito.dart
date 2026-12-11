@@ -72,7 +72,7 @@ class Credito {
       saldoActual: (json['saldo_actual'] as num?)?.toDouble() ?? 0,
       valorCuota: (json['valor_cuota'] as num?)?.toDouble() ?? 0,
       numeroCuotas: (json['numero_cuotas'] as num?)?.toInt(),
-      formaPago: json['forma_pago'] as String?,
+      formaPago: json['forma_pago']?.toString(),
       fechaCredito: json['fecha_credito'] as String?,
       fechaVencimiento: json['fecha_vencimiento'] as String?,
       fechaProximoPago: json['fecha_proximo_pago'] as String?,

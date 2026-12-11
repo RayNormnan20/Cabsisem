@@ -75,30 +75,55 @@ class SyncController extends Controller
 
     /**
      * Descarga incremental: abonos y creditos modificados desde "since".
+     *
+     * Los abonos se entregan paginados para no agotar la memoria del servidor
+     * en la primera sincronizacion (sin "since"). Los creditos, que son mucho
+     * menos, viajan solo en la primera pagina.
      */
     public function pull(Request $request)
     {
         $since = $request->query('since');
         $idRuta = $request->query('ruta_id');
+        $porPagina = $this->porPagina($request);
+        $pagina = max((int) $request->query('page', 1), 1);
 
-        $abonos = Abonos::query()
+        $abonosQuery = Abonos::query()
             ->when($since, fn ($query) => $query->where('updated_at', '>', $since))
-            ->when($idRuta, fn ($query) => $query->where('id_ruta', $idRuta))
+            ->when($idRuta, fn ($query) => $query->where('id_ruta', $idRuta));
+
+        $totalAbonos = (clone $abonosQuery)->count();
+
+        $abonos = $abonosQuery
             ->with('conceptosabonos')
+            ->orderBy('id_abono')
+            ->forPage($pagina, $porPagina)
             ->get();
 
-        $creditos = Creditos::query()
-            ->when($since, fn ($query) => $query->where('updated_at', '>', $since))
-            ->when($idRuta, fn ($query) => $query->where('id_ruta', $idRuta))
-            ->with('cliente')
-            ->get();
+        $creditos = [];
+        if ($pagina === 1) {
+            $creditos = Creditos::query()
+                ->when($since, fn ($query) => $query->where('updated_at', '>', $since))
+                ->when($idRuta, fn ($query) => $query->where('id_ruta', $idRuta))
+                ->with('cliente')
+                ->get();
+        }
 
         return response()->json([
             'status' => 'success',
             'server_time' => now()->toIso8601String(),
             'abonos' => AbonoResource::collection($abonos),
+            'abonos_page' => $pagina,
+            'abonos_per_page' => $porPagina,
+            'abonos_total' => $totalAbonos,
+            'abonos_last_page' => max((int) ceil($totalAbonos / $porPagina), 1),
             'creditos' => CreditoResource::collection($creditos),
         ]);
+    }
+
+    /** Tamano de pagina pedido por el cliente (500 por defecto, tope 1000). */
+    private function porPagina(Request $request): int
+    {
+        return max(min((int) $request->query('per_page', 500), 1000), 1);
     }
 
     /**

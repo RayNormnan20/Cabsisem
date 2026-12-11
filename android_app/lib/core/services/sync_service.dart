@@ -156,32 +156,48 @@ class SyncService {
     if (idRuta == null) return 0;
 
     final since = _prefs.ultimoPull;
-    final respuesta = await _api.get(
-      Endpoints.syncPull,
-      query: {
-        'ruta_id': idRuta,
-        if (since != null && since.isNotEmpty) 'since': since,
-      },
-    );
+    var pagina = 1;
+    var ultimaPagina = 1;
+    var recibidos = 0;
+    String? serverTime;
 
-    final mapa = respuesta as Map;
-    final abonos = mapa['abonos'] as List? ?? const [];
-    final creditos = mapa['creditos'] as List? ?? const [];
+    // La API entrega los abonos paginados: se recorren todas las paginas.
+    // El cursor (ultimoPull) solo avanza cuando terminaron todas, para no
+    // saltarse cambios si una pagina intermedia falla.
+    do {
+      final respuesta = await _api.get(
+        Endpoints.syncPull,
+        query: {
+          'ruta_id': idRuta,
+          if (since != null && since.isNotEmpty) 'since': since,
+          'page': pagina,
+          'per_page': 1000,
+        },
+      );
 
-    for (final fila in abonos.whereType<Map>()) {
-      await _abonos.upsertDesdeApi(Abono.desdeApi(fila));
-    }
+      final mapa = respuesta as Map;
+      final abonos = mapa['abonos'] as List? ?? const [];
+      final creditos = mapa['creditos'] as List? ?? const [];
 
-    final afectados = await _rutas.guardarDesdePull(creditos);
-    for (final idCredito in afectados) {
-      await _abonos.reaplicarPendientesEnSaldo(idCredito);
-    }
+      for (final fila in abonos.whereType<Map>()) {
+        await _abonos.upsertDesdeApi(Abono.desdeApi(fila));
+      }
+      recibidos += abonos.length;
 
-    final serverTime = mapa['server_time'] as String?;
+      final afectados = await _rutas.guardarDesdePull(creditos);
+      for (final idCredito in afectados) {
+        await _abonos.reaplicarPendientesEnSaldo(idCredito);
+      }
+
+      serverTime ??= mapa['server_time'] as String?;
+      ultimaPagina = (mapa['abonos_last_page'] as num?)?.toInt() ?? 1;
+      pagina++;
+    } while (pagina <= ultimaPagina);
+
     if (serverTime != null && serverTime.isNotEmpty) {
       await _prefs.setUltimoPull(serverTime);
     }
 
-    return abonos.length;
+    return recibidos;
   }
 }

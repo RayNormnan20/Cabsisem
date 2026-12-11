@@ -66,11 +66,18 @@ class RutaApiController extends Controller
     }
 
     /**
-     * Historial de abonos de la ruta. Con ?since= se obtiene solo lo cambiado.
+     * Historial de abonos de la ruta, paginado.
+     *
+     * Se pagina a proposito: una ruta grande puede tener miles de abonos con
+     * sus conceptos y serializarlos todos de golpe agota la memoria del
+     * servidor (HTTP 500). Con ?since= se obtiene solo lo cambiado.
      */
     public function abonos(Request $request, int $idRuta)
     {
         $this->autorizarRuta($request, $idRuta);
+
+        $porPagina = $this->porPagina($request);
+        $pagina = max((int) $request->query('page', 1), 1);
 
         $query = Abonos::query()
             ->where('id_ruta', $idRuta)
@@ -84,9 +91,21 @@ class RutaApiController extends Controller
             $query->where('id_cliente', $idCliente);
         }
 
+        $total = (clone $query)->count();
+
+        $abonos = $query
+            ->orderByDesc('fecha_pago')
+            ->orderByDesc('id_abono')
+            ->forPage($pagina, $porPagina)
+            ->get();
+
         return response()->json([
             'status' => 'success',
-            'data' => AbonoResource::collection($query->orderByDesc('fecha_pago')->get()),
+            'data' => AbonoResource::collection($abonos),
+            'page' => $pagina,
+            'per_page' => $porPagina,
+            'total' => $total,
+            'last_page' => max((int) ceil($total / $porPagina), 1),
             'generado_en' => now()->toIso8601String(),
         ]);
     }
@@ -96,5 +115,11 @@ class RutaApiController extends Controller
         $tieneAcceso = $request->user()->rutas()->where('ruta.id_ruta', $idRuta)->exists();
 
         abort_unless($tieneAcceso, 403, 'No tiene acceso a esta ruta.');
+    }
+
+    /** Tamano de pagina pedido por el cliente (500 por defecto, tope 1000). */
+    private function porPagina(Request $request): int
+    {
+        return max(min((int) $request->query('per_page', 500), 1000), 1);
     }
 }

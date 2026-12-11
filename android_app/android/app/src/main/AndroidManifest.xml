@@ -7,6 +7,12 @@
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:usesCleartextTraffic="true">
+        <!-- Desactiva el renderizador Impeller: en varios emuladores (Android
+             14+) provoca una pantalla negra aunque la app se dibuje. Al usar
+             Skia la interfaz se muestra correctamente en emulador y telefono. -->
+        <meta-data
+            android:name="io.flutter.embedding.android.EnableImpeller"
+            android:value="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
