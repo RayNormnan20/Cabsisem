@@ -19,6 +19,9 @@ class Credito {
     this.fechaProximoPago,
     this.segundoRecorrido = false,
     this.esAdicional = false,
+    this.diasPlazo,
+    this.usuarioCreador,
+    this.entrega,
     this.clienteNombre,
   });
 
@@ -37,6 +40,15 @@ class Credito {
   final String? fechaProximoPago;
   final bool segundoRecorrido;
   final bool esAdicional;
+
+  /// Dias de plazo del credito (fila "Tipo" del resumen movil: "N días").
+  final int? diasPlazo;
+
+  /// Nombre del usuario que creo el credito (fila "Usuario").
+  final String? usuarioCreador;
+
+  /// Detalle de lo entregado ("Efectivo: S/ 20,000.00", ...). Fila "Entrega".
+  final String? entrega;
 
   /// Nombre del cliente repetido aqui para listar sin hacer join.
   final String? clienteNombre;
@@ -81,6 +93,9 @@ class Credito {
       fechaProximoPago: json['fecha_proximo_pago'] as String?,
       segundoRecorrido: json['segundo_recorrido'] == true || json['segundo_recorrido'] == 1,
       esAdicional: json['es_adicional'] == true || json['es_adicional'] == 1,
+      diasPlazo: (json['dias_plazo'] as num?)?.toInt(),
+      usuarioCreador: json['usuario_creador']?.toString(),
+      entrega: json['entrega']?.toString(),
       clienteNombre: cliente?.etiqueta,
     );
   }
@@ -101,6 +116,9 @@ class Credito {
         fechaProximoPago: map['fecha_proximo_pago'] as String?,
         segundoRecorrido: (map['segundo_recorrido'] as num?)?.toInt() == 1,
         esAdicional: (map['es_adicional'] as num?)?.toInt() == 1,
+        diasPlazo: (map['dias_plazo'] as num?)?.toInt(),
+        usuarioCreador: map['usuario_creador'] as String?,
+        entrega: map['entrega'] as String?,
         clienteNombre: map['cliente_nombre'] as String?,
       );
 
@@ -120,6 +138,9 @@ class Credito {
         'fecha_proximo_pago': fechaProximoPago,
         'segundo_recorrido': segundoRecorrido ? 1 : 0,
         'es_adicional': esAdicional ? 1 : 0,
+        'dias_plazo': diasPlazo,
+        'usuario_creador': usuarioCreador,
+        'entrega': entrega,
         'cliente_nombre': clienteNombre,
       };
 }

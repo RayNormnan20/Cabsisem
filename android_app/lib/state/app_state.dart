@@ -254,12 +254,14 @@ class AppState extends ChangeNotifier {
     _cargarDashboardLocal(nueva.idRuta);
     await prefs.setRuta(nueva.idRuta, nueva.etiqueta);
 
-    // Se esperan los datos de la ruta nueva (creditos, clientes y abonos)
-    // para que las pantallas queden con la informacion correcta sin que el
-    // usuario tenga que pulsar sincronizar a mano.
-    if (descargarDatos) await _sincronizarInicial(nueva.idRuta);
+    // Local-first: se avisa enseguida a las pantallas para que recarguen del
+    // sqlite local, sin esperar a la red.
+    _notificar();
 
-    await _cargarDashboard(nueva.idRuta);
+    // La descarga/sincronizacion de la ruta nueva y el escritorio corren en
+    // segundo plano (avisaran por su cuenta al terminar).
+    if (descargarDatos) unawaited(_sincronizarInicial(nueva.idRuta));
+    unawaited(_cargarDashboard(nueva.idRuta));
   }
 
   /// Pide al servidor las metricas del escritorio para la ruta actual.

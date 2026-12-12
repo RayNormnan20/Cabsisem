@@ -15,7 +15,7 @@ class AppDatabase {
     final ruta = p.join(await getDatabasesPath(), 'cabsisem.db');
     _db = await openDatabase(
       ruta,
-      version: 3,
+      version: 4,
       onCreate: _crearEsquema,
       onUpgrade: _migrar,
     );
@@ -37,6 +37,14 @@ class AppDatabase {
       await db.execute('ALTER TABLE creditos ADD COLUMN descuento_aplicado REAL NOT NULL DEFAULT 0');
       await db.execute('ALTER TABLE abonos ADD COLUMN segunda_fecha TEXT');
       await db.execute('ALTER TABLE abonos ADD COLUMN id_yape_cliente INTEGER');
+    }
+
+    // v4: datos extra del credito que muestra el resumen movil del web
+    // (Tipo "N días", Usuario creador y Entrega).
+    if (anterior < 4) {
+      await db.execute('ALTER TABLE creditos ADD COLUMN dias_plazo INTEGER');
+      await db.execute('ALTER TABLE creditos ADD COLUMN usuario_creador TEXT');
+      await db.execute('ALTER TABLE creditos ADD COLUMN entrega TEXT');
     }
   }
 
@@ -91,6 +99,9 @@ class AppDatabase {
         fecha_proximo_pago TEXT,
         segundo_recorrido INTEGER NOT NULL DEFAULT 0,
         es_adicional INTEGER NOT NULL DEFAULT 0,
+        dias_plazo INTEGER,
+        usuario_creador TEXT,
+        entrega TEXT,
         cliente_nombre TEXT
       )
     ''');

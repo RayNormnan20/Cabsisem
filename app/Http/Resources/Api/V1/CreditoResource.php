@@ -24,6 +24,12 @@ class CreditoResource extends JsonResource
             'fecha_proximo_pago' => optional($this->fecha_proximo_pago)->format('Y-m-d'),
             'segundo_recorrido' => (bool) $this->segundo_recorrido,
             'es_adicional' => (bool) $this->es_adicional,
+            // Datos extra que el resumen movil del web muestra (Tipo/Usuario/Entrega).
+            'dias_plazo' => $this->dias_plazo === null ? null : (int) $this->dias_plazo,
+            'usuario_creador' => $this->whenLoaded('usuarioCreador', fn () => $this->usuarioCreador?->name),
+            'entrega' => $this->whenLoaded('conceptosCredito', fn () => $this->conceptosCredito
+                ->map(fn ($c) => "{$c->tipo_concepto}: S/ ".number_format((float) $c->monto, 2))
+                ->join(' | ')),
             'cliente' => new ClienteResource($this->whenLoaded('cliente')),
         ];
     }

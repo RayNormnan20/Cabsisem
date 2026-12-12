@@ -39,6 +39,7 @@ class PanelPagoAbono extends StatefulWidget {
     this.abono,
     this.onGuardado,
     this.onVerHistorial,
+    this.onVerCreditos,
   });
 
   final Credito credito;
@@ -51,6 +52,9 @@ class PanelPagoAbono extends StatefulWidget {
 
   /// Se llama al pulsar "Historial".
   final Future<void> Function()? onVerHistorial;
+
+  /// Se llama al pulsar el boton "Créditos" (tercer boton de la fila).
+  final VoidCallback? onVerCreditos;
 
   @override
   State<PanelPagoAbono> createState() => _PanelPagoAbonoState();
@@ -102,18 +106,24 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
 
   Cliente? _cliente;
   List<Abono> _abonos = const [];
-  bool _resumenListo = false;
   bool _resumenExpandido = false;
 
   bool _primero = true;
   bool _guardando = false;
   String? _error;
 
+  /// El aviso naranja de "sin creditos activos" se puede cerrar como en el web.
+  bool _avisoCreditosCerrado = false;
+
   bool get _esEdicion => widget.abono != null;
 
   /// El panel tambien se muestra sin cliente elegido (igual que la web): en ese
   /// caso se usa un credito "vacio" (id 0) y todo queda con valores en blanco.
-  bool get _sinCliente => widget.credito.idCredito == 0;
+  bool get _sinCliente => widget.credito.idCliente == 0;
+
+  /// Hay cliente elegido pero NO tiene credito activo (por eso sale en rojo en
+  /// el selector). Se avisa con la franja naranja, igual que el web.
+  bool get _sinCredito => widget.credito.idCliente > 0 && widget.credito.idCredito == 0;
 
   @override
   void initState() {
@@ -165,18 +175,18 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
 
   Future<void> _cargarResumen() async {
     // Sin cliente no hay nada que consultar: se muestra en blanco al instante.
-    if (_sinCliente) {
-      _resumenListo = true;
-      return;
-    }
+    if (_sinCliente) return;
     final estado = AppScope.of(context);
+    // Aunque el cliente no tenga credito activo se carga su ficha (direccion
+    // en la tarjeta de pago) y, si tiene credito, tambien sus abonos.
     final cliente = await estado.clientePorId(widget.credito.idCliente);
-    final abonos = await estado.abonos(idCredito: widget.credito.idCredito);
+    final abonos = widget.credito.idCredito == 0
+        ? const <Abono>[]
+        : await estado.abonos(idCredito: widget.credito.idCredito);
     if (!mounted) return;
     setState(() {
       _cliente = cliente;
       _abonos = abonos;
-      _resumenListo = true;
     });
   }
 
@@ -184,8 +194,13 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
   // Datos derivados para la tarjeta resumen
   // ---------------------------------------------------------------------------
 
-  String get _nombreCliente =>
-      _cliente?.nombreCompleto ?? widget.credito.clienteNombre ?? '---';
+  String get _nombreCliente {
+    // Sin cliente no hay nada que mostrar; con cliente se muestra su nombre
+    // aunque no tenga credito activo (asi se pinta en rojo en el resumen, igual
+    // que en el selector).
+    if (_sinCliente) return '---';
+    return _cliente?.etiqueta ?? widget.credito.clienteNombre ?? '---';
+  }
 
   /// `calculateDisplayedSaldo()` del web: el saldo se recalcula a partir del
   /// monto con intereses menos el descuento aplicado y los abonos (sin contar
@@ -371,6 +386,13 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
     if (mounted) await _cargarResumen();
   }
 
+  /// `showMobileListadoCreditos()`: avisa al contenedor para que muestre el
+  /// listado de creditos del cliente.
+  void _abrirCreditos() {
+    if (_sinCliente) return;
+    widget.onVerCreditos?.call();
+  }
+
   /// `confirmToggleMobileSegundoRecorrido()`: modal de confirmacion y, al
   /// aceptar, guarda el segundo recorrido del credito en el servidor.
   Future<void> _confirmarSegundoRecorrido() async {
@@ -553,7 +575,41 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
         _tarjetaResumen(),
         _tarjetaPago(),
         _tarjetaComentarios(),
+        if (_sinCredito && !_avisoCreditosCerrado) _avisoSinCreditos(),
       ],
+    );
+  }
+
+  /// Franja naranja del web: "El cliente no tiene créditos activos".
+  Widget _avisoSinCreditos() {
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFFBEB),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFFCD34D)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.warning_amber_rounded, color: Color(0xFFB45309), size: 22),
+          const SizedBox(width: 8),
+          const Expanded(
+            child: Text(
+              'El cliente no tiene créditos activos',
+              style: TextStyle(
+                color: Color(0xFF92400E),
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          InkWell(
+            onTap: () => setState(() => _avisoCreditosCerrado = true),
+            child: const Icon(Icons.close, size: 18, color: Color(0xFFB45309)),
+          ),
+        ],
+      ),
     );
   }
 
@@ -605,9 +661,14 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
 
   Widget _tarjetaResumen() {
     final dias = _diasVencidos;
-    final colorNombre = dias <= 0
-        ? const Color(0xFF059669)
-        : (dias <= 5 ? const Color(0xFFEA580C) : const Color(0xFFDC2626));
+    // Cuando el cliente no tiene credito activo el nombre sale en rojo (igual
+    // que el cliente en el selector); con credito, el color depende de los
+    // dias vencidos.
+    final colorNombre = _sinCredito
+        ? const Color(0xFFDC2626)
+        : (dias <= 0
+            ? const Color(0xFF059669)
+            : (dias <= 5 ? const Color(0xFFEA580C) : const Color(0xFFDC2626)));
 
     return _tarjeta(
       hijo: Column(
@@ -621,7 +682,7 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
                 children: [
                   Expanded(
                     child: Text(
-                      _resumenListo ? _nombreCliente : 'Cargando...',
+                      _nombreCliente,
                       style: TextStyle(
                         color: colorNombre,
                         fontSize: 18,
@@ -636,7 +697,7 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
           ),
           const SizedBox(height: 2),
           if (_resumenExpandido) ...[
-            _filaResumen('Dias de Plazo (Term)', '---'),
+            _filaResumen('Dias de Plazo (Term)', '${widget.credito.diasPlazo ?? 0}'),
             _filaResumen('Documento', _cliente?.numeroDocumento ?? '---'),
             _filaResumen(
               'Fecha Vencimiento',
@@ -659,10 +720,10 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
           _filaResumen('Abonos', _dinero(_sumaAbonos)),
           _filaResumen('Saldo', _dinero(_saldoWeb)),
           _filaResumen('Interes %', _porcentaje(widget.credito.porcentajeInteres)),
-          _filaResumen('Tipo', '---'),
-          _filaResumen('Usuario', '---'),
+          _filaResumen('Tipo', '${widget.credito.diasPlazo ?? 0} días'),
+          _filaResumen('Usuario', widget.credito.usuarioCreador ?? '---'),
           _filaResumen('Fecha', Fechas.fecha(widget.credito.fechaCredito)),
-          _filaResumen('Entrega', '---'),
+          _filaResumen('Entrega', widget.credito.entrega ?? 'S/ 0.00'),
         ],
       ),
     );
@@ -769,6 +830,8 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
               _botonHistorial(),
               const SizedBox(width: 8),
               Expanded(child: _botonPagar()),
+              const SizedBox(width: 8),
+              _botonCreditos(),
             ],
           ),
           const SizedBox(height: 12),
@@ -864,29 +927,42 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
     );
   }
 
-  Widget _botonHistorial() {
-    return Material(
-      borderRadius: BorderRadius.circular(6),
-      child: InkWell(
+  /// Boton cuadrado de la fila de acciones (Historial y Creditos), igual al
+  /// `.abono-phone-payment__history` del web. Se atenua cuando no hay cliente.
+  Widget _botonAccion({required IconData icono, required VoidCallback onTap}) {
+    final habilitado = !_sinCliente;
+    return Opacity(
+      opacity: habilitado ? 1 : 0.55,
+      child: Material(
         borderRadius: BorderRadius.circular(6),
-        onTap: _abrirHistorial,
-        child: Container(
-          width: 52,
-          height: 44,
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xFFF8FAFC), Color(0xFFEEF2F7)],
+        child: InkWell(
+          borderRadius: BorderRadius.circular(6),
+          onTap: habilitado ? onTap : null,
+          child: Container(
+            width: 52,
+            height: 44,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFFF8FAFC), Color(0xFFEEF2F7)],
+              ),
+              border: Border.all(color: const Color(0xFFD6DDE8)),
+              borderRadius: BorderRadius.circular(6),
             ),
-            border: Border.all(color: const Color(0xFFD6DDE8)),
-            borderRadius: BorderRadius.circular(6),
+            child: Icon(icono, size: 18, color: const Color(0xFF1D9BF0)),
           ),
-          child: const Icon(Icons.menu, size: 18, color: Color(0xFF1D9BF0)),
         ),
       ),
     );
   }
+
+  Widget _botonHistorial() =>
+      _botonAccion(icono: Icons.menu, onTap: _abrirHistorial);
+
+  /// Tercer boton de la fila: abre el listado de creditos (tab CREDITOS).
+  Widget _botonCreditos() =>
+      _botonAccion(icono: Icons.credit_card_outlined, onTap: _abrirCreditos);
 
   Widget _botonPagar() {
     return Material(

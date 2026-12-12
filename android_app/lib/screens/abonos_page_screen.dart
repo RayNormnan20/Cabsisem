@@ -354,6 +354,8 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
                     credito: _creditoSel ??
                         const Credito(idCredito: 0, idCliente: 0, idRuta: 0),
                     onGuardado: _trasRegistrar,
+                    // Tercer boton del panel: muestra el listado de creditos.
+                    onVerCreditos: () => setState(() => _tab = 'creditos'),
                   ),
                   _botonFiltroFecha(),
                   _cabeceraListado(),
@@ -376,6 +378,10 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
         : (_clientesPorId[seleccionado.idCliente]?.etiqueta ??
             seleccionado.clienteNombre ??
             'Cliente #${seleccionado.idCliente}');
+
+    // Cliente sin credito activo: se pinta en rojo igual que en el selector.
+    final sinCredito = seleccionado != null &&
+        !_creditos.any((c) => c.idCliente == seleccionado.idCliente);
 
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 5),
@@ -411,7 +417,9 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
                           nombre,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: seleccionado == null ? _labelColor : _valorColor,
+                            color: seleccionado == null
+                                ? _labelColor
+                                : (sinCredito ? const Color(0xFFB91C1C) : _valorColor),
                             fontSize: 14,
                             fontWeight: FontWeight.w700,
                           ),

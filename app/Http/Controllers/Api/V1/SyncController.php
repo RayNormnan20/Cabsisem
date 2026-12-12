@@ -105,7 +105,7 @@ class SyncController extends Controller
             $creditos = Creditos::query()
                 ->when($since, fn ($query) => $query->where('updated_at', '>', $since))
                 ->when($idRuta, fn ($query) => $query->where('id_ruta', $idRuta))
-                ->with('cliente')
+                ->with(['cliente', 'usuarioCreador', 'conceptosCredito'])
                 ->get();
         }
 
