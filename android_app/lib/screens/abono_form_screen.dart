@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import '../models/abono.dart';
 import '../models/credito.dart';
 import '../widgets/abono_pago_panel.dart';
+import '../widgets/boton_sync.dart';
+import '../widgets/chip_ruta.dart';
+import '../widgets/menu_lateral.dart';
 import 'abonos_screen.dart';
 
 /// Fondo claro de la vista responsive del web.
@@ -26,7 +29,13 @@ class AbonoFormScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: Text(abono == null ? 'Crear Abono' : 'Editar Abono'),
+        actions: const [
+          ChipRuta(),
+          SizedBox(width: 4),
+          BotonSync(),
+        ],
       ),
+      drawer: const MenuLateral(activo: 'abonos'),
       backgroundColor: _shellFondo,
       body: ListView(
         padding: const EdgeInsets.fromLTRB(8, 8, 8, 32),

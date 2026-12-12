@@ -4,12 +4,9 @@ import '../core/theme/web_colors.dart';
 import '../models/ruta.dart';
 import '../state/app_scope.dart';
 import '../state/app_state.dart';
-import '../widgets/boton_sync.dart';
 import '../widgets/dialogo_seleccion_ruta.dart';
-import 'abonos_page_screen.dart';
+import '../widgets/menu_lateral.dart';
 import 'ajustes_screen.dart';
-import 'clientes_screen.dart';
-import 'creditos_screen.dart';
 import 'dashboard_screen.dart';
 
 /// Contenedor principal tras iniciar sesion: menu lateral (drawer) igual al
@@ -22,7 +19,6 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
-  final _scaffoldKey = GlobalKey<ScaffoldState>();
   bool _dialogoRutaAbierto = false;
   bool _modalRutaMostrado = false;
 
@@ -54,30 +50,16 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
-  bool _puede(String permiso) {
-    final usuario = AppScope.of(context).usuario;
-    if (usuario == null || usuario.permisos.isEmpty) return true;
-    return usuario.puede(permiso);
-  }
-
-  void _cerrarDrawer() {
-    _scaffoldKey.currentState?.closeDrawer();
-  }
-
-  Future<void> _abrir(Widget pantalla) async {
-    _cerrarDrawer();
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => pantalla));
-  }
-
   @override
   Widget build(BuildContext context) {
     final estado = AppScope.of(context);
 
     return Scaffold(
-      key: _scaffoldKey,
       backgroundColor: WebColors.fondo,
       appBar: _appBar(estado),
-      drawer: _drawer(estado),
+      // Mismo menu lateral en todas las vistas; Flutter muestra solo el
+      // boton "espagueti" (☰) en la barra superior.
+      drawer: const MenuLateral(activo: 'escritorio'),
       body: Column(
         children: [
           // Aviso de sincronizacion (por ejemplo: "3 nuevo(s) desde el
@@ -173,191 +155,6 @@ class _HomeShellState extends State<HomeShell> {
           ),
         ),
       ],
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // Menu lateral
-  // ---------------------------------------------------------------------------
-
-  Widget _drawer(AppState estado) {
-    return Drawer(
-      backgroundColor: WebColors.fondo,
-      child: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 12, 20, 20),
-              child: Text(
-                'KASSISEM',
-                style: TextStyle(
-                  color: WebColors.texto,
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 1,
-                ),
-              ),
-            ),
-            _item(
-              icono: Icons.home_outlined,
-              titulo: 'Escritorio',
-              activo: true,
-              onTap: _cerrarDrawer,
-            ),
-            if (_puede('Listar Concepto Abonos'))
-              _item(
-                icono: Icons.inventory_2_outlined,
-                titulo: 'Conceptos de Abonos',
-                onTap: () => _abrir(const _Proximamente('Conceptos de Abonos')),
-              ),
-            const SizedBox(height: 8),
-            if (_puede('Listar Clientes') || _puede('Listar Creditos'))
-              _grupo('CRÉDITOS'),
-            if (_puede('Listar Clientes'))
-              _item(
-                icono: Icons.people_outline,
-                titulo: 'Clientes',
-                onTap: () => _abrir(const ClientesScreen()),
-              ),
-            if (_puede('Listar Creditos'))
-              _item(
-                icono: Icons.description_outlined,
-                titulo: 'Listar Créditos',
-                onTap: () => _abrir(const CreditosScreen()),
-              ),
-            const SizedBox(height: 8),
-            if (_puede('Listar Abonos') ||
-                _puede('Ver Creditos Vencidos') ||
-                _puede('Listar YapeClientes'))
-              _grupo('MOVIMIENTOS'),
-            if (_puede('Listar Abonos'))
-              _item(
-                icono: Icons.payments_outlined,
-                titulo: 'Abonos',
-                onTap: () => _abrir(const AbonosPageScreen()),
-              ),
-            if (_puede('Ver Creditos Vencidos'))
-              _item(
-                icono: Icons.error_outline,
-                titulo: 'Créditos vencidos',
-                onTap: () => _abrir(const _Proximamente('Créditos vencidos')),
-              ),
-            if (_puede('Listar YapeClientes'))
-              _item(
-                icono: Icons.account_balance_wallet_outlined,
-                titulo: 'Yapes del día',
-                onTap: () => _abrir(const _Proximamente('Yapes del día')),
-              ),
-            const SizedBox(height: 16),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: IconTheme(
-                data: IconThemeData(color: WebColors.textoSuave),
-                child: BotonSync(),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Text(
-                estado.usuario?.nombreVisible ?? '',
-                style: const TextStyle(color: WebColors.textoTenue, fontSize: 12),
-              ),
-            ),
-            TextButton.icon(
-              onPressed: () => AppScope.of(context).logout(),
-              icon: const Icon(Icons.logout, color: WebColors.textoTenue, size: 18),
-              label: const Text('Cerrar sesion', style: TextStyle(color: WebColors.textoTenue)),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _grupo(String titulo) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-      child: Row(
-        children: [
-          Text(
-            titulo,
-            style: const TextStyle(
-              color: WebColors.textoTenue,
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 0.5,
-            ),
-          ),
-          const Spacer(),
-          const Icon(Icons.keyboard_arrow_up, color: WebColors.textoTenue, size: 18),
-        ],
-      ),
-    );
-  }
-
-  Widget _item({
-    required IconData icono,
-    required String titulo,
-    required VoidCallback onTap,
-    bool activo = false,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-      child: Material(
-        color: activo ? WebColors.seleccion : Colors.transparent,
-        borderRadius: BorderRadius.circular(10),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(10),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-            child: Row(
-              children: [
-                Icon(icono, size: 20, color: activo ? Colors.white : WebColors.textoSuave),
-                const SizedBox(width: 14),
-                Text(
-                  titulo,
-                  style: TextStyle(
-                    color: activo ? Colors.white : WebColors.textoSuave,
-                    fontSize: 14,
-                    fontWeight: activo ? FontWeight.w600 : FontWeight.normal,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Pagina temporal para las secciones que aun no se replican en el movil.
-class _Proximamente extends StatelessWidget {
-  const _Proximamente(this.titulo);
-
-  final String titulo;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(titulo)),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.construction, size: 56, color: Colors.black26),
-              const SizedBox(height: 12),
-              Text('$titulo\nDisponible próximamente en la app.',
-                  textAlign: TextAlign.center),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

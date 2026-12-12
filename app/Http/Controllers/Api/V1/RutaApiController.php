@@ -12,6 +12,8 @@ use App\Models\Clientes;
 use App\Models\Creditos;
 use App\Models\Ruta;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Throwable;
 
 class RutaApiController extends Controller
 {
@@ -83,7 +85,7 @@ class RutaApiController extends Controller
             ->where('id_ruta', $idRuta)
             ->with('conceptosabonos');
 
-        if ($since = $request->query('since')) {
+        if ($since = $this->fecha($request->query('since'))) {
             $query->where('updated_at', '>=', $since);
         }
 
@@ -143,5 +145,22 @@ class RutaApiController extends Controller
     private function porPagina(Request $request): int
     {
         return max(min((int) $request->query('per_page', 500), 1000), 1);
+    }
+
+    /**
+     * Convierte el "since" (ISO 8601) a una fecha comparable con la columna
+     * datetime. Si no se puede interpretar se ignora (se devuelve todo).
+     */
+    private function fecha(?string $valor): ?Carbon
+    {
+        if ($valor === null || $valor === '') {
+            return null;
+        }
+
+        try {
+            return Carbon::parse($valor);
+        } catch (Throwable $excepcion) {
+            return null;
+        }
     }
 }

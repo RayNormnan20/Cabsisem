@@ -45,9 +45,12 @@ class SyncService {
   final RutaRepository _rutas;
   final Preferences _prefs;
 
-  Future<ResultadoSync> sincronizar({int? idRuta}) async {
+  Future<ResultadoSync> sincronizar({
+    int? idRuta,
+    bool reconciliar = false,
+  }) async {
     final envio = await _empujar();
-    final recibidos = await _traer(idRuta);
+    final recibidos = await _traer(idRuta, reconciliar: reconciliar);
 
     return ResultadoSync(
       enviados: envio.$1,
@@ -152,23 +155,30 @@ class SyncService {
   // Descarga incremental
   // ---------------------------------------------------------------------------
 
-  Future<int> _traer(int? idRuta) async {
+  /// Trae los cambios del servidor.
+  ///
+  /// Por defecto es un pull incremental: solo pide lo modificado desde el
+  /// ultimo pull de ESA ruta (rapido, sin recargar todo el historial). Cuando
+  /// [reconciliar] es `true` (sincronizacion manual) se pide el historial
+  /// completo para detectar tambien los abonos eliminados desde el web.
+  Future<int> _traer(int? idRuta, {required bool reconciliar}) async {
     if (idRuta == null) return 0;
+
+    // Sin marca previa (primera vez) tambien se baja completo: no se puede
+    // reconciliar a medias ni dejar la ruta incompleta.
+    final since = reconciliar ? null : _prefs.ultimoPullDeRuta(idRuta);
 
     var pagina = 1;
     var ultimaPagina = 1;
     String? serverTime;
     final todos = <Abono>[];
 
-    // Se recorre TODA la pagina de abonos de la ruta (no solo los cambiados):
-    // el servidor no informa de las eliminaciones hechas en el web, asi que la
-    // unica forma de borrarlas en el telefono al sincronizar es comparar el
-    // historial completo y quedarnos con lo que hoy existe en el servidor.
     do {
       final respuesta = await _api.get(
         Endpoints.syncPull,
         query: {
           'ruta_id': idRuta,
+          if (since != null && since.isNotEmpty) 'since': since,
           'page': pagina,
           'per_page': 1000,
         },
@@ -185,17 +195,24 @@ class SyncService {
         await _abonos.reaplicarPendientesEnSaldo(idCredito);
       }
 
+      // Se recuerda la PRIMERA hora del servidor: asi lo que cambie durante
+      // el recorrido de paginas se vuelve a pedir en el siguiente pull.
       serverTime ??= mapa['server_time'] as String?;
       ultimaPagina = (mapa['abonos_last_page'] as num?)?.toInt() ?? 1;
       pagina++;
     } while (pagina <= ultimaPagina);
 
-    // Guarda lo recibido y elimina los abonos que ya no existen en el servidor
-    // (por ejemplo, los borrados desde el web). Los pendientes se conservan.
-    final nuevos = await _abonos.reemplazarDeRuta(idRuta, todos);
+    // En modo completo se borran los abonos que ya no existen en el servidor
+    // (por ejemplo, los eliminados desde el web). En incremental solo se
+    // aplican los cambios. Los pendientes se conservan siempre.
+    final nuevos = await _abonos.reemplazarDeRuta(
+      idRuta,
+      todos,
+      reconciliar: since == null,
+    );
 
     if (serverTime != null && serverTime.isNotEmpty) {
-      await _prefs.setUltimoPull(serverTime);
+      await _prefs.setUltimoPullDeRuta(idRuta, serverTime);
     }
 
     return nuevos;

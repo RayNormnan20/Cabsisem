@@ -171,7 +171,7 @@ class AppState extends ChangeNotifier {
     final anteriorId = prefs.usuarioId;
     if (anteriorId != sesion.usuario.id) {
       await AppDatabase.vaciar();
-      await prefs.setUltimoPull('');
+      await prefs.limpiarPulls();
       await prefs.setUltimaDescarga('');
       await prefs.limpiarDashboard();
     }
@@ -345,10 +345,14 @@ class AppState extends ChangeNotifier {
       } catch (_) {
         // Los clientes no bloquean la descarga previa de creditos/abonos.
       }
-      await _abonos.descargarDeRuta(actual.idRuta);
+      final serverTime = await _abonos.descargarDeRuta(actual.idRuta);
       final ahora = DateTime.now().toIso8601String();
       await prefs.setUltimaDescarga(ahora);
-      await prefs.setUltimoPull(ahora);
+      // La marca del pull incremental se toma de la hora del SERVIDOR (no del
+      // telefono): con el reloj del equipo desfasado se saltarian abonos.
+      if (serverTime != null && serverTime.isNotEmpty) {
+        await prefs.setUltimoPullDeRuta(actual.idRuta, serverTime);
+      }
       await _reaplicarSaldoPendiente(actual.idRuta);
     } on ApiException catch (error) {
       _mostrarAviso(error.message);
@@ -370,7 +374,15 @@ class AppState extends ChangeNotifier {
   // Sincronizacion
   // ---------------------------------------------------------------------------
 
-  Future<void> sincronizar({bool silencioso = false}) async {
+  /// Sincroniza la cola local con el servidor.
+  ///
+  /// [reconciliar] `true` pide el historial completo para detectar tambien los
+  /// abonos eliminados desde el web (lo usa el boton de sincronizar a mano);
+  /// en `false` solo se piden los cambios (rapido, en segundo plano).
+  Future<void> sincronizar({
+    bool silencioso = false,
+    bool reconciliar = false,
+  }) async {
     if (!autenticado || sincronizando) return;
 
     if (!enLinea) {
@@ -385,7 +397,10 @@ class AppState extends ChangeNotifier {
     _notificar();
 
     try {
-      final resultado = await _sync.sincronizar(idRuta: ruta?.idRuta);
+      final resultado = await _sync.sincronizar(
+        idRuta: ruta?.idRuta,
+        reconciliar: reconciliar,
+      );
       // En segundo plano solo se avisa cuando de verdad hubo cambios.
       if (resultado.huboMovimiento || !silencioso) {
         _mostrarAviso(_mensaje(resultado));

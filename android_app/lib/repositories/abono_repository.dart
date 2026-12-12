@@ -66,11 +66,17 @@ class AbonoRepository {
   /// Descarga los abonos de la ruta recorriendo todas las paginas de la API.
   ///
   /// La API entrega el historial por paginas para no agotar su memoria; aqui
-  /// se recorren todas y, sin [since], se reemplaza el historico local.
-  Future<List<Abono>> descargarDeRuta(int idRuta, {String? since}) async {
+  /// se recorren todas. Sin [since] se reemplaza el historico local (borrando
+  /// los abonos que ya no existen en el servidor); con [since] solo se aplican
+  /// los cambios.
+  ///
+  /// Devuelve la hora del servidor de la ultima pagina, para fijar desde ahi
+  /// el siguiente pull incremental.
+  Future<String?> descargarDeRuta(int idRuta, {String? since}) async {
     final abonos = <Abono>[];
     var pagina = 1;
     var ultimaPagina = 1;
+    String? serverTime;
 
     do {
       final respuesta = await _api.get(
@@ -86,6 +92,7 @@ class AbonoRepository {
       final lista = mapa['data'] as List? ?? const [];
       abonos.addAll(lista.whereType<Map>().map(Abono.desdeApi));
 
+      serverTime = mapa['generado_en'] as String? ?? serverTime;
       ultimaPagina = (mapa['last_page'] as num?)?.toInt() ?? 1;
       pagina++;
     } while (pagina <= ultimaPagina);
@@ -100,26 +107,29 @@ class AbonoRepository {
       }
     });
 
-    return abonos;
+    return serverTime;
   }
 
-  /// Reemplaza el historico local de la ruta con lo que hay en el servidor.
-  ///
-  /// Guarda los abonos recibidos y, ademas, borra los que ya no existen (por
-  /// ejemplo, los eliminados desde el web): al sincronizar no deben quedar
-  /// abonos fantasma en el telefono. Los abonos locales aun pendientes de
-  /// enviar se conservan.
+  /// Guarda los abonos llegados por la sincronizacion y, cuando [reconciliar]
+  /// es `true`, borra los que ya no existen (por ejemplo, los eliminados desde
+  /// el web). En un pull incremental ([reconciliar] `false`) solo se aplican
+  /// los cambios, porque lo recibido es un subconjunto y no se pueden detectar
+  /// ausencias. Los abonos locales aun pendientes se conservan siempre.
   ///
   /// Devuelve cuantos abonos eran nuevos (no estaban antes en el telefono),
   /// para poder informar al usuario.
-  Future<int> reemplazarDeRuta(int idRuta, List<Abono> abonos) async {
+  Future<int> reemplazarDeRuta(
+    int idRuta,
+    List<Abono> abonos, {
+    bool reconciliar = true,
+  }) async {
     final db = await AppDatabase.instancia;
     var nuevos = 0;
     await db.transaction((txn) async {
       for (final abono in abonos) {
         if (await _upsert(txn, abono)) nuevos++;
       }
-      await _limpiarAusentes(txn, idRuta, abonos);
+      if (reconciliar) await _limpiarAusentes(txn, idRuta, abonos);
     });
     return nuevos;
   }

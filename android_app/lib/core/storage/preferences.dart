@@ -40,8 +40,27 @@ class Preferences {
   Future<void> setUltimaDescarga(String iso) =>
       _prefs.setString(_kUltimaDescarga, iso);
 
-  String? get ultimoPull => _prefs.getString(_kUltimoPull);
-  Future<void> setUltimoPull(String iso) => _prefs.setString(_kUltimoPull, iso);
+  /// Fecha del ultimo pull incremental de una ruta.
+  ///
+  /// Es por ruta a proposito: cada una tiene su propio historial y usar una
+  /// sola fecha global haria que al cambiar de ruta se saltaran abonos
+  /// antiguos (o se volviera a bajar todo el historial en cada pasada).
+  String? ultimoPullDeRuta(int idRuta) =>
+      _prefs.getString('$_kUltimoPull:$idRuta');
+
+  Future<void> setUltimoPullDeRuta(int idRuta, String iso) =>
+      _prefs.setString('$_kUltimoPull:$idRuta', iso);
+
+  /// Borra las marcas de pull de todas las rutas (al cambiar de usuario).
+  Future<void> limpiarPulls() async {
+    final claves = _prefs
+        .getKeys()
+        .where((clave) => clave.startsWith(_kUltimoPull))
+        .toList();
+    for (final clave in claves) {
+      await _prefs.remove(clave);
+    }
+  }
 
   String? get usuarioJson => _prefs.getString(_kUsuarioJson);
   Future<void> setUsuarioJson(String json) =>

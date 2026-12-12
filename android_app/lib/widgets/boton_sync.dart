@@ -29,7 +29,10 @@ class BotonSync extends StatelessWidget {
       children: [
         IconButton(
           tooltip: 'Sincronizar',
-          onPressed: estado.autenticado ? () => estado.sincronizar() : null,
+          // Al tocar a mano se pide el historial completo: es la unica forma de
+          // reflejar los abonos eliminados desde el web (no hay tombstones).
+          onPressed:
+              estado.autenticado ? () => estado.sincronizar(reconciliar: true) : null,
           icon: Icon(estado.enLinea ? Icons.sync : Icons.cloud_off_outlined),
         ),
         if (estado.pendientes > 0)

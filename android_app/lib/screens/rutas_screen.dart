@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/ruta.dart';
 import '../state/app_scope.dart';
 import '../widgets/boton_sync.dart';
-import 'ajustes_screen.dart';
+import '../widgets/menu_lateral.dart';
 
 /// Seleccion de la ruta (zona de cobranza) que se va a trabajar.
 ///
@@ -37,26 +37,9 @@ class _RutasScreenState extends State<RutasScreen> {
         title: const Text('Seleccionar ruta'),
         actions: [
           const BotonSync(),
-          PopupMenuButton<String>(
-            onSelected: (valor) async {
-              switch (valor) {
-                case 'ajustes':
-                  await Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const AjustesScreen()),
-                  );
-                  break;
-                case 'salir':
-                  await AppScope.of(context).logout();
-                  break;
-              }
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'ajustes', child: Text('Ajustes del servidor')),
-              PopupMenuItem(value: 'salir', child: Text('Cerrar sesion')),
-            ],
-          ),
         ],
       ),
+      drawer: const MenuLateral(),
       body: Column(
         children: [
           if (_ocupado) const LinearProgressIndicator(),

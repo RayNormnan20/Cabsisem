@@ -10,6 +10,7 @@ use App\Models\Abonos;
 use App\Models\Creditos;
 use App\Services\AbonoService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
@@ -82,7 +83,7 @@ class SyncController extends Controller
      */
     public function pull(Request $request)
     {
-        $since = $request->query('since');
+        $since = $this->fecha($request->query('since'));
         $idRuta = $request->query('ruta_id');
         $porPagina = $this->porPagina($request);
         $pagina = max((int) $request->query('page', 1), 1);
@@ -124,6 +125,24 @@ class SyncController extends Controller
     private function porPagina(Request $request): int
     {
         return max(min((int) $request->query('per_page', 500), 1000), 1);
+    }
+
+    /**
+     * Convierte el "since" recibido (ISO 8601 del dispositivo) a una fecha que
+     * Eloquent pueda comparar contra la columna datetime sin ambiguedades. Si
+     * no se puede interpretar se ignora (se devuelve todo).
+     */
+    private function fecha(?string $valor): ?Carbon
+    {
+        if ($valor === null || $valor === '') {
+            return null;
+        }
+
+        try {
+            return Carbon::parse($valor);
+        } catch (Throwable $excepcion) {
+            return null;
+        }
     }
 
     /**

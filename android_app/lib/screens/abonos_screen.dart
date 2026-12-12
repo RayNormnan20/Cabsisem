@@ -4,7 +4,10 @@ import '../core/utils/formatters.dart';
 import '../models/abono.dart';
 import '../models/credito.dart';
 import '../state/app_scope.dart';
+import '../widgets/boton_sync.dart';
+import '../widgets/chip_ruta.dart';
 import '../widgets/estado_sync_chip.dart';
+import '../widgets/menu_lateral.dart';
 import 'abono_form_screen.dart';
 
 /// Historial de abonos de un credito, con opciones de crear, editar y eliminar.
@@ -21,13 +24,18 @@ class _AbonosScreenState extends State<AbonosScreen> {
   late Credito _credito = widget.credito;
   List<Abono> _abonos = const [];
   bool _cargando = true;
-  bool _primero = true;
+
+  /// Ruta de la que se esta listando, para recargar solo cuando cambie.
+  int? _idRuta;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_primero) {
-      _primero = false;
+    // Al cambiar de ruta (chip o menu) se recarga con los abonos de la ruta
+    // nueva, sin dejar los de la ruta anterior.
+    final idActual = AppScope.of(context).ruta?.idRuta;
+    if (_idRuta != idActual) {
+      _idRuta = idActual;
       _cargar();
     }
   }
@@ -90,7 +98,15 @@ class _AbonosScreenState extends State<AbonosScreen> {
           _credito.clienteNombre ?? 'Credito #${_credito.idCredito}',
           overflow: TextOverflow.ellipsis,
         ),
+        actions: [
+          ChipRuta(onCambio: () async {
+            if (mounted) await _cargar();
+          }),
+          const SizedBox(width: 4),
+          const BotonSync(),
+        ],
       ),
+      drawer: const MenuLateral(activo: 'abonos'),
       floatingActionButton: puedeCrear
           ? FloatingActionButton.extended(
               onPressed: _nuevo,

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../state/app_scope.dart';
+import '../widgets/boton_sync.dart';
+import '../widgets/chip_ruta.dart';
+import '../widgets/menu_lateral.dart';
 
 /// Ajustes: URL de la API del servidor.
 class AjustesScreen extends StatefulWidget {
@@ -36,7 +39,15 @@ class _AjustesScreenState extends State<AjustesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Ajustes')),
+      appBar: AppBar(
+        title: const Text('Ajustes'),
+        actions: const [
+          ChipRuta(),
+          SizedBox(width: 4),
+          BotonSync(),
+        ],
+      ),
+      drawer: const MenuLateral(activo: 'ajustes'),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

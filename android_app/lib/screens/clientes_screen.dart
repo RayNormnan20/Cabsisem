@@ -4,8 +4,7 @@ import '../models/cliente.dart';
 import '../state/app_scope.dart';
 import '../widgets/boton_sync.dart';
 import '../widgets/chip_ruta.dart';
-import 'ajustes_screen.dart';
-import 'rutas_screen.dart';
+import '../widgets/menu_lateral.dart';
 
 /// Lista de clientes de la ruta seleccionada.
 ///
@@ -22,13 +21,18 @@ class ClientesScreen extends StatefulWidget {
 class _ClientesScreenState extends State<ClientesScreen> {
   final _busqueda = TextEditingController();
   Future<List<Cliente>>? _futuro;
-  bool _primero = true;
+
+  /// Ruta de la que se esta listando, para recargar solo cuando cambie.
+  int? _idRuta;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_primero) {
-      _primero = false;
+    // Al cambiar de ruta (desde el chip o desde el menu) se recarga la lista
+    // con los clientes de la ruta nueva, sin datos de la ruta anterior.
+    final idActual = AppScope.of(context).ruta?.idRuta;
+    if (_idRuta != idActual) {
+      _idRuta = idActual;
       _futuro = AppScope.of(context).clientesDeRuta();
     }
   }
@@ -65,38 +69,9 @@ class _ClientesScreenState extends State<ClientesScreen> {
           }),
           const SizedBox(width: 4),
           const BotonSync(),
-          PopupMenuButton<String>(
-            onSelected: (valor) async {
-              switch (valor) {
-                case 'descargar':
-                  await AppScope.of(context).descargar();
-                  if (mounted) _recargar();
-                  break;
-                case 'ruta':
-                  await Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const RutasScreen()),
-                  );
-                  if (mounted) _recargar();
-                  break;
-                case 'ajustes':
-                  await Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const AjustesScreen()),
-                  );
-                  break;
-                case 'salir':
-                  await AppScope.of(context).logout();
-                  break;
-              }
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'descargar', child: Text('Descargar datos de la ruta')),
-              PopupMenuItem(value: 'ruta', child: Text('Cambiar ruta')),
-              PopupMenuItem(value: 'ajustes', child: Text('Ajustes del servidor')),
-              PopupMenuItem(value: 'salir', child: Text('Cerrar sesion')),
-            ],
-          ),
         ],
       ),
+      drawer: const MenuLateral(activo: 'clientes'),
       body: Column(
         children: [
           if (estado.descargando) const LinearProgressIndicator(),

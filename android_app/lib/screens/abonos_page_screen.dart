@@ -10,6 +10,7 @@ import '../state/app_scope.dart';
 import '../widgets/abono_pago_panel.dart';
 import '../widgets/boton_sync.dart';
 import '../widgets/chip_ruta.dart';
+import '../widgets/menu_lateral.dart';
 import 'abono_form_screen.dart';
 
 /// Colores tomados del CSS de la vista responsive del web.
@@ -55,15 +56,24 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
   bool _cargando = true;
   bool _primero = true;
 
+  /// Ruta de la que se esta listando, para recargar solo cuando cambie.
+  int? _idRuta;
+
   /// Fuerza a reconstruir el panel de pago tras registrar un abono.
   int _refresco = 0;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_primero) {
-      _primero = false;
-      _aplicarPeriodo('hoy');
+    // Al cambiar de ruta (desde el chip o desde el menu) se recarga el listado
+    // con los datos de la ruta nueva, sin quedarse con los de la anterior.
+    final idActual = AppScope.of(context).ruta?.idRuta;
+    if (_idRuta != idActual) {
+      _idRuta = idActual;
+      if (_primero) {
+        _primero = false;
+        _aplicarPeriodo('hoy');
+      }
       _cargar();
     }
   }
@@ -327,6 +337,7 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
           const BotonSync(),
         ],
       ),
+      drawer: const MenuLateral(activo: 'abonos'),
       body: _cargando
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
