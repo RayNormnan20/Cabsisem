@@ -5,12 +5,20 @@ class Catalogo {
     this.tiposConceptoAbono = const [],
     this.conceptos = const [],
     this.formasPago = const [],
+    this.abonoFlags = const AbonoFlags(),
+    this.yapeOpciones = const [],
   });
 
   /// Opciones del select "Tipo de concepto" del formulario de abonos.
   final List<String> tiposConceptoAbono;
   final List<ConceptoCatalogo> conceptos;
   final List<FormaPago> formasPago;
+
+  /// Visibilidad de los switches/opciones del formulario (igual que el web).
+  final AbonoFlags abonoFlags;
+
+  /// Cuentas Yape del dia con su monto y lo yapeado (para el selector Yape).
+  final List<YapeOpcion> yapeOpciones;
 
   static const Catalogo vacio = Catalogo(
     tiposConceptoAbono: ['Efectivo', 'Yape'],
@@ -20,6 +28,8 @@ class Catalogo {
     final tipos = json['tipos_concepto_abono'];
     final conceptos = json['conceptos'];
     final formas = json['formas_pago'];
+    final flags = json['abono_flags'];
+    final yape = json['yape_opciones'];
 
     return Catalogo(
       tiposConceptoAbono: tipos is List
@@ -31,6 +41,10 @@ class Catalogo {
       formasPago: formas is List
           ? formas.whereType<Map>().map((e) => FormaPago.fromJson(e)).toList()
           : const [],
+      abonoFlags: flags is Map ? AbonoFlags.fromJson(flags) : const AbonoFlags(),
+      yapeOpciones: yape is List
+          ? yape.whereType<Map>().map((e) => YapeOpcion.fromJson(e)).toList()
+          : const [],
     );
   }
 
@@ -38,6 +52,75 @@ class Catalogo {
         'tipos_concepto_abono': tiposConceptoAbono,
         'conceptos': conceptos.map((e) => e.toJson()).toList(),
         'formas_pago': formasPago.map((e) => e.toJson()).toList(),
+        'abono_flags': abonoFlags.toJson(),
+        'yape_opciones': yapeOpciones.map((e) => e.toJson()).toList(),
+      };
+}
+
+/// Flags de configuracion que deciden que opciones se ven en el formulario de
+/// abonos. Los valores por defecto replican los del web: Yape visible por
+/// defecto, devolucion y segundo recorrido ocultos salvo que se activen.
+class AbonoFlags {
+  const AbonoFlags({
+    this.enableYapeFilter = true,
+    this.enableDevolucionFilter = false,
+    this.enableSegundoRecorridoFilter = false,
+  });
+
+  final bool enableYapeFilter;
+  final bool enableDevolucionFilter;
+  final bool enableSegundoRecorridoFilter;
+
+  factory AbonoFlags.fromJson(Map<dynamic, dynamic> json) => AbonoFlags(
+        enableYapeFilter: json['enable_yape_filter'] != false,
+        enableDevolucionFilter: json['enable_devolucion_filter'] == true,
+        enableSegundoRecorridoFilter: json['enable_segundo_recorrido_filter'] == true,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'enable_yape_filter': enableYapeFilter,
+        'enable_devolucion_filter': enableDevolucionFilter,
+        'enable_segundo_recorrido_filter': enableSegundoRecorridoFilter,
+      };
+}
+
+/// Cuenta Yape disponible para asociar a un abono.
+class YapeOpcion {
+  const YapeOpcion({
+    required this.id,
+    required this.nombre,
+    this.monto = 0,
+    this.yapeadoReal = 0,
+  });
+
+  final int id;
+  final String nombre;
+  final double monto;
+  final double yapeadoReal;
+
+  /// `getMobileYapeOptions()` del web.
+  ///
+  /// - En devolucion: solo las cuentas que aun NO llegan al monto.
+  /// - Con "solo completados": solo las que ya lo alcanzaron o superaron.
+  /// - En caso normal: solo las que aun estan por debajo.
+  bool visible({required bool esDevolucion, required bool soloCompletados}) {
+    if (esDevolucion) return yapeadoReal < monto - 0.0001;
+    if (soloCompletados) return yapeadoReal >= monto;
+    return yapeadoReal < monto;
+  }
+
+  factory YapeOpcion.fromJson(Map<dynamic, dynamic> json) => YapeOpcion(
+        id: (json['id'] as num).toInt(),
+        nombre: (json['nombre'] ?? '') as String,
+        monto: (json['monto'] as num?)?.toDouble() ?? 0,
+        yapeadoReal: (json['yapeado_real'] as num?)?.toDouble() ?? 0,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'nombre': nombre,
+        'monto': monto,
+        'yapeado_real': yapeadoReal,
       };
 }
 

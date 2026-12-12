@@ -13,7 +13,10 @@ class Preferences {
   static const String _kUltimaDescarga = 'ultima_descarga';
   static const String _kUltimoPull = 'ultimo_pull';
   static const String _kUsuarioJson = 'usuario_json';
+  static const String _kUsuarioId = 'usuario_id';
   static const String _kCatalogosJson = 'catalogos_json';
+  static const String _kDashboardJson = 'dashboard_json';
+  static const String _kDashboardRuta = 'dashboard_id_ruta';
 
   static Future<Preferences> crear() async =>
       Preferences._(await SharedPreferences.getInstance());
@@ -44,13 +47,36 @@ class Preferences {
   Future<void> setUsuarioJson(String json) =>
       _prefs.setString(_kUsuarioJson, json);
 
+  /// Identificador del ultimo usuario que uso el dispositivo.
+  ///
+  /// Sirve para conservar los datos locales al cerrar sesion: si vuelve a
+  /// entrar el mismo usuario, la app arranca al instante con lo ya descargado
+  /// y solo pide los cambios; si entra otro, se limpia la base local.
+  int? get usuarioId => _prefs.getInt(_kUsuarioId);
+  Future<void> setUsuarioId(int id) => _prefs.setInt(_kUsuarioId, id);
+
   String? get catalogosJson => _prefs.getString(_kCatalogosJson);
   Future<void> setCatalogosJson(String json) =>
       _prefs.setString(_kCatalogosJson, json);
 
-  /// Borra todo lo del usuario actual (se usa al cerrar sesion).
+  /// Ultimas metricas del escritorio y la ruta a la que pertenecen.
+  String? get dashboardJson => _prefs.getString(_kDashboardJson);
+  String? get dashboardRuta => _prefs.getString(_kDashboardRuta);
+  Future<void> setDashboard(String idRuta, String json) async {
+    await _prefs.setString(_kDashboardRuta, idRuta);
+    await _prefs.setString(_kDashboardJson, json);
+  }
+
+  Future<void> limpiarDashboard() async {
+    await _prefs.remove(_kDashboardJson);
+    await _prefs.remove(_kDashboardRuta);
+  }
+
+  /// Borra los datos del usuario actual (se usa al cerrar sesion).
+  ///
+  /// La ruta seleccionada se conserva a proposito: al volver a iniciar sesion
+  /// la app la restaura (si sigue perteneciendo al usuario), igual que la web.
   Future<void> limpiarSesion() async {
     await _prefs.remove(_kUsuarioJson);
-    await limpiarRuta();
   }
 }

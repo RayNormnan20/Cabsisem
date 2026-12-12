@@ -29,7 +29,7 @@ class BotonSync extends StatelessWidget {
       children: [
         IconButton(
           tooltip: 'Sincronizar',
-          onPressed: estado.autenticado ? estado.sincronizar : null,
+          onPressed: estado.autenticado ? () => estado.sincronizar() : null,
           icon: Icon(estado.enLinea ? Icons.sync : Icons.cloud_off_outlined),
         ),
         if (estado.pendientes > 0)

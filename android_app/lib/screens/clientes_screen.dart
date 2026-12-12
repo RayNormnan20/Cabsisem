@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/cliente.dart';
 import '../state/app_scope.dart';
 import '../widgets/boton_sync.dart';
+import '../widgets/chip_ruta.dart';
 import 'ajustes_screen.dart';
 import 'rutas_screen.dart';
 
@@ -59,6 +60,10 @@ class _ClientesScreenState extends State<ClientesScreen> {
       appBar: AppBar(
         title: const Text('Clientes'),
         actions: [
+          ChipRuta(onCambio: () async {
+            if (mounted) _recargar();
+          }),
+          const SizedBox(width: 4),
           const BotonSync(),
           PopupMenuButton<String>(
             onSelected: (valor) async {

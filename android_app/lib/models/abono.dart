@@ -33,6 +33,8 @@ class Abono {
     required this.idRuta,
     this.idUsuario,
     this.fechaPago,
+    this.segundaFecha,
+    this.idYapeCliente,
     this.montoAbono = 0,
     this.saldoAnterior = 0,
     this.saldoPosterior = 0,
@@ -54,6 +56,12 @@ class Abono {
   final int idRuta;
   final int? idUsuario;
   final DateTime? fechaPago;
+
+  /// Segunda fecha del abono ("Y-m-d") cuando se activa la opcion del web.
+  final String? segundaFecha;
+
+  /// Cuenta Yape asociada (solo cuando el metodo es "Yape").
+  final int? idYapeCliente;
   final double montoAbono;
   final double saldoAnterior;
   final double saldoPosterior;
@@ -95,6 +103,8 @@ class Abono {
       idRuta: (json['id_ruta'] as num).toInt(),
       idUsuario: (json['id_usuario'] as num?)?.toInt(),
       fechaPago: DateTime.tryParse((json['fecha_pago'] ?? '') as String),
+      segundaFecha: json['segunda_fecha'] as String?,
+      idYapeCliente: (json['id_yape_cliente'] as num?)?.toInt(),
       montoAbono: (json['monto_abono'] as num?)?.toDouble() ?? 0,
       saldoAnterior: (json['saldo_anterior'] as num?)?.toDouble() ?? 0,
       saldoPosterior: (json['saldo_posterior'] as num?)?.toDouble() ?? 0,
@@ -134,6 +144,8 @@ class Abono {
       idRuta: (map['id_ruta'] as num).toInt(),
       idUsuario: (map['id_usuario'] as num?)?.toInt(),
       fechaPago: DateTime.tryParse((map['fecha_pago'] ?? '') as String),
+      segundaFecha: map['segunda_fecha'] as String?,
+      idYapeCliente: (map['id_yape_cliente'] as num?)?.toInt(),
       montoAbono: (map['monto_abono'] as num?)?.toDouble() ?? 0,
       saldoAnterior: (map['saldo_anterior'] as num?)?.toDouble() ?? 0,
       saldoPosterior: (map['saldo_posterior'] as num?)?.toDouble() ?? 0,
@@ -157,6 +169,8 @@ class Abono {
         'id_ruta': idRuta,
         'id_usuario': idUsuario,
         'fecha_pago': fechaPago?.toIso8601String(),
+        'segunda_fecha': segundaFecha,
+        'id_yape_cliente': idYapeCliente,
         'monto_abono': montoAbono,
         'saldo_anterior': saldoAnterior,
         'saldo_posterior': saldoPosterior,
@@ -173,6 +187,8 @@ class Abono {
   Abono copyWith({
     String? clave,
     int? idAbono,
+    String? segundaFecha,
+    int? idYapeCliente,
     double? montoAbono,
     double? saldoAnterior,
     double? saldoPosterior,
@@ -192,6 +208,8 @@ class Abono {
         idRuta: idRuta,
         idUsuario: idUsuario,
         fechaPago: fechaPago,
+        segundaFecha: segundaFecha ?? this.segundaFecha,
+        idYapeCliente: idYapeCliente ?? this.idYapeCliente,
         montoAbono: montoAbono ?? this.montoAbono,
         saldoAnterior: saldoAnterior ?? this.saldoAnterior,
         saldoPosterior: saldoPosterior ?? this.saldoPosterior,

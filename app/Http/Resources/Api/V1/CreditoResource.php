@@ -15,6 +15,7 @@ class CreditoResource extends JsonResource
             'valor_credito' => (float) $this->valor_credito,
             'porcentaje_interes' => (float) $this->porcentaje_interes,
             'saldo_actual' => (float) $this->saldo_actual,
+            'descuento_aplicado' => (float) ($this->descuento_aplicado ?? 0),
             'valor_cuota' => (float) $this->valor_cuota,
             'numero_cuotas' => $this->numero_cuotas === null ? null : (int) $this->numero_cuotas,
             'forma_pago' => $this->forma_pago,

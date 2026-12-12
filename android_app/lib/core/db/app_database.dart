@@ -15,7 +15,7 @@ class AppDatabase {
     final ruta = p.join(await getDatabasesPath(), 'cabsisem.db');
     _db = await openDatabase(
       ruta,
-      version: 2,
+      version: 3,
       onCreate: _crearEsquema,
       onUpgrade: _migrar,
     );
@@ -28,6 +28,15 @@ class AppDatabase {
       await db.execute('ALTER TABLE clientes ADD COLUMN activo INTEGER NOT NULL DEFAULT 1');
       await db.execute('ALTER TABLE clientes ADD COLUMN foto1_url TEXT');
       await db.execute('ALTER TABLE clientes ADD COLUMN foto2_url TEXT');
+    }
+
+    // v3: replica de la logica de saldos del web. El credito necesita el
+    // descuento aplicado (para calcular el saldo anterior) y el abono guarda
+    // su segunda fecha y la cuenta Yape asociada.
+    if (anterior < 3) {
+      await db.execute('ALTER TABLE creditos ADD COLUMN descuento_aplicado REAL NOT NULL DEFAULT 0');
+      await db.execute('ALTER TABLE abonos ADD COLUMN segunda_fecha TEXT');
+      await db.execute('ALTER TABLE abonos ADD COLUMN id_yape_cliente INTEGER');
     }
   }
 
@@ -73,6 +82,7 @@ class AppDatabase {
         valor_credito REAL NOT NULL DEFAULT 0,
         porcentaje_interes REAL NOT NULL DEFAULT 0,
         saldo_actual REAL NOT NULL DEFAULT 0,
+        descuento_aplicado REAL NOT NULL DEFAULT 0,
         valor_cuota REAL NOT NULL DEFAULT 0,
         numero_cuotas INTEGER,
         forma_pago TEXT,
@@ -96,6 +106,8 @@ class AppDatabase {
         id_ruta INTEGER NOT NULL,
         id_usuario INTEGER,
         fecha_pago TEXT,
+        segunda_fecha TEXT,
+        id_yape_cliente INTEGER,
         monto_abono REAL NOT NULL DEFAULT 0,
         saldo_anterior REAL NOT NULL DEFAULT 0,
         saldo_posterior REAL NOT NULL DEFAULT 0,

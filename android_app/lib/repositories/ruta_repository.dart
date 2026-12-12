@@ -180,4 +180,15 @@ class RutaRepository {
       whereArgs: [idCredito],
     );
   }
+
+  /// Guarda localmente el flag de segundo recorrido de un credito.
+  Future<void> actualizarSegundoRecorridoLocal(int idCredito, bool valor) async {
+    final db = await AppDatabase.instancia;
+    await db.update(
+      'creditos',
+      {'segundo_recorrido': valor ? 1 : 0},
+      where: 'id_credito = ?',
+      whereArgs: [idCredito],
+    );
+  }
 }

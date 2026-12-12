@@ -32,4 +32,11 @@ class CatalogoRepository {
       return Catalogo.vacio;
     }
   }
+
+  /// Cuentas Yape del dia (frescas) para el selector "Nombre Yape del Dia".
+  Future<List<YapeOpcion>> descargarYapeOpciones() async {
+    final respuesta = await _api.get(Endpoints.yapeOpciones);
+    final lista = (respuesta as Map)['data'] as List? ?? const [];
+    return lista.whereType<Map>().map((e) => YapeOpcion.fromJson(e)).toList();
+  }
 }

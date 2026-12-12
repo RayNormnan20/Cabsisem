@@ -25,6 +25,8 @@ class DatosAbono {
     this.fotoLocalPath,
     this.observaciones,
     this.esDevolucion = false,
+    this.segundaFecha,
+    this.idYapeCliente,
     this.clienteNombre,
   });
 
@@ -38,6 +40,12 @@ class DatosAbono {
   final String? fotoLocalPath;
   final String? observaciones;
   final bool esDevolucion;
+
+  /// Segunda fecha ("Y-m-d") cuando se activa esa opcion, igual que el web.
+  final String? segundaFecha;
+
+  /// Cuenta Yape asociada (solo cuando el tipo es "Yape").
+  final int? idYapeCliente;
   final String? clienteNombre;
 }
 
@@ -95,10 +103,25 @@ class AbonoRepository {
     return abonos;
   }
 
-  /// Guarda un abono que llegó por la sincronización incremental.
-  Future<void> upsertDesdeApi(Abono abono) async {
+  /// Reemplaza el historico local de la ruta con lo que hay en el servidor.
+  ///
+  /// Guarda los abonos recibidos y, ademas, borra los que ya no existen (por
+  /// ejemplo, los eliminados desde el web): al sincronizar no deben quedar
+  /// abonos fantasma en el telefono. Los abonos locales aun pendientes de
+  /// enviar se conservan.
+  ///
+  /// Devuelve cuantos abonos eran nuevos (no estaban antes en el telefono),
+  /// para poder informar al usuario.
+  Future<int> reemplazarDeRuta(int idRuta, List<Abono> abonos) async {
     final db = await AppDatabase.instancia;
-    await db.transaction((txn) => _upsert(txn, abono));
+    var nuevos = 0;
+    await db.transaction((txn) async {
+      for (final abono in abonos) {
+        if (await _upsert(txn, abono)) nuevos++;
+      }
+      await _limpiarAusentes(txn, idRuta, abonos);
+    });
+    return nuevos;
   }
 
   Future<void> _limpiarAusentes(
@@ -123,7 +146,9 @@ class AbonoRepository {
   }
 
   /// Inserta o actualiza un abono respetando el estado local pendiente.
-  Future<void> _upsert(DatabaseExecutor txn, Abono abono) async {
+  ///
+  /// Devuelve `true` cuando era un abono nuevo (no existia en el telefono).
+  Future<bool> _upsert(DatabaseExecutor txn, Abono abono) async {
     Map<String, Object?>? existente;
 
     final porClave = await txn.query(
@@ -148,7 +173,7 @@ class AbonoRepository {
 
     if (existente != null) {
       // Nunca resucitar un abono que el usuario elimino en el telefono.
-      if (existente['estado_sync'] == EstadoSync.eliminando) return;
+      if (existente['estado_sync'] == EstadoSync.eliminando) return false;
 
       await txn.update(
         'abonos',
@@ -156,10 +181,11 @@ class AbonoRepository {
         where: 'clave = ?',
         whereArgs: [existente['clave']],
       );
-      return;
+      return false;
     }
 
     await txn.insert('abonos', abono.aDb(), conflictAlgorithm: ConflictAlgorithm.replace);
+    return true;
   }
 
   // ---------------------------------------------------------------------------
@@ -228,11 +254,16 @@ class AbonoRepository {
   // ---------------------------------------------------------------------------
 
   /// Registra un abono en el telefono y lo deja en cola para sincronizar.
-  Future<Abono> crearOffline(DatosAbono datos, {required double saldoActual}) async {
+  ///
+  /// El saldo anterior se calcula con la MISMA formula del web
+  /// (`AbonoService::calcularSaldoAnterior`), no con el saldo guardado, para
+  /// que el abono no descuadre el credito aunque el saldo local este algo
+  /// desfasado.
+  Future<Abono> crearOffline(DatosAbono datos) async {
     final db = await AppDatabase.instancia;
     final uuid = _uuid.v4();
 
-    final saldoAnterior = saldoActual;
+    final saldoAnterior = await _saldoAnteriorWeb(datos.idCredito);
     final saldoPosterior = datos.esDevolucion
         ? saldoAnterior
         : math.max(0.0, saldoAnterior - datos.monto);
@@ -251,6 +282,8 @@ class AbonoRepository {
       idCliente: datos.idCliente,
       idRuta: datos.idRuta,
       fechaPago: datos.fechaPago,
+      segundaFecha: datos.segundaFecha,
+      idYapeCliente: datos.idYapeCliente,
       montoAbono: datos.monto,
       saldoAnterior: saldoAnterior,
       saldoPosterior: saldoPosterior,
@@ -283,14 +316,23 @@ class AbonoRepository {
     final db = await AppDatabase.instancia;
 
     final saldoActual = await _saldoCredito(original.idCredito);
-    double saldo = saldoActual;
 
-    // Se deshace el efecto del abono original y se aplica el nuevo.
-    if (!original.esDevolucion) saldo += original.montoAbono;
-    if (!datos.esDevolucion) saldo = math.max(0, saldo - datos.monto);
+    // Misma logica que `AbonoService::actualizar`: se deshace el efecto del
+    // abono original (oldImpact) y se aplica el nuevo (newImpact).
+    final oldImpact = original.esDevolucion ? 0.0 : original.montoAbono;
+    final newImpact = datos.esDevolucion ? 0.0 : datos.monto;
+    final diff = _round2(newImpact - oldImpact);
+
+    double saldo = saldoActual;
+    if (diff > 0.0001) {
+      saldo = _round2(saldo - diff);
+    } else if (diff < -0.0001) {
+      saldo = _round2(saldo + diff.abs());
+    }
 
     final saldoPosterior = saldo;
-    final saldoAnterior = datos.esDevolucion ? saldoPosterior : saldoPosterior + datos.monto;
+    final saldoAnterior =
+        datos.esDevolucion ? saldoPosterior : _round2(saldoPosterior + newImpact);
 
     final concepto = ConceptoAbono(
       tipoConcepto: datos.tipoConcepto,
@@ -310,6 +352,8 @@ class AbonoRepository {
       idRuta: original.idRuta,
       idUsuario: original.idUsuario,
       fechaPago: datos.fechaPago,
+      segundaFecha: datos.segundaFecha,
+      idYapeCliente: datos.idYapeCliente,
       montoAbono: datos.monto,
       saldoAnterior: saldoAnterior,
       saldoPosterior: saldoPosterior,
@@ -324,7 +368,7 @@ class AbonoRepository {
 
     await db.transaction((txn) async {
       await txn.update('abonos', actualizado.aDb(), where: 'clave = ?', whereArgs: [original.clave]);
-      if (saldoAnterior != saldoActual || saldoPosterior != saldoActual) {
+      if (diff.abs() > 0.0001) {
         await _actualizarSaldo(txn, original.idCredito, saldoPosterior);
       }
       await txn.delete('outbox', where: 'clave = ?', whereArgs: [original.clave]);
@@ -464,7 +508,9 @@ class AbonoRepository {
   Map<String, dynamic> _payloadCrear(Abono abono) => {
         'client_uuid': abono.clientUuid,
         'id_credito': abono.idCredito,
+        'id_yape_cliente': abono.idYapeCliente,
         'fecha_pago': Fechas.paraApi(abono.fechaPago ?? DateTime.now()),
+        'segunda_fecha': abono.segundaFecha,
         'monto_abono': abono.montoAbono,
         'observaciones': abono.observaciones,
         'es_devolucion': abono.esDevolucion,
@@ -473,7 +519,9 @@ class AbonoRepository {
 
   Map<String, dynamic> _payloadActualizar(Abono abono) => {
         'id_abono': abono.idAbono,
+        'id_yape_cliente': abono.idYapeCliente,
         'fecha_pago': Fechas.paraApi(abono.fechaPago ?? DateTime.now()),
+        'segunda_fecha': abono.segundaFecha,
         'monto_abono': abono.montoAbono,
         'observaciones': abono.observaciones,
         'es_devolucion': abono.esDevolucion,
@@ -515,4 +563,46 @@ class AbonoRepository {
     );
     return (filas.first['saldo_actual'] as num?)?.toDouble() ?? 0;
   }
+
+  /// Copia de `AbonoService::calcularSaldoAnterior()` del web.
+  ///
+  /// Para creditos normales recalcula el saldo a partir del capital con
+  /// intereses, el descuento aplicado y todo lo abonado (sin contar
+  /// devoluciones); para los adicionales usa su propio saldo.
+  Future<double> _saldoAnteriorWeb(int idCredito) async {
+    final db = await AppDatabase.instancia;
+    final filas = await db.query(
+      'creditos',
+      columns: ['valor_credito', 'porcentaje_interes', 'es_adicional', 'descuento_aplicado', 'saldo_actual'],
+      where: 'id_credito = ?',
+      whereArgs: [idCredito],
+      limit: 1,
+    );
+    if (filas.isEmpty) return 0;
+
+    final row = filas.first;
+    if ((row['es_adicional'] as num?)?.toInt() == 1) {
+      return _round2((row['saldo_actual'] as num?)?.toDouble() ?? 0);
+    }
+
+    final valor = (row['valor_credito'] as num?)?.toDouble() ?? 0;
+    final porcentaje = (row['porcentaje_interes'] as num?)?.toDouble() ?? 0;
+    final descuento = (row['descuento_aplicado'] as num?)?.toDouble() ?? 0;
+    final totalAbonos = await _sumaAbonosNoDevolucion(idCredito, db);
+
+    return _round2(valor * (1 + (porcentaje / 100)) - descuento - totalAbonos);
+  }
+
+  /// Suma de abonos NO devolucion del credito (los pendientes cuentan porque
+  /// tambien descontaran el saldo al subirse).
+  Future<double> _sumaAbonosNoDevolucion(int idCredito, DatabaseExecutor db) async {
+    final resultado = await db.rawQuery(
+      "SELECT COALESCE(SUM(monto_abono), 0) AS total FROM abonos "
+      "WHERE id_credito = ? AND es_devolucion = 0 AND estado_sync <> ?",
+      [idCredito, EstadoSync.eliminando],
+    );
+    return (resultado.first['total'] as num?)?.toDouble() ?? 0;
+  }
+
+  static double _round2(double valor) => double.parse(valor.toStringAsFixed(2));
 }

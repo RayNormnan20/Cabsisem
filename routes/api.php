@@ -238,12 +238,14 @@ Route::prefix('v1')->group(function () {
 
         // Catalogos para selects offline
         Route::get('/catalogos', [CatalogoApiController::class, 'index']);
+        Route::get('/yape-opciones', [CatalogoApiController::class, 'yape']);
 
         // Rutas del cobrador y descarga de datos para trabajar offline
         Route::get('/rutas', [RutaApiController::class, 'index']);
         Route::get('/rutas/{idRuta}/creditos', [RutaApiController::class, 'creditos']);
         Route::get('/rutas/{idRuta}/clientes', [RutaApiController::class, 'clientes']);
         Route::get('/rutas/{idRuta}/abonos', [RutaApiController::class, 'abonos']);
+        Route::patch('/creditos/{idCredito}/segundo-recorrido', [RutaApiController::class, 'segundoRecorrido']);
 
         // CRUD de abonos
         Route::get('/abonos', [AbonoApiController::class, 'index']);

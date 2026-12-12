@@ -22,7 +22,9 @@ class DashboardScreen extends StatelessWidget {
 
     final data = estado.dashboard;
     if (data == null) {
-      if (estado.cargandoDashboard) {
+      // Mientras se cargan los datos de la ruta (o la descarga previa) se
+      // muestra el progreso, no el estado de error.
+      if (estado.cargandoDashboard || estado.descargando) {
         return const Center(child: CircularProgressIndicator());
       }
       return _sinDatos(context);

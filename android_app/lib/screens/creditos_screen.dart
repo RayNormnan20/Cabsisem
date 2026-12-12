@@ -4,6 +4,7 @@ import '../core/utils/formatters.dart';
 import '../models/credito.dart';
 import '../state/app_scope.dart';
 import '../widgets/boton_sync.dart';
+import '../widgets/chip_ruta.dart';
 import 'abonos_screen.dart';
 import 'ajustes_screen.dart';
 import 'rutas_screen.dart';
@@ -56,8 +57,12 @@ class _CreditosScreenState extends State<CreditosScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(estado.ruta?.etiqueta ?? 'Ruta'),
+        title: const Text('Créditos'),
         actions: [
+          ChipRuta(onCambio: () async {
+            if (mounted) _recargar();
+          }),
+          const SizedBox(width: 4),
           const BotonSync(),
           PopupMenuButton<String>(
             onSelected: (valor) async {

@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import '../core/config/app_config.dart';
 import '../core/db/app_database.dart';
 import '../core/network/api_client.dart';
 import '../core/network/api_exception.dart';
@@ -51,6 +52,7 @@ class AppState extends ChangeNotifier {
   String? avisoSync;
 
   bool _activo = true;
+  Timer? _timerAviso;
 
   bool get autenticado => usuario != null;
   bool get enLinea => ConnectivityService.instancia.enLinea;
@@ -72,49 +74,88 @@ class AppState extends ChangeNotifier {
     catalogo = _catalogos.local();
     await ConnectivityService.instancia.iniciar();
 
-    // Al recuperar la senal se sube lo pendiente y se vuelven a pedir los
-    // datos del escritorio de la ruta seleccionada (esto cubre el arranque en
-    // el que la red aun no estaba lista al abrir la app).
+    // Al recuperar la senal se sube lo pendiente y se piden los cambios en
+    // segundo plano (cubre tambien el arranque en el que la red aun no estaba).
     ConnectivityService.instancia.cambios.listen((enLinea) {
       if (!enLinea || !autenticado) return;
-      unawaited(sincronizar());
-      if (ruta != null) unawaited(cargarDashboard());
+      unawaited(_trasRecuperarSenal());
     });
 
-    final token = await TokenStore.leer();
-    if (token != null && token.isNotEmpty) {
-      try {
-        final sesion = await _auth.me();
-        usuario = sesion.usuario;
-        rutas = sesion.rutas;
-        await _rutas.guardarRutas(sesion.rutas);
-        await prefs.setUsuarioJson(jsonEncode(sesion.usuario.toJson()));
-      } on ApiException catch (error) {
-        if (error.noAutorizado) {
-          await TokenStore.borrar();
-        } else {
-          usuario = _usuarioGuardado();
-          rutas = await _rutas.rutasLocales();
-        }
-      }
-    }
-
+    // 1) Sesion y ruta se restauran del almacenamiento local: la app queda
+    //    usable al instante, sin esperar a la red (local-first).
+    usuario = _usuarioGuardado();
+    rutas = await _rutas.rutasLocales();
     final idRuta = prefs.idRuta;
     if (idRuta != null) {
       ruta = await _rutas.rutaLocal(idRuta) ??
           Ruta(idRuta: idRuta, nombre: prefs.rutaNombre);
     }
-
     pendientes = await _abonos.contarPendientes();
+
+    final conRuta = autenticado && ruta != null;
+    if (conRuta) {
+      _cargarDashboardLocal(ruta!.idRuta);
+      unawaited(_cargarDashboard(ruta!.idRuta));
+    }
+
     iniciando = false;
     _notificar();
 
-    // Al arrancar, con sesion y ruta, se piden los datos del escritorio. No se
-    // condiciona a enLinea porque ese estado puede venir aun sin resolver: la
-    // llamada falla de forma controlada y, al recuperar senal, se reintenta.
-    if (autenticado && ruta != null) {
-      unawaited(cargarDashboard());
-      if (enLinea) unawaited(sincronizar());
+    // 2) En segundo plano, sin bloquear: se valida el token y se sincroniza.
+    unawaited(_refrescarSesion());
+    if (conRuta) unawaited(_sincronizarInicial(ruta!.idRuta));
+  }
+
+  /// Revalida la sesion contra el servidor. Si falla por red se conserva la
+  /// sesion local; si el token fue revocado se vuelve al login.
+  Future<void> _refrescarSesion() async {
+    final token = await TokenStore.leer();
+    if (token == null || token.isEmpty) return;
+    try {
+      final sesion = await _auth.me();
+      usuario = sesion.usuario;
+      rutas = sesion.rutas;
+      await _rutas.guardarRutas(sesion.rutas);
+      await prefs.setUsuarioJson(jsonEncode(sesion.usuario.toJson()));
+      await prefs.setUsuarioId(sesion.usuario.id);
+      _notificar();
+    } on ApiException catch (error) {
+      if (error.noAutorizado) {
+        await TokenStore.borrar();
+        usuario = null;
+        rutas = const [];
+        ruta = null;
+        avisoSync = 'La sesion expiro. Vuelve a iniciar sesion.';
+        _notificar();
+      }
+    } catch (_) {
+      // Sin red: se sigue trabajando con los datos locales.
+    }
+  }
+
+  /// Sincroniza cuando vuelve la senal: refresca el escritorio y decide entre
+  /// descarga completa (ruta nueva en el dispositivo) o pull incremental.
+  Future<void> _trasRecuperarSenal() async {
+    final actual = ruta;
+    if (actual == null) {
+      unawaited(sincronizar(silencioso: true));
+      return;
+    }
+    unawaited(_cargarDashboard(actual.idRuta));
+    unawaited(_sincronizarInicial(actual.idRuta));
+  }
+
+  /// Si la ruta aun no tiene datos completos en el telefono (creditos o
+  /// clientes) se descarga por completo; si ya estaban, solo se piden los
+  /// cambios (rapido, sin recargar todo).
+  Future<void> _sincronizarInicial(int idRuta) async {
+    if (!enLinea) return;
+    final creditos = await _rutas.creditosDeRuta(idRuta);
+    final clientes = await _rutas.clientesDeRuta(idRuta);
+    if (creditos.isEmpty || clientes.isEmpty) {
+      await descargar();
+    } else {
+      await sincronizar(silencioso: true);
     }
   }
 
@@ -123,15 +164,53 @@ class AppState extends ChangeNotifier {
 
   Future<void> login({required String login, required String password}) async {
     final sesion = await _auth.login(login: login, password: password);
+
+    // Si entra un usuario distinto al ultimo que uso el equipo, se limpia la
+    // base local para no mezclar informacion. Si es el mismo, se conserva y
+    // la app arranca al instante con lo ya descargado.
+    final anteriorId = prefs.usuarioId;
+    if (anteriorId != sesion.usuario.id) {
+      await AppDatabase.vaciar();
+      await prefs.setUltimoPull('');
+      await prefs.setUltimaDescarga('');
+      await prefs.limpiarDashboard();
+    }
+    await prefs.setUsuarioId(sesion.usuario.id);
+
     usuario = sesion.usuario;
     rutas = sesion.rutas;
     await _rutas.guardarRutas(sesion.rutas);
     await prefs.setUsuarioJson(jsonEncode(sesion.usuario.toJson()));
-    ruta = null;
-    dashboard = null;
-    await prefs.limpiarRuta();
+
+    // Se recuerda la ultima ruta usada (como la web) si sigue perteneciendo al
+    // usuario. Si no, se deja sin ruta y se le pedira elegir una.
+    final anterior = prefs.idRuta;
+    Ruta? restaurada;
+    if (anterior != null) {
+      for (final candidata in sesion.rutas) {
+        if (candidata.idRuta == anterior) {
+          restaurada = candidata;
+          break;
+        }
+      }
+    }
+    ruta = restaurada;
+    if (restaurada != null) {
+      await prefs.setRuta(restaurada.idRuta, restaurada.etiqueta);
+      _cargarDashboardLocal(restaurada.idRuta);
+    } else {
+      await prefs.limpiarRuta();
+      dashboard = null;
+    }
+
     pendientes = await _abonos.contarPendientes();
     _notificar();
+
+    // Los datos salen de local de inmediato; la red corre en segundo plano.
+    if (ruta != null) {
+      unawaited(_cargarDashboard(ruta!.idRuta));
+      unawaited(_sincronizarInicial(ruta!.idRuta));
+    }
   }
 
   Future<void> logout() async {
@@ -140,10 +219,9 @@ class AppState extends ChangeNotifier {
     } catch (_) {
       // Aunque falle en el servidor, la sesion local se cierra igual.
     }
-    await AppDatabase.vaciar();
+    // La base local y la ruta se conservan: si vuelve a entrar el mismo
+    // usuario, la app arranca de inmediato con lo ya descargado.
     await prefs.limpiarSesion();
-    await prefs.setUltimoPull('');
-    await prefs.setUltimaDescarga('');
 
     usuario = null;
     rutas = const [];
@@ -172,21 +250,47 @@ class AppState extends ChangeNotifier {
   Future<void> seleccionarRuta(Ruta nueva, {bool descargarDatos = true}) async {
     ruta = nueva;
     dashboard = null;
+    // Se pinta al instante lo ultimo guardado de esa ruta (si existe).
+    _cargarDashboardLocal(nueva.idRuta);
     await prefs.setRuta(nueva.idRuta, nueva.etiqueta);
-    _notificar();
-    if (descargarDatos) await descargar();
-    unawaited(cargarDashboard());
+
+    // Se esperan los datos de la ruta nueva (creditos, clientes y abonos)
+    // para que las pantallas queden con la informacion correcta sin que el
+    // usuario tenga que pulsar sincronizar a mano.
+    if (descargarDatos) await _sincronizarInicial(nueva.idRuta);
+
+    await _cargarDashboard(nueva.idRuta);
   }
 
   /// Pide al servidor las metricas del escritorio para la ruta actual.
   Future<void> cargarDashboard() async {
     final actual = ruta;
     if (actual == null || cargandoDashboard) return;
+    await _cargarDashboard(actual.idRuta);
+  }
 
+  /// Pinta el escritorio con las ultimas metricas guardadas de esa ruta.
+  void _cargarDashboardLocal(int idRuta) {
+    final json = prefs.dashboardJson;
+    if (json == null || json.isEmpty || prefs.dashboardRuta != '$idRuta') return;
+    try {
+      dashboard = Dashboard.fromJson(jsonDecode(json) as Map);
+    } catch (_) {
+      // Si el cache esta corrupto se ignora y se espera a la red.
+    }
+  }
+
+  /// Carga del escritorio de una ruta concreta.
+  ///
+  /// Marca el progreso antes de avisar a la UI (de forma sincrona) para que la
+  /// pantalla muestre el indicador de carga en vez del estado de error.
+  Future<void> _cargarDashboard(int idRuta) async {
     cargandoDashboard = true;
     _notificar();
     try {
-      dashboard = await _dashboard.cargar(actual.idRuta);
+      final data = await _dashboard.cargar(idRuta);
+      dashboard = data;
+      await prefs.setDashboard('$idRuta', jsonEncode(data.toJson()));
     } on ApiException catch (error) {
       if (error.noAutorizado) {
         await _sesionExpirada();
@@ -206,25 +310,29 @@ class AppState extends ChangeNotifier {
     if (!autenticado) return;
     try {
       rutas = await _rutas.descargarRutas();
-      avisoSync = null;
+      _mostrarAviso(null);
     } on ApiException catch (error) {
       if (error.noAutorizado) {
         await _sesionExpirada();
         return;
       }
-      avisoSync = error.message;
+      _mostrarAviso(error.message);
     }
     _notificar();
   }
 
   /// Descarga previa: catalogos, creditos de la ruta y su historial de abonos.
   /// Es lo que permite trabajar despues sin senal.
+  ///
+  /// Solo se ejecuta la primera vez que la ruta llega al dispositivo o cuando
+  /// el usuario la pide a proposito; los cambios posteriores se traen con la
+  /// sincronizacion incremental.
   Future<void> descargar() async {
     final actual = ruta;
     if (actual == null || descargando) return;
 
     descargando = true;
-    avisoSync = null;
+    _mostrarAviso(null);
     _notificar();
 
     try {
@@ -243,7 +351,7 @@ class AppState extends ChangeNotifier {
       await prefs.setUltimoPull(ahora);
       await _reaplicarSaldoPendiente(actual.idRuta);
     } on ApiException catch (error) {
-      avisoSync = error.message;
+      _mostrarAviso(error.message);
     } finally {
       descargando = false;
       pendientes = await _abonos.contarPendientes();
@@ -262,30 +370,36 @@ class AppState extends ChangeNotifier {
   // Sincronizacion
   // ---------------------------------------------------------------------------
 
-  Future<void> sincronizar() async {
+  Future<void> sincronizar({bool silencioso = false}) async {
     if (!autenticado || sincronizando) return;
 
     if (!enLinea) {
-      avisoSync = 'Sin conexion. Se sincronizara cuando vuelva la senal.';
-      _notificar();
+      if (!silencioso) {
+        _mostrarAviso('Sin conexion. Se sincronizara cuando vuelva la senal.');
+      }
       return;
     }
 
     sincronizando = true;
-    avisoSync = null;
+    if (!silencioso) _mostrarAviso(null);
     _notificar();
 
     try {
       final resultado = await _sync.sincronizar(idRuta: ruta?.idRuta);
-      avisoSync = _mensaje(resultado);
+      // En segundo plano solo se avisa cuando de verdad hubo cambios.
+      if (resultado.huboMovimiento || !silencioso) {
+        _mostrarAviso(_mensaje(resultado));
+      }
     } on ApiException catch (error) {
       if (error.noAutorizado) {
         await _sesionExpirada();
         return;
       }
-      avisoSync = error.message;
+      if (!silencioso) _mostrarAviso(error.message);
     } catch (_) {
-      avisoSync = 'No se pudo sincronizar. Se intentara de nuevo.';
+      if (!silencioso) {
+        _mostrarAviso('No se pudo sincronizar. Se intentara de nuevo.');
+      }
     } finally {
       sincronizando = false;
       pendientes = await _abonos.contarPendientes();
@@ -294,12 +408,24 @@ class AppState extends ChangeNotifier {
   }
 
   String _mensaje(ResultadoSync resultado) {
-    if (!resultado.huboMovimiento) return 'Todo sincronizado.';
     final partes = <String>[];
-    if (resultado.enviados > 0) partes.add('${resultado.enviados} enviado(s)');
+    if (resultado.enviados > 0) partes.add('${resultado.enviados} subido(s) al servidor');
     if (resultado.conError > 0) partes.add('${resultado.conError} con error');
-    if (resultado.recibidos > 0) partes.add('${resultado.recibidos} recibido(s)');
-    return partes.join(', ');
+    if (resultado.recibidos > 0) partes.add('${resultado.recibidos} nuevo(s) desde el servidor');
+    if (partes.isEmpty) return 'Todo sincronizado.';
+    return partes.join(' · ');
+  }
+
+  /// Muestra el aviso de sincronizacion y lo borra solo tras unos segundos
+  /// para que no se quede pegado en pantalla.
+  void _mostrarAviso(String? mensaje) {
+    avisoSync = mensaje;
+    _timerAviso?.cancel();
+    if (mensaje == null) return;
+    _timerAviso = Timer(const Duration(seconds: 8), () {
+      avisoSync = null;
+      _notificar();
+    });
   }
 
   Future<void> _sesionExpirada() async {
@@ -315,8 +441,8 @@ class AppState extends ChangeNotifier {
   // Abonos (crear / editar / eliminar sin conexion)
   // ---------------------------------------------------------------------------
 
-  Future<Abono> crearAbono(DatosAbono datos, {required double saldoActual}) async {
-    final abono = await _abonos.crearOffline(datos, saldoActual: saldoActual);
+  Future<Abono> crearAbono(DatosAbono datos) async {
+    final abono = await _abonos.crearOffline(datos);
     pendientes = await _abonos.contarPendientes();
     _notificar();
     unawaited(sincronizar());
@@ -336,6 +462,26 @@ class AppState extends ChangeNotifier {
     pendientes = await _abonos.contarPendientes();
     _notificar();
     unawaited(sincronizar());
+  }
+
+  /// Activa o desactiva el segundo recorrido de un credito.
+  ///
+  /// Igual que el web: el cambio se guarda en el servidor al confirmar. Se
+  /// actualiza primero el local para que la vista responda al instante y, si
+  /// hay red, se empuja el cambio al servidor.
+  Future<void> cambiarSegundoRecorrido(int idCredito, bool valor) async {
+    await _rutas.actualizarSegundoRecorridoLocal(idCredito, valor);
+    _notificar();
+    if (!enLinea) return;
+    try {
+      await api.patch(Endpoints.segundoRecorrido(idCredito));
+    } on ApiException catch (error) {
+      if (error.noAutorizado) {
+        await _sesionExpirada();
+      }
+    } catch (_) {
+      // Sin red: el cambio local queda y se reflejara al sincronizar.
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -390,6 +536,7 @@ class AppState extends ChangeNotifier {
   @override
   void dispose() {
     _activo = false;
+    _timerAviso?.cancel();
     super.dispose();
   }
 }

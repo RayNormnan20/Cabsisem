@@ -155,21 +155,20 @@ class SyncService {
   Future<int> _traer(int? idRuta) async {
     if (idRuta == null) return 0;
 
-    final since = _prefs.ultimoPull;
     var pagina = 1;
     var ultimaPagina = 1;
-    var recibidos = 0;
     String? serverTime;
+    final todos = <Abono>[];
 
-    // La API entrega los abonos paginados: se recorren todas las paginas.
-    // El cursor (ultimoPull) solo avanza cuando terminaron todas, para no
-    // saltarse cambios si una pagina intermedia falla.
+    // Se recorre TODA la pagina de abonos de la ruta (no solo los cambiados):
+    // el servidor no informa de las eliminaciones hechas en el web, asi que la
+    // unica forma de borrarlas en el telefono al sincronizar es comparar el
+    // historial completo y quedarnos con lo que hoy existe en el servidor.
     do {
       final respuesta = await _api.get(
         Endpoints.syncPull,
         query: {
           'ruta_id': idRuta,
-          if (since != null && since.isNotEmpty) 'since': since,
           'page': pagina,
           'per_page': 1000,
         },
@@ -179,10 +178,7 @@ class SyncService {
       final abonos = mapa['abonos'] as List? ?? const [];
       final creditos = mapa['creditos'] as List? ?? const [];
 
-      for (final fila in abonos.whereType<Map>()) {
-        await _abonos.upsertDesdeApi(Abono.desdeApi(fila));
-      }
-      recibidos += abonos.length;
+      todos.addAll(abonos.whereType<Map>().map(Abono.desdeApi));
 
       final afectados = await _rutas.guardarDesdePull(creditos);
       for (final idCredito in afectados) {
@@ -194,10 +190,14 @@ class SyncService {
       pagina++;
     } while (pagina <= ultimaPagina);
 
+    // Guarda lo recibido y elimina los abonos que ya no existen en el servidor
+    // (por ejemplo, los borrados desde el web). Los pendientes se conservan.
+    final nuevos = await _abonos.reemplazarDeRuta(idRuta, todos);
+
     if (serverTime != null && serverTime.isNotEmpty) {
       await _prefs.setUltimoPull(serverTime);
     }
 
-    return recibidos;
+    return nuevos;
   }
 }

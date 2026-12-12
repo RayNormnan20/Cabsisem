@@ -5,6 +5,8 @@ import '../models/ruta.dart';
 import '../state/app_scope.dart';
 import '../state/app_state.dart';
 import '../widgets/boton_sync.dart';
+import '../widgets/dialogo_seleccion_ruta.dart';
+import 'abonos_page_screen.dart';
 import 'ajustes_screen.dart';
 import 'clientes_screen.dart';
 import 'creditos_screen.dart';
@@ -44,7 +46,7 @@ class _HomeShellState extends State<HomeShell> {
     final elegida = await showDialog<Ruta>(
       context: context,
       barrierDismissible: true,
-      builder: (_) => const _DialogoSeleccionRuta(),
+      builder: (_) => const DialogoSeleccionRuta(),
     );
     _dialogoRutaAbierto = false;
     if (elegida != null && mounted) {
@@ -76,7 +78,31 @@ class _HomeShellState extends State<HomeShell> {
       backgroundColor: WebColors.fondo,
       appBar: _appBar(estado),
       drawer: _drawer(estado),
-      body: DashboardScreen(onSeleccionarRuta: _seleccionarRuta),
+      body: Column(
+        children: [
+          // Aviso de sincronizacion (por ejemplo: "3 nuevo(s) desde el
+          // servidor"). Se limpia solo a los pocos segundos.
+          if (estado.avisoSync != null)
+            Container(
+              width: double.infinity,
+              color: const Color(0xFFFFF3E0),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Row(
+                children: [
+                  const Icon(Icons.sync, size: 18, color: Color(0xFF8D4E00)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      estado.avisoSync!,
+                      style: const TextStyle(color: Color(0xFF8D4E00), fontSize: 13),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          Expanded(child: DashboardScreen(onSeleccionarRuta: _seleccionarRuta)),
+        ],
+      ),
     );
   }
 
@@ -209,7 +235,7 @@ class _HomeShellState extends State<HomeShell> {
               _item(
                 icono: Icons.payments_outlined,
                 titulo: 'Abonos',
-                onTap: () => _abrir(const _Proximamente('Abonos')),
+                onTap: () => _abrir(const AbonosPageScreen()),
               ),
             if (_puede('Ver Creditos Vencidos'))
               _item(
@@ -330,121 +356,6 @@ class _Proximamente extends StatelessWidget {
                   textAlign: TextAlign.center),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Modal de seleccion de ruta.
-///
-/// Al tocar una ruta se selecciona al instante (se aplica y se cierra el
-/// modal), sin tener que pulsar un boton aparte. "Cerrar" solo cancela.
-class _DialogoSeleccionRuta extends StatelessWidget {
-  const _DialogoSeleccionRuta();
-
-  @override
-  Widget build(BuildContext context) {
-    final estado = AppScope.of(context);
-
-    return Dialog(
-      backgroundColor: WebColors.panel,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 380),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 8, 8),
-              child: Row(
-                children: [
-                  const Expanded(
-                    child: Text(
-                      'Seleccionar ruta',
-                      style: TextStyle(
-                        color: WebColors.texto,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close, color: WebColors.textoTenue),
-                  ),
-                ],
-              ),
-            ),
-            if (estado.rutas.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(24),
-                child: Text('No hay rutas asignadas.',
-                    style: TextStyle(color: WebColors.textoTenue)),
-              )
-            else
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 320),
-                child: ListView(
-                  shrinkWrap: true,
-                  children: [
-                    for (final ruta in estado.rutas)
-                      _opcion(
-                        context,
-                        ruta,
-                        seleccionada: ruta.idRuta == estado.ruta?.idRuta,
-                      ),
-                  ],
-                ),
-              ),
-            const Divider(height: 1, color: WebColors.borde),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: SizedBox(
-                width: double.infinity,
-                child: OutlinedButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: WebColors.textoSuave,
-                    side: const BorderSide(color: WebColors.borde),
-                  ),
-                  child: const Text('Cerrar'),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _opcion(BuildContext context, Ruta ruta, {required bool seleccionada}) {
-    return InkWell(
-      // Un solo toque: aplica la ruta y cierra el modal.
-      onTap: () => Navigator.of(context).pop(ruta),
-      child: Container(
-        color: seleccionada ? WebColors.panelClaro : Colors.transparent,
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-        child: Row(
-          children: [
-            Icon(
-              seleccionada ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-              size: 18,
-              color: seleccionada ? WebColors.seleccion : WebColors.textoTenue,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                '- ${ruta.etiqueta}',
-                style: TextStyle(
-                  color: seleccionada ? WebColors.texto : WebColors.textoSuave,
-                  fontSize: 14,
-                  fontWeight: seleccionada ? FontWeight.w600 : FontWeight.normal,
-                ),
-              ),
-            ),
-            const Icon(Icons.chevron_right, size: 18, color: WebColors.textoTenue),
-          ],
         ),
       ),
     );

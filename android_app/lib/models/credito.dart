@@ -10,6 +10,7 @@ class Credito {
     this.valorCredito = 0,
     this.porcentajeInteres = 0,
     this.saldoActual = 0,
+    this.descuentoAplicado = 0,
     this.valorCuota = 0,
     this.numeroCuotas,
     this.formaPago,
@@ -27,6 +28,7 @@ class Credito {
   final double valorCredito;
   final double porcentajeInteres;
   final double saldoActual;
+  final double descuentoAplicado;
   final double valorCuota;
   final int? numeroCuotas;
   final String? formaPago;
@@ -70,6 +72,7 @@ class Credito {
       valorCredito: (json['valor_credito'] as num?)?.toDouble() ?? 0,
       porcentajeInteres: (json['porcentaje_interes'] as num?)?.toDouble() ?? 0,
       saldoActual: (json['saldo_actual'] as num?)?.toDouble() ?? 0,
+      descuentoAplicado: (json['descuento_aplicado'] as num?)?.toDouble() ?? 0,
       valorCuota: (json['valor_cuota'] as num?)?.toDouble() ?? 0,
       numeroCuotas: (json['numero_cuotas'] as num?)?.toInt(),
       formaPago: json['forma_pago']?.toString(),
@@ -89,6 +92,7 @@ class Credito {
         valorCredito: (map['valor_credito'] as num?)?.toDouble() ?? 0,
         porcentajeInteres: (map['porcentaje_interes'] as num?)?.toDouble() ?? 0,
         saldoActual: (map['saldo_actual'] as num?)?.toDouble() ?? 0,
+        descuentoAplicado: (map['descuento_aplicado'] as num?)?.toDouble() ?? 0,
         valorCuota: (map['valor_cuota'] as num?)?.toDouble() ?? 0,
         numeroCuotas: (map['numero_cuotas'] as num?)?.toInt(),
         formaPago: map['forma_pago'] as String?,
@@ -107,6 +111,7 @@ class Credito {
         'valor_credito': valorCredito,
         'porcentaje_interes': porcentajeInteres,
         'saldo_actual': saldoActual,
+        'descuento_aplicado': descuentoAplicado,
         'valor_cuota': valorCuota,
         'numero_cuotas': numeroCuotas,
         'forma_pago': formaPago,

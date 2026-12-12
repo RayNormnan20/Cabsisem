@@ -55,6 +55,11 @@ class ApiClient {
     return _ejecutar(() => _dio.put('$baseUrl$path', data: body, options: opciones));
   }
 
+  Future<dynamic> patch(String path, {Object? body}) async {
+    final opciones = await _opciones();
+    return _ejecutar(() => _dio.patch('$baseUrl$path', data: body, options: opciones));
+  }
+
   Future<dynamic> delete(String path) async {
     final opciones = await _opciones();
     return _ejecutar(() => _dio.delete('$baseUrl$path', options: opciones));

@@ -53,4 +53,22 @@ class Dashboard {
         efectivoCount: _entero(json['efectivo_count']),
         efectivoSum: _decimal(json['efectivo_sum']),
       );
+
+  /// Serializa las metricas para guardarlas en el almacenamiento local y
+  /// poder pintar el escritorio al instante, sin esperar a la red.
+  Map<String, dynamic> toJson() => {
+        'por_cobrar': porCobrar,
+        'pagos_hoy': pagosHoy,
+        'cuotas_hoy': cuotasHoy,
+        'pagadas_hoy': pagadasHoy,
+        'clientes_registrados': clientesRegistrados,
+        'abonos_registrados': abonosRegistrados,
+        'abonos_abonados': abonosAbonados,
+        'creditos_activos': creditosActivos,
+        'creditos_otorgados': creditosOtorgados,
+        'yape_count': yapeCount,
+        'yape_sum': yapeSum,
+        'efectivo_count': efectivoCount,
+        'efectivo_sum': efectivoSum,
+      };
 }

@@ -6,34 +6,41 @@ use App\Http\Controllers\Controller;
 use App\Models\Concepto;
 use App\Models\TipoDocumento;
 use App\Models\TipoPago;
+use App\Models\YapeCliente;
+use App\Settings\GeneralSettings;
 
 class CatalogoApiController extends Controller
 {
     /**
      * Tipos de concepto (metodo de pago) disponibles para los abonos.
-     * Deben coincidir con las opciones del formulario web.
+     * Deben coincidir EXACTAMENTE con getMobileTipoConceptoOptions() del web.
      *
      * @var array<int, string>
      */
     private const TIPOS_CONCEPTO_ABONO = [
-        'Efectivo',
         'Yape',
+        'Efectivo',
         'Abono completar p.',
         'Abono sin firma Chis',
-        'otros egresos',
-        'otro ingresos',
-        'Abono Sobrante COB',
-        'Abono Faltante COB',
-        'Efectivo CLi. No Regis.',
-        'Entrega Caja COBRADOR',
-        'Abono de Descuento',
-        'ENTREGA E.',
         'Abono no Registrado',
+        'Otros egresos',
+        'Otros ingresos',
+        'Abono sobrante cob',
+        'Abono faltante cob',
+        'Sueldo cobrador',
+        'Efectivo CLi. No Regis.',
+        'Entrega caja COBRADOR',
+        'Abono de Descuento',
+        'Entrega E.',
     ];
 
     /**
      * Catalogos que la app descarga una vez para operar sin conexion
      * (selects de la pantalla de abonos).
+     *
+     * Incluye ademas los flags de configuracion y las cuentas Yape para que el
+     * movil pueda replicar EXACTAMENTE la logica y las opciones del formulario
+     * web (getMobileYapeOptions / shouldShowMobile* de CreateAbonos).
      */
     public function index()
     {
@@ -53,8 +60,72 @@ class CatalogoApiController extends Controller
                     ->get(['id_tipo_documento', 'nombre']),
 
                 'tipos_concepto_abono' => self::TIPOS_CONCEPTO_ABONO,
+
+                // Visibilidad de los switches/opciones, igual que el web.
+                'abono_flags' => [
+                    'enable_yape_filter' => (bool) ($this->settings()->enable_yape_filter ?? true),
+                    'enable_devolucion_filter' => (bool) ($this->settings()->enable_devolucion_filter ?? false),
+                    'enable_segundo_recorrido_filter' => (bool) ($this->settings()->enable_segundo_recorrido_filter ?? false),
+                ],
+
+                // Cuentas Yape con su monto y lo realmente yapeado. El movil
+                // aplica el mismo filtro que getMobileYapeOptions() segun el
+                // switch de devolucion y el check "solo completados".
+                'yape_opciones' => $this->yapeOpciones(),
             ],
             'generado_en' => now()->toIso8601String(),
         ]);
+    }
+
+    /**
+     * Cuentas Yape del dia con su monto y lo realmente yapeado.
+     *
+     * Se pide aparte del catalogo (que va cacheado) para que el movil tenga
+     * siempre las opciones frescas al elegir el metodo "Yape".
+     */
+    public function yape()
+    {
+        return response()->json([
+            'status' => 'success',
+            'data' => $this->yapeOpciones(),
+            'generado_en' => now()->toIso8601String(),
+        ]);
+    }
+
+    private function settings(): GeneralSettings
+    {
+        return app(GeneralSettings::class);
+    }
+
+    /**
+     * @return array<int, array{id:int,nombre:string,monto:float,yapeado_real:float}>
+     */
+    private function yapeOpciones(): array
+    {
+        $opciones = [];
+
+        $yapeClientes = YapeCliente::query()
+            ->whereNotNull('nombre')
+            ->where('nombre', '!=', '')
+            ->with('abonos')
+            ->get();
+
+        foreach ($yapeClientes as $yapeCliente) {
+            $yapeadoReal = 0.0;
+            foreach ($yapeCliente->abonos as $abono) {
+                $yapeadoReal += $abono->es_devolucion ? -(float) $abono->monto_abono : (float) $abono->monto_abono;
+            }
+
+            $opciones[] = [
+                'id' => (int) $yapeCliente->id,
+                'nombre' => (string) $yapeCliente->nombre,
+                'monto' => (float) ($yapeCliente->monto ?? 0),
+                'yapeado_real' => round($yapeadoReal, 2),
+            ];
+        }
+
+        usort($opciones, fn ($a, $b) => strcmp($a['nombre'], $b['nombre']));
+
+        return $opciones;
     }
 }

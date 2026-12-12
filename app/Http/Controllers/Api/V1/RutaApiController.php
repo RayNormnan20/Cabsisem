@@ -110,6 +110,28 @@ class RutaApiController extends Controller
         ]);
     }
 
+    /**
+     * Activa/desactiva el segundo recorrido del credito.
+     *
+     * Igual que el modal "Confirmar 2do recorrido" del formulario web: guarda
+     * el flag en el credito del servidor y devuelve el credito actualizado.
+     */
+    public function segundoRecorrido(Request $request, int $idCredito)
+    {
+        $credito = Creditos::findOrFail($idCredito);
+        $this->autorizarRuta($request, (int) $credito->id_ruta);
+
+        $nuevo = ! (bool) $credito->segundo_recorrido;
+        $credito->segundo_recorrido = $nuevo;
+        $credito->save();
+
+        return response()->json([
+            'status' => 'success',
+            'data' => new CreditoResource($credito->fresh('cliente')),
+            'generado_en' => now()->toIso8601String(),
+        ]);
+    }
+
     private function autorizarRuta(Request $request, int $idRuta): void
     {
         $tieneAcceso = $request->user()->rutas()->where('ruta.id_ruta', $idRuta)->exists();
