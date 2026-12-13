@@ -1,7 +1,6 @@
 import 'package:dio/dio.dart';
 
 import '../config/app_config.dart';
-import '../storage/preferences.dart';
 import '../storage/token_store.dart';
 import 'api_exception.dart';
 
@@ -10,9 +9,7 @@ import 'api_exception.dart';
 /// Adjunta el token de Sanctum y convierte cualquier fallo en [ApiException],
 /// de modo que las pantallas no tengan que conocer a Dio.
 class ApiClient {
-  ApiClient(this._prefs);
-
-  final Preferences _prefs;
+  ApiClient();
 
   late final Dio _dio = Dio(
     BaseOptions(
@@ -24,10 +21,8 @@ class ApiClient {
     ),
   );
 
-  String get baseUrl {
-    final valor = _prefs.baseUrl;
-    return valor.isEmpty ? AppConfig.defaultBaseUrl : valor;
-  }
+  /// La app trabaja solo contra la API de produccion.
+  String get baseUrl => AppConfig.defaultBaseUrl;
 
   Future<Options> _opciones() async {
     final token = await TokenStore.leer();

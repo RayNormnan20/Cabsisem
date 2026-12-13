@@ -31,10 +31,17 @@ class Endpoints {
   static const String logout = '/logout';
 
   static const String catalogos = '/catalogos';
+  static const String yapeOpciones = '/yape-opciones';
   static const String rutas = '/rutas';
 
+  static const String dashboard = '/dashboard';
+
   static String creditosDeRuta(int idRuta) => '/rutas/$idRuta/creditos';
+  static String clientesDeRuta(int idRuta) => '/rutas/$idRuta/clientes';
   static String abonosDeRuta(int idRuta) => '/rutas/$idRuta/abonos';
+
+  /// Activa/desactiva el segundo recorrido del credito (modal del web).
+  static String segundoRecorrido(int idCredito) => '/creditos/$idCredito/segundo-recorrido';
 
   static const String abonos = '/abonos';
   static String abono(int idAbono) => '/abonos/$idAbono';

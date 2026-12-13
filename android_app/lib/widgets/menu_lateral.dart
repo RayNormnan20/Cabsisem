@@ -5,7 +5,6 @@ import '../models/ruta.dart';
 import '../state/app_scope.dart';
 import '../state/app_state.dart';
 import '../screens/abonos_page_screen.dart';
-import '../screens/ajustes_screen.dart';
 import '../screens/clientes_screen.dart';
 import '../screens/creditos_screen.dart';
 import 'boton_sync.dart';
@@ -15,9 +14,9 @@ import 'dialogo_seleccion_ruta.dart';
 /// Menu lateral (drawer) compartido por todas las pantallas.
 ///
 /// Es el mismo menu del escritorio: agrupa Clientes, Creditos, Abonos y las
-/// demas secciones, ademas de las acciones de sincronizacion, cambio de ruta,
-/// ajustes y cierre de sesion. Al definir un `drawer` en cualquier `Scaffold`,
-/// Flutter muestra solo el boton "espagueti" (☰) en la barra superior.
+/// demas secciones, ademas de las acciones de sincronizacion, cambio de ruta y
+/// cierre de sesion. Al definir un `drawer` en cualquier `Scaffold`, Flutter
+/// muestra solo el boton "espagueti" (☰) en la barra superior.
 class MenuLateral extends StatelessWidget {
   const MenuLateral({super.key, this.activo});
 
@@ -155,12 +154,6 @@ class MenuLateral extends StatelessWidget {
                 _cerrar(context);
                 AppScope.of(context).descargar();
               },
-            ),
-            _item(
-              icono: Icons.settings_outlined,
-              titulo: 'Ajustes del servidor',
-              activo: activo == 'ajustes',
-              onTap: () => _ir(context, const AjustesScreen()),
             ),
             const SizedBox(height: 16),
             const Padding(

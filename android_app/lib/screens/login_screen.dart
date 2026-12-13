@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../core/network/api_exception.dart';
 import '../state/app_scope.dart';
-import 'ajustes_screen.dart';
 
 /// Inicio de sesion con el mismo diseno de "calculadora" que usa la web.
 ///
@@ -284,15 +283,13 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final estado = AppScope.of(context);
-
     return Scaffold(
       backgroundColor: _bg,
       body: SafeArea(
         child: Column(
           children: [
             // Area de pantalla (crece para ocupar el resto de la altura).
-            Expanded(flex: 2, child: _pantalla(estado.baseUrl)),
+            Expanded(flex: 2, child: _pantalla()),
             // Teclado a pantalla completa.
             Expanded(flex: 3, child: _teclado()),
           ],
@@ -301,7 +298,7 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Widget _pantalla(String baseUrl) {
+  Widget _pantalla() {
     final mostrar = _paso == 1
         ? (_valor.isEmpty ? '\u00A0' : _valor.replaceAll('*', 'x'))
         : (_clave.isEmpty ? '\u00A0' : '*' * _clave.length);
@@ -311,16 +308,6 @@ class _LoginScreenState extends State<LoginScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Align(
-            alignment: Alignment.topRight,
-            child: IconButton(
-              tooltip: 'Servidor: $baseUrl',
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const AjustesScreen()),
-              ),
-              icon: const Icon(Icons.settings, size: 18, color: Color(0x59E5EEF5)),
-            ),
-          ),
           const Spacer(),
           Text(
             _etiqueta,
@@ -334,7 +321,7 @@ class _LoginScreenState extends State<LoginScreen> {
           Text(
             mostrar,
             textAlign: TextAlign.right,
-            style: const TextStyle(fontSize: 40, color: _text),
+            style: const TextStyle(fontSize: 50, color: _text),
           ),
           const SizedBox(height: 8),
           Text(_error, style: const TextStyle(fontSize: 13, color: _rojo)),
@@ -424,7 +411,7 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Text(
               texto,
               style: TextStyle(
-                fontSize: igual ? 28 : 20,
+                fontSize: 32,
                 fontWeight: igual ? FontWeight.w600 : FontWeight.normal,
                 color: operador ? _muted : _text,
               ),

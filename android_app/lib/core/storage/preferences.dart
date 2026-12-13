@@ -1,13 +1,12 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Preferencias simples que sobreviven al cierre de la app
-/// (URL del servidor, ruta seleccionada y datos ligeros en formato JSON).
+/// (ruta seleccionada y datos ligeros en formato JSON).
 class Preferences {
   Preferences._(this._prefs);
 
   final SharedPreferences _prefs;
 
-  static const String _kBaseUrl = 'base_url';
   static const String _kIdRuta = 'id_ruta_seleccionada';
   static const String _kRutaNombre = 'ruta_nombre_seleccionada';
   static const String _kUltimaDescarga = 'ultima_descarga';
@@ -20,9 +19,6 @@ class Preferences {
 
   static Future<Preferences> crear() async =>
       Preferences._(await SharedPreferences.getInstance());
-
-  String get baseUrl => _prefs.getString(_kBaseUrl) ?? '';
-  Future<void> setBaseUrl(String valor) => _prefs.setString(_kBaseUrl, valor);
 
   int? get idRuta => _prefs.getInt(_kIdRuta);
   String get rutaNombre => _prefs.getString(_kRutaNombre) ?? '';

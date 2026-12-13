@@ -54,6 +54,12 @@ class AppState extends ChangeNotifier {
   bool _activo = true;
   Timer? _timerAviso;
 
+  // Si llega una peticion de sincronizar mientras hay otra en curso, se
+  // recuerda para repetirla al terminar (no se solapan dos pasadas).
+  bool _resyncPendiente = false;
+  bool _resyncReconciliar = false;
+  bool _resyncVisible = false;
+
   bool get autenticado => usuario != null;
   bool get enLinea => ConnectivityService.instancia.enLinea;
 
@@ -63,7 +69,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> iniciar() async {
     prefs = await Preferences.crear();
-    api = ApiClient(prefs);
+    api = ApiClient();
     _auth = AuthRepository(api);
     _rutas = RutaRepository(api);
     _abonos = AbonoRepository(api);
@@ -145,18 +151,34 @@ class AppState extends ChangeNotifier {
     unawaited(_sincronizarInicial(actual.idRuta));
   }
 
-  /// Si la ruta aun no tiene datos completos en el telefono (creditos o
-  /// clientes) se descarga por completo; si ya estaban, solo se piden los
-  /// cambios (rapido, sin recargar todo).
+  /// Sincroniza la ruta activa reutilizando lo que ya hay en el telefono.
+  ///
+  /// Si la ruta nunca se ha descargado en este dispositivo (no hay marca del
+  /// ultimo pull de esa ruta) se hace la descarga previa completa; si ya esta,
+  /// solo se piden los cambios. Asi no se vuelve a bajar todo el historial de
+  /// abonos en cada arranque o cambio de ruta.
   Future<void> _sincronizarInicial(int idRuta) async {
     if (!enLinea) return;
-    final creditos = await _rutas.creditosDeRuta(idRuta);
-    final clientes = await _rutas.clientesDeRuta(idRuta);
-    if (creditos.isEmpty || clientes.isEmpty) {
+
+    if (prefs.ultimoPullDeRuta(idRuta) == null) {
       await descargar();
-    } else {
-      await sincronizar(silencioso: true);
+      return;
     }
+
+    // La ruta ya esta en el telefono. Si por lo que sea no tiene la lista de
+    // clientes (seccion Clientes) se baja aparte (lista pequena) sin rehacer
+    // toda la descarga ni el historial de abonos.
+    final clientes = await _rutas.clientesDeRuta(idRuta);
+    if (clientes.isEmpty) {
+      try {
+        await _rutas.descargarClientes(idRuta);
+        _notificar();
+      } catch (_) {
+        // Si falla, se continua con la sincronizacion incremental.
+      }
+    }
+
+    await sincronizar(silencioso: true);
   }
 
   /// Verifica si un celular o correo existe (paso 1 del login calculadora).
@@ -231,17 +253,6 @@ class AppState extends ChangeNotifier {
     avisoSync = null;
     _notificar();
   }
-
-  Future<void> guardarBaseUrl(String url) async {
-    var limpio = url.trim();
-    if (limpio.endsWith('/')) {
-      limpio = limpio.substring(0, limpio.length - 1);
-    }
-    await prefs.setBaseUrl(limpio);
-    _notificar();
-  }
-
-  String get baseUrl => api.baseUrl;
 
   // ---------------------------------------------------------------------------
   // Ruta y descarga previa
@@ -385,7 +396,17 @@ class AppState extends ChangeNotifier {
     bool silencioso = false,
     bool reconciliar = false,
   }) async {
-    if (!autenticado || sincronizando) return;
+    if (!autenticado) return;
+
+    // Ya hay una sincronizacion en curso: no se solapan dos pasadas. Se
+    // recuerda la peticion para repetirla al terminar, asi al registrar varios
+    // abonos seguidos no se queda ninguno sin subir.
+    if (sincronizando) {
+      _resyncPendiente = true;
+      _resyncReconciliar = _resyncReconciliar || reconciliar;
+      if (!silencioso) _resyncVisible = true;
+      return;
+    }
 
     if (!enLinea) {
       if (!silencioso) {
@@ -421,6 +442,20 @@ class AppState extends ChangeNotifier {
       sincronizando = false;
       pendientes = await _abonos.contarPendientes();
       _notificar();
+
+      // Si mientras sincronizaba se pidio otra pasada (por ejemplo, se
+      // registraron mas abonos), se lanza ahora en segundo plano.
+      if (_resyncPendiente) {
+        final reconciliarPendiente = _resyncReconciliar;
+        final visible = _resyncVisible;
+        _resyncPendiente = false;
+        _resyncReconciliar = false;
+        _resyncVisible = false;
+        unawaited(sincronizar(
+          silencioso: !visible,
+          reconciliar: reconciliarPendiente,
+        ));
+      }
     }
   }
 

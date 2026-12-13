@@ -156,6 +156,10 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
       _usarSegundaFecha = true;
       _segundaFecha = DateTime.tryParse(segunda);
     }
+
+    // Al escribir un monto nuevo se oculta el aviso de error anterior, igual
+    // que el web (que vuelve a validar en cada intento).
+    _monto.addListener(_limpiarError);
   }
 
   @override
@@ -164,6 +168,23 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
     if (!_primero) return;
     _primero = false;
     _cargarResumen();
+  }
+
+  @override
+  void didUpdateWidget(covariant PanelPagoAbono oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Al cambiar de cliente/credito se reinician los avisos (naranja de "sin
+    // creditos" y rojo de validacion).
+    if (oldWidget.credito.idCredito != widget.credito.idCredito ||
+        oldWidget.credito.idCliente != widget.credito.idCliente) {
+      _avisoCreditosCerrado = false;
+      _error = null;
+    }
+  }
+
+  /// Oculta el aviso de error de validacion en cuanto cambia el monto.
+  void _limpiarError() {
+    if (_error != null && mounted) setState(() => _error = null);
   }
 
   @override
@@ -501,22 +522,24 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
   }
 
   Future<void> _guardar() async {
+    // Misma validacion que el "crear abono" del web responsive: no se registra
+    // sin cliente ni sin credito activo.
     if (_sinCliente) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Selecciona un cliente para registrar un abono.'),
-        ),
-      );
+      setState(() => _error = 'Selecciona un cliente para registrar un abono.');
+      return;
+    }
+    if (_sinCredito) {
+      setState(() => _error = 'El cliente no tiene créditos activos');
       return;
     }
     final monto = double.tryParse(_monto.text.replaceAll(',', '.')) ?? 0;
     if (monto <= 0) {
-      setState(() => _error = 'Ingresa un monto valido.');
+      setState(() => _error = 'El monto debe ser mayor a 0.');
       return;
     }
-    if (!_devolucion && monto > _saldoDisponible + 0.001) {
+    if (!_devolucion && monto > _saldoDisponible + 0.0001) {
       setState(() => _error =
-          'El abono (${Moneda.plano(monto)}) supera el saldo disponible (${Moneda.plano(_saldoDisponible)}).');
+          'El abono supera el saldo. Ingresaste ${Moneda.plano(monto)} y el saldo disponible es ${Moneda.plano(_saldoDisponible)}.');
       return;
     }
 
@@ -627,6 +650,10 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
           const SizedBox(width: 8),
           Expanded(
             child: Text(_error!, style: const TextStyle(color: Color(0xFFC62828))),
+          ),
+          InkWell(
+            onTap: () => setState(() => _error = null),
+            child: const Icon(Icons.close, size: 18, color: Color(0xFFC62828)),
           ),
         ],
       ),
@@ -965,21 +992,32 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
       _botonAccion(icono: Icons.credit_card_outlined, onTap: _abrirCreditos);
 
   Widget _botonPagar() {
+    // Sin credito activo el boton PAGAR queda deshabilitado (no se puede
+    // registrar un abono), igual que exige la logica del web.
+    final habilitado = !_sinCredito && !_guardando;
     return Material(
       borderRadius: BorderRadius.circular(4),
       child: InkWell(
         borderRadius: BorderRadius.circular(4),
-        onTap: _guardando ? null : _guardar,
+        onTap: habilitado ? _guardar : null,
         child: Container(
           height: 44,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xFF1DA1F2), Color(0xFF1696E8)],
+            gradient: _sinCredito
+                ? const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0xFFCBD5E1), Color(0xFF94A3B8)],
+                  )
+                : const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0xFF1DA1F2), Color(0xFF1696E8)],
+                  ),
+            border: Border.all(
+              color: _sinCredito ? const Color(0xFF94A3B8) : const Color(0xFF1489D4),
             ),
-            border: Border.all(color: const Color(0xFF1489D4)),
             borderRadius: BorderRadius.circular(4),
           ),
           child: _guardando

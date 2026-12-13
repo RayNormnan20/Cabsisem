@@ -208,13 +208,17 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
   // ---------------------------------------------------------------------------
 
   Future<void> _abrirSelectorCliente() async {
-    // Un credito activo por cliente (los que tienen saldo pendiente).
+    // Un credito activo por cliente: SOLO los que tienen saldo pendiente
+    // (saldo > 0), igual que `clientesActivos` del web. Los clientes cuyo
+    // credito ya esta en 0 (pagado) salen en rojo, no en negro.
     final activos = <int, Credito>{};
     for (final c in _creditos) {
+      if (c.saldoActual <= 0) continue;
       activos.putIfAbsent(c.idCliente, () => c);
     }
+    // Igual que el header del web: los clientes se listan por `id_cliente`.
     final clientes = _clientesPorId.values.toList()
-      ..sort((a, b) => a.etiqueta.toLowerCase().compareTo(b.etiqueta.toLowerCase()));
+      ..sort((a, b) => a.idCliente.compareTo(b.idCliente));
 
     final elegido = await showModalBottomSheet<Credito?>(
       context: context,
@@ -254,6 +258,7 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
     final credito = _creditosPorId[abono.idCredito];
     final accion = await showModalBottomSheet<String>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
@@ -350,7 +355,9 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
                   // Sin cliente queda con valores vacios ("---" / S/ 0.00) y el
                   // boton PAGAR avisa que hay que elegir un cliente.
                   PanelPagoAbono(
-                    key: ValueKey('panel-$_refresco-${_creditoSel?.idCredito ?? 0}'),
+                    key: ValueKey(
+                      'panel-$_refresco-${_creditoSel?.idCredito ?? 0}-${_creditoSel?.idCliente ?? 0}',
+                    ),
                     credito: _creditoSel ??
                         const Credito(idCredito: 0, idCliente: 0, idRuta: 0),
                     onGuardado: _trasRegistrar,
@@ -379,9 +386,12 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
             seleccionado.clienteNombre ??
             'Cliente #${seleccionado.idCliente}');
 
-    // Cliente sin credito activo: se pinta en rojo igual que en el selector.
+    // Cliente sin credito activo (ningun credito con saldo pendiente): se pinta
+    // en rojo igual que en el selector y que el header del web.
     final sinCredito = seleccionado != null &&
-        !_creditos.any((c) => c.idCliente == seleccionado.idCliente);
+        !_creditos.any(
+          (c) => c.idCliente == seleccionado.idCliente && c.saldoActual > 0,
+        );
 
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 5),
@@ -924,8 +934,9 @@ class _SelectorClienteSheetState extends State<_SelectorClienteSheet> {
       widget.activos.containsKey(cliente.idCliente);
 
   List<Cliente> get _visibles {
+    // Mismo orden que el header del web: por `id_cliente` (no alfabetico).
     final lista = widget.clientes.where((c) => c.activo).toList()
-      ..sort((a, b) => a.etiqueta.toLowerCase().compareTo(b.etiqueta.toLowerCase()));
+      ..sort((a, b) => a.idCliente.compareTo(b.idCliente));
     if (_texto.trim().isEmpty) return lista;
     final patron = _texto.trim().toLowerCase();
     return lista.where((c) => c.etiqueta.toLowerCase().contains(patron)).toList();
@@ -1245,92 +1256,94 @@ class _DetalleAbonoSheet extends StatelessWidget {
     final tieneFoto = (path != null && File(path).existsSync()) || (url != null && url.isNotEmpty);
 
     return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    nombreCliente,
-                    style: const TextStyle(
-                      color: _valorColor,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: abono.esDevolucion ? _rojo : _verde,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    abono.esDevolucion ? 'DEVOLUCIÓN' : 'ABONO',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            _fila('Fecha', Fechas.fechaHora(abono.fechaPago?.toIso8601String())),
-            _fila('Usuario', nombreUsuario),
-            _fila('Forma de pago', credito?.formaPago ?? '---'),
-            _fila('Detalle', abono.metodoPago),
-            _fila('Cantidad', Moneda.formatear(concepto?.monto ?? abono.montoAbono)),
-            _fila('Monto', Moneda.formatear(abono.montoAbono)),
-            _fila('Saldo anterior', Moneda.formatear(abono.saldoAnterior)),
-            _fila('Saldo posterior', Moneda.formatear(abono.saldoPosterior)),
-            if (abono.observaciones != null && abono.observaciones!.isNotEmpty)
-              _fila('Comentario', abono.observaciones!),
-            if (tieneFoto) ...[
-              const SizedBox(height: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 180,
-                  child: (path != null && File(path).existsSync())
-                      ? Image.file(File(path), fit: BoxFit.cover)
-                      : Image.network(url!, fit: BoxFit.cover),
-                ),
-              ),
-            ],
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                if (_puede(context, 'Actualizar Abonos'))
+      child: SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
                   Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: credito == null
-                          ? null
-                          : () => Navigator.pop(context, 'editar'),
-                      icon: const Icon(Icons.edit_outlined, size: 18),
-                      label: const Text('Editar'),
+                    child: Text(
+                      nombreCliente,
+                      style: const TextStyle(
+                        color: _valorColor,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
-                if (_puede(context, 'Eliminar Abonos')) ...[
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(backgroundColor: _rojo),
-                      onPressed: () => Navigator.pop(context, 'eliminar'),
-                      icon: const Icon(Icons.delete_outline, size: 18),
-                      label: const Text('Eliminar'),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: abono.esDevolucion ? _rojo : _verde,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      abono.esDevolucion ? 'DEVOLUCIÓN' : 'ABONO',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w900,
+                      ),
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 12),
+              _fila('Fecha', Fechas.fechaHora(abono.fechaPago?.toIso8601String())),
+              _fila('Usuario', nombreUsuario),
+              _fila('Forma de pago', credito?.formaPago ?? '---'),
+              _fila('Detalle', abono.metodoPago),
+              _fila('Cantidad', Moneda.formatear(concepto?.monto ?? abono.montoAbono)),
+              _fila('Monto', Moneda.formatear(abono.montoAbono)),
+              _fila('Saldo anterior', Moneda.formatear(abono.saldoAnterior)),
+              _fila('Saldo posterior', Moneda.formatear(abono.saldoPosterior)),
+              if (abono.observaciones != null && abono.observaciones!.isNotEmpty)
+                _fila('Comentario', abono.observaciones!),
+              if (tieneFoto) ...[
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 180,
+                    child: (path != null && File(path).existsSync())
+                        ? Image.file(File(path), fit: BoxFit.cover)
+                        : Image.network(url!, fit: BoxFit.cover),
+                  ),
+                ),
               ],
-            ),
-          ],
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  if (_puede(context, 'Actualizar Abonos'))
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: credito == null
+                            ? null
+                            : () => Navigator.pop(context, 'editar'),
+                        icon: const Icon(Icons.edit_outlined, size: 18),
+                        label: const Text('Editar'),
+                      ),
+                    ),
+                  if (_puede(context, 'Eliminar Abonos')) ...[
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(backgroundColor: _rojo),
+                        onPressed: () => Navigator.pop(context, 'eliminar'),
+                        icon: const Icon(Icons.delete_outline, size: 18),
+                        label: const Text('Eliminar'),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

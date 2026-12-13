@@ -6,7 +6,6 @@ import '../state/app_scope.dart';
 import '../state/app_state.dart';
 import '../widgets/dialogo_seleccion_ruta.dart';
 import '../widgets/menu_lateral.dart';
-import 'ajustes_screen.dart';
 import 'dashboard_screen.dart';
 
 /// Contenedor principal tras iniciar sesion: menu lateral (drawer) igual al
@@ -136,13 +135,6 @@ class _HomeShellState extends State<HomeShell> {
               ),
             ),
           ),
-        IconButton(
-          tooltip: 'Servidor',
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const AjustesScreen()),
-          ),
-          icon: const Icon(Icons.settings, color: WebColors.textoSuave),
-        ),
         Padding(
           padding: const EdgeInsets.only(right: 12, left: 4),
           child: CircleAvatar(
