@@ -334,12 +334,22 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
   }
 
   /// Nombre de la forma de pago, igual que el web (credito.tipoPago.nombre,
-  /// con "Diario" por defecto).
+  /// con "Diario" por defecto). Si el servidor no manda el nombre, se resuelve
+  /// con el catalogo local (id -> nombre).
   String _formaPago(Credito? credito) {
     final nombre = credito?.formaPagoNombre;
     if (nombre != null && nombre.isNotEmpty) return nombre;
+
     final codigo = credito?.formaPago;
-    if (codigo != null && codigo.isNotEmpty) return codigo;
+    if (codigo != null && codigo.isNotEmpty) {
+      final id = int.tryParse(codigo);
+      if (id != null) {
+        for (final forma in AppScope.of(context).catalogo.formasPago) {
+          if (forma.id == id) return forma.nombre;
+        }
+      }
+      return codigo;
+    }
     return 'Diario';
   }
 

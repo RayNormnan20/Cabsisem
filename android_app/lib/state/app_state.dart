@@ -46,6 +46,11 @@ class AppState extends ChangeNotifier {
   Catalogo catalogo = Catalogo.vacio;
   Dashboard? dashboard;
 
+  /// Version del formato de los datos locales. Se sube cuando la app agrega
+  /// campos nuevos (forma de pago y usuario del abono) para forzar una unica
+  /// descarga completa que los traiga; el pull incremental no los refresca.
+  static const int _datosVersionActual = 2;
+
   bool iniciando = true;
   bool descargando = false;
   bool sincronizando = false;
@@ -161,6 +166,16 @@ class AppState extends ChangeNotifier {
   /// abonos en cada arranque o cambio de ruta.
   Future<void> _sincronizarInicial(int idRuta) async {
     if (!enLinea) return;
+
+    // Si cambió el formato de los datos locales (campos nuevos como la forma
+    // de pago o el usuario del abono), se rehace una descarga completa UNA sola
+    // vez. Sin esto la descarga completa no vuelve a correr y esos campos se
+    // quedan vacios en los datos ya guardados. Si falla por red, se reintenta
+    // en el proximo intento de sincronizar.
+    if (prefs.datosVersion != _datosVersionActual) {
+      await descargar();
+      if (prefs.datosVersion != _datosVersionActual) return;
+    }
 
     if (prefs.ultimoPullDeRuta(idRuta) == null) {
       await descargar();
@@ -386,6 +401,8 @@ class AppState extends ChangeNotifier {
         await prefs.setUltimoPullDeRuta(actual.idRuta, serverTime);
       }
       await _reaplicarSaldoPendiente(actual.idRuta);
+      // La descarga completa ya trae los campos del formato actual.
+      await prefs.setDatosVersion(_datosVersionActual);
     } on ApiException catch (error) {
       _mostrarAviso(error.message);
     } finally {

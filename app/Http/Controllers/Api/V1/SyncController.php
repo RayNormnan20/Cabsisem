@@ -95,7 +95,7 @@ class SyncController extends Controller
         $totalAbonos = (clone $abonosQuery)->count();
 
         $abonos = $abonosQuery
-            ->with('conceptosabonos')
+            ->with(['conceptosabonos', 'usuario'])
             ->orderBy('id_abono')
             ->forPage($pagina, $porPagina)
             ->get();
@@ -105,7 +105,7 @@ class SyncController extends Controller
             $creditos = Creditos::query()
                 ->when($since, fn ($query) => $query->where('updated_at', '>', $since))
                 ->when($idRuta, fn ($query) => $query->where('id_ruta', $idRuta))
-                ->with(['cliente', 'usuarioCreador', 'conceptosCredito'])
+                ->with(['cliente', 'usuarioCreador', 'conceptosCredito', 'tipoPago'])
                 ->get();
         }
 
@@ -154,12 +154,12 @@ class SyncController extends Controller
             case 'crear':
                 $abono = $this->ejecutarCrear($user, $datos, $service);
 
-                return (new AbonoResource($abono))->resolve();
+                return (new AbonoResource($abono->loadMissing('usuario')))->resolve();
 
             case 'actualizar':
                 $abono = $this->ejecutarActualizar($user, (int) ($datos['id_abono'] ?? 0), $datos, $service);
 
-                return (new AbonoResource($abono))->resolve();
+                return (new AbonoResource($abono->loadMissing('usuario')))->resolve();
 
             case 'eliminar':
                 $this->ejecutarEliminar($user, (int) ($datos['id_abono'] ?? 0), $service);

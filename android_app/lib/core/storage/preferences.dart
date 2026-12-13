@@ -16,6 +16,7 @@ class Preferences {
   static const String _kCatalogosJson = 'catalogos_json';
   static const String _kDashboardJson = 'dashboard_json';
   static const String _kDashboardRuta = 'dashboard_id_ruta';
+  static const String _kDatosVersion = 'datos_version';
 
   static Future<Preferences> crear() async =>
       Preferences._(await SharedPreferences.getInstance());
@@ -86,6 +87,16 @@ class Preferences {
     await _prefs.remove(_kDashboardJson);
     await _prefs.remove(_kDashboardRuta);
   }
+
+  /// Version del formato de los datos locales ("datos_version").
+  ///
+  /// Cuando la app agrega campos nuevos a los datos que guarda (por ejemplo la
+  /// forma de pago o el usuario de un abono), sube esta version. Con ella se
+  /// fuerza UNA descarga completa: el pull incremental (por fecha) nunca
+  /// refrescaria los registros viejos y esos campos se quedarian vacios.
+  int get datosVersion => _prefs.getInt(_kDatosVersion) ?? 0;
+  Future<void> setDatosVersion(int version) =>
+      _prefs.setInt(_kDatosVersion, version);
 
   /// Borra los datos del usuario actual (se usa al cerrar sesion).
   ///
