@@ -19,6 +19,9 @@ class CreditoResource extends JsonResource
             'valor_cuota' => (float) $this->valor_cuota,
             'numero_cuotas' => $this->numero_cuotas === null ? null : (int) $this->numero_cuotas,
             'forma_pago' => $this->forma_pago,
+            // Nombre de la forma de pago (igual que el web: credito.tipoPago.nombre,
+            // con "Diario" por defecto). Lo usa el listado de abonos de la app.
+            'forma_pago_nombre' => $this->whenLoaded('tipoPago', fn () => $this->tipoPago?->nombre ?? 'Diario'),
             'fecha_credito' => optional($this->fecha_credito)->format('Y-m-d'),
             'fecha_vencimiento' => optional($this->fecha_vencimiento)->format('Y-m-d'),
             'fecha_proximo_pago' => optional($this->fecha_proximo_pago)->format('Y-m-d'),

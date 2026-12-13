@@ -15,7 +15,7 @@ class AppDatabase {
     final ruta = p.join(await getDatabasesPath(), 'cabsisem.db');
     _db = await openDatabase(
       ruta,
-      version: 5,
+      version: 6,
       onCreate: _crearEsquema,
       onUpgrade: _migrar,
     );
@@ -66,6 +66,13 @@ class AppDatabase {
       ''');
       await db.execute('CREATE INDEX idx_yapes_ruta ON yape_clientes (id_ruta)');
     }
+
+    // v6: textos que el web muestra en el listado de abonos: el nombre de la
+    // forma de pago del credito y el nombre del usuario que registro el abono.
+    if (anterior < 6) {
+      await db.execute('ALTER TABLE creditos ADD COLUMN forma_pago_nombre TEXT');
+      await db.execute('ALTER TABLE abonos ADD COLUMN usuario_nombre TEXT');
+    }
   }
 
   static Future<void> _crearEsquema(Database db, int version) async {
@@ -114,6 +121,7 @@ class AppDatabase {
         valor_cuota REAL NOT NULL DEFAULT 0,
         numero_cuotas INTEGER,
         forma_pago TEXT,
+        forma_pago_nombre TEXT,
         fecha_credito TEXT,
         fecha_vencimiento TEXT,
         fecha_proximo_pago TEXT,
@@ -148,6 +156,7 @@ class AppDatabase {
         estado_sync TEXT NOT NULL DEFAULT 'sincronizado',
         error_sync TEXT,
         cliente_nombre TEXT,
+        usuario_nombre TEXT,
         created_at TEXT,
         updated_at TEXT
       )

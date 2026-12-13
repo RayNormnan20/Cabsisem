@@ -14,6 +14,7 @@ class Credito {
     this.valorCuota = 0,
     this.numeroCuotas,
     this.formaPago,
+    this.formaPagoNombre,
     this.fechaCredito,
     this.fechaVencimiento,
     this.fechaProximoPago,
@@ -35,6 +36,10 @@ class Credito {
   final double valorCuota;
   final int? numeroCuotas;
   final String? formaPago;
+
+  /// Nombre de la forma de pago ("Diario", "Semanal", ...). Es lo que muestra
+  /// el listado de abonos en la fila "Forma de Pago", igual que el web.
+  final String? formaPagoNombre;
   final String? fechaCredito;
   final String? fechaVencimiento;
   final String? fechaProximoPago;
@@ -88,6 +93,7 @@ class Credito {
       valorCuota: (json['valor_cuota'] as num?)?.toDouble() ?? 0,
       numeroCuotas: (json['numero_cuotas'] as num?)?.toInt(),
       formaPago: json['forma_pago']?.toString(),
+      formaPagoNombre: json['forma_pago_nombre']?.toString(),
       fechaCredito: json['fecha_credito'] as String?,
       fechaVencimiento: json['fecha_vencimiento'] as String?,
       fechaProximoPago: json['fecha_proximo_pago'] as String?,
@@ -111,6 +117,7 @@ class Credito {
         valorCuota: (map['valor_cuota'] as num?)?.toDouble() ?? 0,
         numeroCuotas: (map['numero_cuotas'] as num?)?.toInt(),
         formaPago: map['forma_pago'] as String?,
+        formaPagoNombre: map['forma_pago_nombre'] as String?,
         fechaCredito: map['fecha_credito'] as String?,
         fechaVencimiento: map['fecha_vencimiento'] as String?,
         fechaProximoPago: map['fecha_proximo_pago'] as String?,
@@ -133,6 +140,7 @@ class Credito {
         'valor_cuota': valorCuota,
         'numero_cuotas': numeroCuotas,
         'forma_pago': formaPago,
+        'forma_pago_nombre': formaPagoNombre,
         'fecha_credito': fechaCredito,
         'fecha_vencimiento': fechaVencimiento,
         'fecha_proximo_pago': fechaProximoPago,

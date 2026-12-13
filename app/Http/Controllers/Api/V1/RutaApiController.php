@@ -38,7 +38,7 @@ class RutaApiController extends Controller
         $creditos = Creditos::query()
             ->where('id_ruta', $idRuta)
             ->where('saldo_actual', '>', 0)
-            ->with(['cliente', 'usuarioCreador', 'conceptosCredito'])
+            ->with(['cliente', 'usuarioCreador', 'conceptosCredito', 'tipoPago'])
             ->get();
 
         return response()->json([
@@ -109,7 +109,7 @@ class RutaApiController extends Controller
 
         $query = Abonos::query()
             ->where('id_ruta', $idRuta)
-            ->with('conceptosabonos');
+            ->with(['conceptosabonos', 'usuario']);
 
         if ($since = $this->fecha($request->query('since'))) {
             $query->where('updated_at', '>=', $since);
@@ -155,7 +155,7 @@ class RutaApiController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'data' => new CreditoResource($credito->fresh(['cliente', 'usuarioCreador', 'conceptosCredito'])),
+            'data' => new CreditoResource($credito->fresh(['cliente', 'usuarioCreador', 'conceptosCredito', 'tipoPago'])),
             'generado_en' => now()->toIso8601String(),
         ]);
     }

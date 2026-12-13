@@ -267,7 +267,7 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
         abono: abono,
         credito: credito,
         nombreCliente: _nombreDeCliente(abono.idCliente),
-        nombreUsuario: _nombreUsuario(abono.idUsuario),
+        nombreUsuario: _usuarioDeAbono(abono),
       ),
     );
     if (accion == null || !mounted) return;
@@ -331,6 +331,24 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
     final usuario = AppScope.of(context).usuario;
     if (usuario == null || usuario.permisos.isEmpty) return true;
     return usuario.puede(permiso);
+  }
+
+  /// Nombre de la forma de pago, igual que el web (credito.tipoPago.nombre,
+  /// con "Diario" por defecto).
+  String _formaPago(Credito? credito) {
+    final nombre = credito?.formaPagoNombre;
+    if (nombre != null && nombre.isNotEmpty) return nombre;
+    final codigo = credito?.formaPago;
+    if (codigo != null && codigo.isNotEmpty) return codigo;
+    return 'Diario';
+  }
+
+  /// Usuario que registro el abono: el nombre que viene del servidor o, si no
+  /// esta disponible, el de la sesion abierta.
+  String _usuarioDeAbono(Abono abono) {
+    final nombre = abono.usuarioNombre;
+    if (nombre != null && nombre.isNotEmpty) return nombre;
+    return _nombreUsuario(abono.idUsuario);
   }
 
   Future<void> _editarAbono(Abono abono, Credito credito) async {
@@ -685,7 +703,7 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _campo('FECHA', Fechas.fechaHora(abono.fechaPago?.toIso8601String())),
-                    _campo('FORMA DE PAGO', credito?.formaPago ?? '---'),
+                    _campo('FORMA DE PAGO', _formaPago(credito)),
                     _campo('DETALLE', abono.metodoPago),
                   ],
                 ),
@@ -695,7 +713,7 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _campo('USUARIO', _nombreUsuario(abono.idUsuario)),
+                    _campo('USUARIO', _usuarioDeAbono(abono)),
                     _campo('CANTIDAD', Moneda.formatear(cantidad)),
                     _campo('MONTO', Moneda.formatear(abono.montoAbono)),
                   ],
@@ -760,84 +778,80 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
 
   /// Fila de acciones de la tarjeta, igual que el web: HISTORIAL siempre, y
   /// Editar / Eliminar segun los permisos del rol del usuario.
+  ///
+  /// Los botones se reparten el ancho por igual: con 3 ocupan un tercio cada
+  /// uno, con 2 la mitad, y con 1 ocupa todo el ancho.
   Widget _accionesAbono(Abono abono) {
     final credito = _creditosPorId[abono.idCredito];
-    final puedeEditar = _puede('Actualizar Abonos');
-    final puedeEliminar = _puede('Eliminar Abonos');
+
+    final botones = <Widget>[
+      _botonAccion(
+        texto: 'HISTORIAL',
+        icono: Icons.menu,
+        color: _labelColor,
+        onTap: () => _verHistorial(abono),
+      ),
+      if (_puede('Actualizar Abonos'))
+        _botonAccion(
+          texto: 'Editar',
+          icono: Icons.edit_outlined,
+          color: _azulTexto,
+          onTap: credito == null ? null : () => _editarAbono(abono, credito),
+        ),
+      if (_puede('Eliminar Abonos'))
+        _botonAccion(
+          texto: 'Eliminar',
+          icono: Icons.delete_outline,
+          color: _rojo,
+          onTap: () => _confirmarEliminar(abono),
+        ),
+    ];
 
     return Row(
       children: [
-        Expanded(
-          child: _botonAccion(
-            texto: 'HISTORIAL',
-            icono: Icons.menu,
-            color: _labelColor,
-            onTap: () => _verHistorial(abono),
-          ),
-        ),
-        if (puedeEditar) ...[
-          const SizedBox(width: 8),
-          _botonAccion(
-            texto: 'Editar',
-            icono: Icons.edit_outlined,
-            color: _azulTexto,
-            ancho: false,
-            onTap: credito == null ? null : () => _editarAbono(abono, credito),
-          ),
-        ],
-        if (puedeEliminar) ...[
-          const SizedBox(width: 8),
-          _botonAccion(
-            texto: 'Eliminar',
-            icono: Icons.delete_outline,
-            color: _rojo,
-            ancho: false,
-            onTap: () => _confirmarEliminar(abono),
-          ),
+        for (var i = 0; i < botones.length; i++) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(child: botones[i]),
         ],
       ],
     );
   }
 
   /// Boton plano con fondo de color, mismo estilo que el "btn" del web.
-  /// [ancho] true = ocupa todo el ancho disponible (para HISTORIAL).
   Widget _botonAccion({
     required String texto,
     required IconData icono,
     required Color color,
     required VoidCallback? onTap,
-    bool ancho = true,
   }) {
-    final contenido = Container(
-      height: 34,
-      padding: ancho ? null : const EdgeInsets.symmetric(horizontal: 12),
-      alignment: Alignment.center,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        mainAxisSize: ancho ? MainAxisSize.max : MainAxisSize.min,
-        children: [
-          Icon(icono, size: 16, color: Colors.white),
-          const SizedBox(width: 6),
-          Text(
-            texto,
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: ancho ? 12 : 12.5,
-              fontWeight: FontWeight.w900,
-              letterSpacing: ancho ? 1.4 : 0.2,
-            ),
-          ),
-        ],
-      ),
-    );
-
     return Material(
       color: onTap == null ? color.withValues(alpha: 0.5) : color,
       borderRadius: BorderRadius.circular(6),
       child: InkWell(
         borderRadius: BorderRadius.circular(6),
         onTap: onTap,
-        child: ancho ? SizedBox(width: double.infinity, child: contenido) : contenido,
+        child: SizedBox(
+          height: 36,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icono, size: 15, color: Colors.white),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  texto,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -1363,7 +1377,7 @@ class _DetalleAbonoSheet extends StatelessWidget {
               const SizedBox(height: 12),
               _fila('Fecha', Fechas.fechaHora(abono.fechaPago?.toIso8601String())),
               _fila('Usuario', nombreUsuario),
-              _fila('Forma de pago', credito?.formaPago ?? '---'),
+              _fila('Forma de pago', credito?.formaPagoNombre ?? credito?.formaPago ?? 'Diario'),
               _fila('Detalle', abono.metodoPago),
               _fila('Cantidad', Moneda.formatear(concepto?.monto ?? abono.montoAbono)),
               _fila('Monto', Moneda.formatear(abono.montoAbono)),

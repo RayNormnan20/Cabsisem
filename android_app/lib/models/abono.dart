@@ -44,6 +44,7 @@ class Abono {
     this.estadoSync = EstadoSync.sincronizado,
     this.errorSync,
     this.clienteNombre,
+    this.usuarioNombre,
     this.createdAt,
     this.updatedAt,
   });
@@ -71,6 +72,10 @@ class Abono {
   final String estadoSync;
   final String? errorSync;
   final String? clienteNombre;
+
+  /// Nombre del usuario que registro el abono (fila "Usuario" del listado,
+  /// igual que el web).
+  final String? usuarioNombre;
   final String? createdAt;
   final String? updatedAt;
 
@@ -117,6 +122,8 @@ class Abono {
               .toList()
           : const [],
       estadoSync: EstadoSync.sincronizado,
+      clienteNombre: json['cliente_nombre'] as String?,
+      usuarioNombre: json['usuario_nombre'] as String?,
       createdAt: json['created_at'] as String?,
       updatedAt: json['updated_at'] as String?,
     );
@@ -155,6 +162,7 @@ class Abono {
       estadoSync: (map['estado_sync'] ?? EstadoSync.sincronizado) as String,
       errorSync: map['error_sync'] as String?,
       clienteNombre: map['cliente_nombre'] as String?,
+      usuarioNombre: map['usuario_nombre'] as String?,
       createdAt: map['created_at'] as String?,
       updatedAt: map['updated_at'] as String?,
     );
@@ -180,6 +188,7 @@ class Abono {
         'estado_sync': estadoSync,
         'error_sync': errorSync,
         'cliente_nombre': clienteNombre,
+        'usuario_nombre': usuarioNombre,
         'created_at': createdAt,
         'updated_at': updatedAt,
       };
@@ -219,6 +228,7 @@ class Abono {
         estadoSync: estadoSync ?? this.estadoSync,
         errorSync: errorSync ?? this.errorSync,
         clienteNombre: clienteNombre,
+        usuarioNombre: usuarioNombre,
         createdAt: createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
       );

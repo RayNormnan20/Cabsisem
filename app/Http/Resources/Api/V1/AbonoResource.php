@@ -15,6 +15,9 @@ class AbonoResource extends JsonResource
             'id_cliente' => (int) $this->id_cliente,
             'id_ruta' => (int) $this->id_ruta,
             'id_usuario' => (int) $this->id_usuario,
+            // Nombre del usuario que registro el abono (igual que el web:
+            // record.usuario.name). Lo usa el listado de abonos de la app.
+            'usuario_nombre' => $this->whenLoaded('usuario', fn () => $this->usuario?->name),
             'id_concepto' => (int) $this->id_concepto,
             'id_yape_cliente' => $this->id_yape_cliente,
             'fecha_pago' => optional($this->fecha_pago)->toIso8601String(),
