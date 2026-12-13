@@ -15,9 +15,11 @@ import '../models/abono.dart';
 import '../models/catalogo.dart';
 import '../models/cliente.dart';
 import '../models/credito.dart';
+import '../models/credito_vencido.dart';
 import '../models/dashboard.dart';
 import '../models/ruta.dart';
 import '../models/usuario.dart';
+import '../models/yape_cliente.dart';
 import '../repositories/abono_repository.dart';
 import '../repositories/auth_repository.dart';
 import '../repositories/catalogo_repository.dart';
@@ -172,6 +174,18 @@ class AppState extends ChangeNotifier {
     if (clientes.isEmpty) {
       try {
         await _rutas.descargarClientes(idRuta);
+        _notificar();
+      } catch (_) {
+        // Si falla, se continua con la sincronizacion incremental.
+      }
+    }
+
+    // Igual que los clientes: si la ruta ya estaba en el equipo pero aun no
+    // tiene los "yapes del día", se bajan aparte (lista pequena).
+    final yapes = await _rutas.yapesDeRuta(idRuta);
+    if (yapes.isEmpty) {
+      try {
+        await _rutas.descargarYapes(idRuta);
         _notificar();
       } catch (_) {
         // Si falla, se continua con la sincronizacion incremental.
@@ -357,6 +371,11 @@ class AppState extends ChangeNotifier {
         await _rutas.descargarClientes(actual.idRuta);
       } catch (_) {
         // Los clientes no bloquean la descarga previa de creditos/abonos.
+      }
+      try {
+        await _rutas.descargarYapes(actual.idRuta);
+      } catch (_) {
+        // Los yapes no bloquean la descarga previa de creditos/abonos.
       }
       final serverTime = await _abonos.descargarDeRuta(actual.idRuta);
       final ahora = DateTime.now().toIso8601String();
@@ -548,6 +567,13 @@ class AppState extends ChangeNotifier {
 
   Future<Credito?> creditoPorId(int idCredito) => _rutas.creditoPorId(idCredito);
 
+  /// Créditos vencidos de la ruta actual (pantalla "Créditos vencidos").
+  Future<List<CreditoVencido>> creditosVencidosDeRuta() async {
+    final actual = ruta;
+    if (actual == null) return const [];
+    return _rutas.creditosVencidosDeRuta(actual.idRuta);
+  }
+
   Future<Cliente?> clientePorId(int idCliente) => _rutas.clientePorId(idCliente);
 
   /// Clientes de la ruta actual (seccion Clientes).
@@ -563,6 +589,13 @@ class AppState extends ChangeNotifier {
     if (actual == null) return;
     await _rutas.descargarClientes(actual.idRuta);
     _notificar();
+  }
+
+  /// "Yapes del día" de la ruta actual (seccion Movimientos).
+  Future<List<YapeCliente>> yapesDeRuta() async {
+    final actual = ruta;
+    if (actual == null) return const [];
+    return _rutas.yapesDeRuta(actual.idRuta);
   }
 
   Future<List<Abono>> abonos({int? idCredito, String? texto}) async {

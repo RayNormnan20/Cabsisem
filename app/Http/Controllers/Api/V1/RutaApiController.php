@@ -7,10 +7,12 @@ use App\Http\Resources\Api\V1\AbonoResource;
 use App\Http\Resources\Api\V1\ClienteResource;
 use App\Http\Resources\Api\V1\CreditoResource;
 use App\Http\Resources\Api\V1\RutaResource;
+use App\Http\Resources\Api\V1\YapeClienteResource;
 use App\Models\Abonos;
 use App\Models\Clientes;
 use App\Models\Creditos;
 use App\Models\Ruta;
+use App\Models\YapeCliente;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Throwable;
@@ -63,6 +65,30 @@ class RutaApiController extends Controller
         return response()->json([
             'status' => 'success',
             'data' => ClienteResource::collection($clientes),
+            'generado_en' => now()->toIso8601String(),
+        ]);
+    }
+
+    /**
+     * "Yapes del día" de la ruta (seccion Movimientos de la app).
+     *
+     * Igual que el listado del web: los yapes registrados a los clientes de la
+     * ruta, con el cliente, el nombre de quien yapea, el cobrador, el valor del
+     * prestamo y el monto a yapear.
+     */
+    public function yapes(Request $request, int $idRuta)
+    {
+        $this->autorizarRuta($request, $idRuta);
+
+        $yapes = YapeCliente::query()
+            ->whereHas('cliente', fn ($query) => $query->where('id_ruta', $idRuta))
+            ->with(['cliente', 'user'])
+            ->orderByDesc('created_at')
+            ->get();
+
+        return response()->json([
+            'status' => 'success',
+            'data' => YapeClienteResource::collection($yapes),
             'generado_en' => now()->toIso8601String(),
         ]);
     }

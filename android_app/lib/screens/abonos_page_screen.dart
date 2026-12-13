@@ -324,6 +324,24 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
     return '---';
   }
 
+  /// Igual que el web: las acciones se muestran segun los permisos del rol.
+  /// Si el usuario aun no tiene cargados los permisos, no se ocultan acciones
+  /// (comportamiento permisivo, igual que el resto de la app).
+  bool _puede(String permiso) {
+    final usuario = AppScope.of(context).usuario;
+    if (usuario == null || usuario.permisos.isEmpty) return true;
+    return usuario.puede(permiso);
+  }
+
+  Future<void> _editarAbono(Abono abono, Credito credito) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => AbonoFormScreen(credito: credito, abono: abono),
+      ),
+    );
+    if (mounted) await _trasGuardar();
+  }
+
   // ---------------------------------------------------------------------------
   // Build
   // ---------------------------------------------------------------------------
@@ -686,7 +704,7 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
             ],
           ),
           const SizedBox(height: 10),
-          _botonHistorial(abono),
+          _accionesAbono(abono),
         ],
       ),
     );
@@ -740,36 +758,86 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
     );
   }
 
-  Widget _botonHistorial(Abono abono) {
-    return SizedBox(
-      width: double.infinity,
-      child: Material(
-        color: _labelColor,
-        borderRadius: BorderRadius.circular(6),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(6),
-          onTap: () => _verHistorial(abono),
-          child: Container(
-            height: 34,
-            alignment: Alignment.center,
-            child: const Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.menu, size: 16, color: Colors.white),
-                SizedBox(width: 8),
-                Text(
-                  'HISTORIAL',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 1.4,
-                  ),
-                ),
-              ],
-            ),
+  /// Fila de acciones de la tarjeta, igual que el web: HISTORIAL siempre, y
+  /// Editar / Eliminar segun los permisos del rol del usuario.
+  Widget _accionesAbono(Abono abono) {
+    final credito = _creditosPorId[abono.idCredito];
+    final puedeEditar = _puede('Actualizar Abonos');
+    final puedeEliminar = _puede('Eliminar Abonos');
+
+    return Row(
+      children: [
+        Expanded(
+          child: _botonAccion(
+            texto: 'HISTORIAL',
+            icono: Icons.menu,
+            color: _labelColor,
+            onTap: () => _verHistorial(abono),
           ),
         ),
+        if (puedeEditar) ...[
+          const SizedBox(width: 8),
+          _botonAccion(
+            texto: 'Editar',
+            icono: Icons.edit_outlined,
+            color: _azulTexto,
+            ancho: false,
+            onTap: credito == null ? null : () => _editarAbono(abono, credito),
+          ),
+        ],
+        if (puedeEliminar) ...[
+          const SizedBox(width: 8),
+          _botonAccion(
+            texto: 'Eliminar',
+            icono: Icons.delete_outline,
+            color: _rojo,
+            ancho: false,
+            onTap: () => _confirmarEliminar(abono),
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// Boton plano con fondo de color, mismo estilo que el "btn" del web.
+  /// [ancho] true = ocupa todo el ancho disponible (para HISTORIAL).
+  Widget _botonAccion({
+    required String texto,
+    required IconData icono,
+    required Color color,
+    required VoidCallback? onTap,
+    bool ancho = true,
+  }) {
+    final contenido = Container(
+      height: 34,
+      padding: ancho ? null : const EdgeInsets.symmetric(horizontal: 12),
+      alignment: Alignment.center,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: ancho ? MainAxisSize.max : MainAxisSize.min,
+        children: [
+          Icon(icono, size: 16, color: Colors.white),
+          const SizedBox(width: 6),
+          Text(
+            texto,
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: ancho ? 12 : 12.5,
+              fontWeight: FontWeight.w900,
+              letterSpacing: ancho ? 1.4 : 0.2,
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return Material(
+      color: onTap == null ? color.withValues(alpha: 0.5) : color,
+      borderRadius: BorderRadius.circular(6),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(6),
+        onTap: onTap,
+        child: ancho ? SizedBox(width: double.infinity, child: contenido) : contenido,
       ),
     );
   }

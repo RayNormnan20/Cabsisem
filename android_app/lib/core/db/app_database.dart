@@ -15,7 +15,7 @@ class AppDatabase {
     final ruta = p.join(await getDatabasesPath(), 'cabsisem.db');
     _db = await openDatabase(
       ruta,
-      version: 4,
+      version: 5,
       onCreate: _crearEsquema,
       onUpgrade: _migrar,
     );
@@ -45,6 +45,26 @@ class AppDatabase {
       await db.execute('ALTER TABLE creditos ADD COLUMN dias_plazo INTEGER');
       await db.execute('ALTER TABLE creditos ADD COLUMN usuario_creador TEXT');
       await db.execute('ALTER TABLE creditos ADD COLUMN entrega TEXT');
+    }
+
+    // v5: "Yapes del día" (seccion Movimientos).
+    if (anterior < 5) {
+      await db.execute('''
+        CREATE TABLE yape_clientes (
+          id INTEGER PRIMARY KEY,
+          id_cliente INTEGER,
+          id_credito INTEGER,
+          id_ruta INTEGER,
+          cliente_nombre TEXT,
+          nombre TEXT,
+          cobrador TEXT,
+          valor REAL NOT NULL DEFAULT 0,
+          monto REAL NOT NULL DEFAULT 0,
+          entregar REAL NOT NULL DEFAULT 0,
+          created_at TEXT
+        )
+      ''');
+      await db.execute('CREATE INDEX idx_yapes_ruta ON yape_clientes (id_ruta)');
     }
   }
 
@@ -133,6 +153,23 @@ class AppDatabase {
       )
     ''');
 
+    // "Yapes del día" descargados de la ruta (seccion Movimientos).
+    await db.execute('''
+      CREATE TABLE yape_clientes (
+        id INTEGER PRIMARY KEY,
+        id_cliente INTEGER,
+        id_credito INTEGER,
+        id_ruta INTEGER,
+        cliente_nombre TEXT,
+        nombre TEXT,
+        cobrador TEXT,
+        valor REAL NOT NULL DEFAULT 0,
+        monto REAL NOT NULL DEFAULT 0,
+        entregar REAL NOT NULL DEFAULT 0,
+        created_at TEXT
+      )
+    ''');
+
     // Cola de operaciones pendientes de enviar al servidor.
     await db.execute('''
       CREATE TABLE outbox (
@@ -159,6 +196,7 @@ class AppDatabase {
     await db.execute('CREATE INDEX idx_abonos_estado ON abonos (estado_sync)');
     await db.execute('CREATE INDEX idx_creditos_ruta ON creditos (id_ruta)');
     await db.execute('CREATE INDEX idx_clientes_ruta ON clientes (id_ruta)');
+    await db.execute('CREATE INDEX idx_yapes_ruta ON yape_clientes (id_ruta)');
     await db.execute('CREATE INDEX idx_outbox_clave ON outbox (clave)');
   }
 
@@ -167,6 +205,7 @@ class AppDatabase {
     final db = await instancia;
     await db.delete('abonos');
     await db.delete('creditos');
+    await db.delete('yape_clientes');
     await db.delete('clientes');
     await db.delete('rutas');
     await db.delete('outbox');

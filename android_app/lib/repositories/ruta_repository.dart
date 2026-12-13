@@ -3,9 +3,12 @@ import 'package:sqflite/sqflite.dart';
 import '../core/config/app_config.dart';
 import '../core/db/app_database.dart';
 import '../core/network/api_client.dart';
+import '../models/abono.dart';
 import '../models/cliente.dart';
 import '../models/credito.dart';
+import '../models/credito_vencido.dart';
 import '../models/ruta.dart';
+import '../models/yape_cliente.dart';
 
 /// Rutas, clientes y creditos: descarga desde la API y consulta local.
 class RutaRepository {
@@ -114,6 +117,41 @@ class RutaRepository {
     await lote.commit(noResult: true);
   }
 
+  /// Descarga los "yapes del día" de la ruta (seccion Movimientos).
+  ///
+  /// El servidor los entrega por cliente de la ruta; se guardan con su ruta
+  /// para poder consultarlos sin conexion.
+  Future<void> descargarYapes(int idRuta) async {
+    final respuesta = await _api.get(Endpoints.yapesDeRuta(idRuta));
+    final lista = (respuesta as Map)['data'] as List;
+
+    final db = await AppDatabase.instancia;
+    final lote = db.batch();
+    lote.delete('yape_clientes', where: 'id_ruta = ?', whereArgs: [idRuta]);
+
+    for (final item in lista.whereType<Map>()) {
+      final yape = YapeCliente.fromJson(item);
+      lote.insert(
+        'yape_clientes',
+        {...yape.toDb(), 'id_ruta': idRuta},
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    }
+
+    await lote.commit(noResult: true);
+  }
+
+  Future<List<YapeCliente>> yapesDeRuta(int idRuta) async {
+    final db = await AppDatabase.instancia;
+    final filas = await db.query(
+      'yape_clientes',
+      where: 'id_ruta = ?',
+      whereArgs: [idRuta],
+      orderBy: 'created_at DESC',
+    );
+    return filas.map(YapeCliente.fromDb).toList();
+  }
+
   Future<List<Ruta>> rutasLocales() async {
     final db = await AppDatabase.instancia;
     final filas = await db.query('rutas', orderBy: 'nombre');
@@ -136,6 +174,87 @@ class RutaRepository {
     );
     return filas.map(Credito.fromDb).toList();
   }
+
+  /// Créditos vencidos de la ruta (pantalla "Créditos vencidos").
+  ///
+  /// Replica la consulta del web sobre `vista_planillas_recaudador`: solo
+  /// créditos con saldo pendiente y fecha de vencimiento ya pasada, con los
+  /// días de atraso, el total abonado y los días transcurridos calculados
+  /// igual que la web.
+  Future<List<CreditoVencido>> creditosVencidosDeRuta(int idRuta) async {
+    final db = await AppDatabase.instancia;
+    final filas = await db.rawQuery(
+      '''
+      SELECT
+        c.id_credito,
+        c.id_cliente,
+        COALESCE(NULLIF(c.cliente_nombre, ''), 'Cliente #' || c.id_credito) AS cliente_nombre,
+        COALESCE(NULLIF(cl.celular, ''), cl.telefono, '') AS telefono,
+        c.valor_credito,
+        c.saldo_actual,
+        c.porcentaje_interes,
+        c.fecha_credito,
+        c.fecha_vencimiento,
+        c.usuario_creador,
+        COALESCE((
+          SELECT SUM(a.monto_abono)
+          FROM abonos a
+          WHERE a.id_credito = c.id_credito AND a.estado_sync <> ?
+        ), 0) AS total_abonos
+      FROM creditos c
+      LEFT JOIN clientes cl ON cl.id_cliente = c.id_cliente
+      WHERE c.id_ruta = ?
+        AND c.saldo_actual > 0
+        AND c.fecha_vencimiento IS NOT NULL
+        AND date(c.fecha_vencimiento) < date('now', 'localtime')
+      ''',
+      [EstadoSync.eliminando, idRuta],
+    );
+
+    final hoy = _soloDia(DateTime.now());
+    final vencidos = filas.map((fila) {
+      final vencimiento = _fecha(fila['fecha_vencimiento']);
+      final fechaCredito = _fecha(fila['fecha_credito']);
+      final nombre = (fila['cliente_nombre'] as String?)?.trim() ?? '';
+      return CreditoVencido(
+        idCredito: (fila['id_credito'] as num).toInt(),
+        idCliente: (fila['id_cliente'] as num?)?.toInt() ?? 0,
+        clienteNombre: nombre.isEmpty ? 'Cliente #${fila['id_credito']}' : nombre,
+        telefono: _textoONulo(fila['telefono']),
+        diasAtraso: vencimiento == null ? 0 : hoy.difference(_soloDia(vencimiento)).inDays,
+        valorCredito: (fila['valor_credito'] as num?)?.toDouble() ?? 0,
+        totalAbonos: (fila['total_abonos'] as num?)?.toDouble() ?? 0,
+        saldoActual: (fila['saldo_actual'] as num?)?.toDouble() ?? 0,
+        porcentajeInteres: (fila['porcentaje_interes'] as num?)?.toDouble() ?? 0,
+        diasTranscurridos: fechaCredito == null ? 0 : hoy.difference(_soloDia(fechaCredito)).inDays,
+        usuarioCreador: _textoONulo(fila['usuario_creador']),
+        fechaCredito: fila['fecha_credito'] as String?,
+      );
+    }).where((e) => e.diasAtraso >= 1).toList();
+
+    // Mismo orden que la web: más días de atraso primero y, a igualdad, por
+    // nombre de cliente.
+    vencidos.sort((a, b) {
+      final porDias = b.diasAtraso.compareTo(a.diasAtraso);
+      if (porDias != 0) return porDias;
+      return a.clienteNombre.toLowerCase().compareTo(b.clienteNombre.toLowerCase());
+    });
+    return vencidos;
+  }
+
+  static String? _textoONulo(Object? valor) {
+    final texto = valor?.toString().trim();
+    return (texto == null || texto.isEmpty) ? null : texto;
+  }
+
+  static DateTime? _fecha(Object? valor) {
+    final texto = valor?.toString();
+    if (texto == null || texto.isEmpty) return null;
+    return DateTime.tryParse(texto.split(' ').first) ?? DateTime.tryParse(texto);
+  }
+
+  static DateTime _soloDia(DateTime fecha) =>
+      DateTime(fecha.year, fecha.month, fecha.day);
 
   Future<Credito?> creditoPorId(int idCredito) async {
     final db = await AppDatabase.instancia;

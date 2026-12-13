@@ -83,6 +83,10 @@ class AbonoService
                 $credito->save();
             }
 
+            // Igual que el web: dejar constancia en el log de actividad. Sin
+            // esto los abonos que llegan desde la app (offline) no aparecian.
+            $this->registrarLog($abono, $usuario, 'Creo');
+
             return $abono->fresh(['conceptosabonos', 'cliente', 'credito']);
         });
     }

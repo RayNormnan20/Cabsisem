@@ -244,6 +244,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/rutas', [RutaApiController::class, 'index']);
         Route::get('/rutas/{idRuta}/creditos', [RutaApiController::class, 'creditos']);
         Route::get('/rutas/{idRuta}/clientes', [RutaApiController::class, 'clientes']);
+        Route::get('/rutas/{idRuta}/yapes', [RutaApiController::class, 'yapes']);
         Route::get('/rutas/{idRuta}/abonos', [RutaApiController::class, 'abonos']);
         Route::patch('/creditos/{idCredito}/segundo-recorrido', [RutaApiController::class, 'segundoRecorrido']);
 

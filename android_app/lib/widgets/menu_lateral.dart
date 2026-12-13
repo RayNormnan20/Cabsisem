@@ -7,6 +7,8 @@ import '../state/app_state.dart';
 import '../screens/abonos_page_screen.dart';
 import '../screens/clientes_screen.dart';
 import '../screens/creditos_screen.dart';
+import '../screens/creditos_vencidos_screen.dart';
+import '../screens/yapes_screen.dart';
 import 'boton_sync.dart';
 import 'chip_ruta.dart';
 import 'dialogo_seleccion_ruta.dart';
@@ -130,14 +132,14 @@ class MenuLateral extends StatelessWidget {
                 icono: Icons.error_outline,
                 titulo: 'Créditos vencidos',
                 activo: activo == 'vencidos',
-                onTap: () => _ir(context, const Proximamente('Créditos vencidos')),
+                onTap: () => _ir(context, const CreditosVencidosScreen()),
               ),
             if (_puede(estado, 'Listar YapeClientes'))
               _item(
                 icono: Icons.account_balance_wallet_outlined,
                 titulo: 'Yapes del día',
                 activo: activo == 'yapes',
-                onTap: () => _ir(context, const Proximamente('Yapes del día')),
+                onTap: () => _ir(context, const YapesScreen()),
               ),
             const SizedBox(height: 8),
             _grupo('ACCIONES'),

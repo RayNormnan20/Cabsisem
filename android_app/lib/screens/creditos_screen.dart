@@ -20,21 +20,36 @@ class CreditosScreen extends StatefulWidget {
 
 class _CreditosScreenState extends State<CreditosScreen> {
   final _busqueda = TextEditingController();
-  Future<List<Credito>>? _futuro;
 
-  /// Ruta de la que se esta listando, para recargar solo cuando cambie.
+  List<Credito> _datos = const [];
+  bool _cargando = true;
   int? _idRuta;
+
+  // Para recargar la lista cuando termina una descarga o sincronizacion en
+  // segundo plano, de modo que los datos recien bajados aparezcan solos.
+  bool _descargandoPrev = false;
+  bool _sincronizandoPrev = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Al cambiar de ruta (desde el chip o desde el menu) se recarga la lista
-    // con los creditos de la ruta nueva, sin datos de la ruta anterior.
-    final idActual = AppScope.of(context).ruta?.idRuta;
+    final estado = AppScope.of(context);
+    final idActual = estado.ruta?.idRuta;
+
     if (_idRuta != idActual) {
+      // Cambio de ruta: se recarga con los creditos de la ruta nueva, sin
+      // dejar los de la ruta anterior.
       _idRuta = idActual;
-      _futuro = AppScope.of(context).creditosDeRuta();
+      _datos = const [];
+      _cargando = true;
+      _cargar();
+    } else if ((_descargandoPrev && !estado.descargando) ||
+        (_sincronizandoPrev && !estado.sincronizando)) {
+      _cargar();
     }
+
+    _descargandoPrev = estado.descargando;
+    _sincronizandoPrev = estado.sincronizando;
   }
 
   @override
@@ -43,16 +58,25 @@ class _CreditosScreenState extends State<CreditosScreen> {
     super.dispose();
   }
 
-  void _recargar() {
-    setState(() => _futuro = AppScope.of(context).creditosDeRuta());
+  Future<void> _cargar() async {
+    final lista = await AppScope.of(context).creditosDeRuta();
+    if (!mounted) return;
+    setState(() {
+      _datos = lista;
+      _cargando = false;
+    });
+  }
+
+  Future<void> _recargar() async {
+    setState(() => _cargando = true);
+    await _cargar();
   }
 
   Future<void> _abrirAbonos(Credito credito) async {
     await Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => AbonosScreen(credito: credito)),
     );
-    if (!mounted) return;
-    _recargar();
+    if (mounted) await _recargar();
   }
 
   @override
@@ -64,7 +88,7 @@ class _CreditosScreenState extends State<CreditosScreen> {
         title: const Text('Créditos'),
         actions: [
           ChipRuta(onCambio: () async {
-            if (mounted) _recargar();
+            if (mounted) await _recargar();
           }),
           const SizedBox(width: 4),
           const BotonSync(),
@@ -93,42 +117,38 @@ class _CreditosScreenState extends State<CreditosScreen> {
               ),
             ),
           ),
-          Expanded(
-            child: FutureBuilder<List<Credito>>(
-              future: _futuro,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-
-                final todos = snapshot.data ?? const <Credito>[];
-                final filtro = _busqueda.text.trim().toLowerCase();
-                final lista = filtro.isEmpty
-                    ? todos
-                    : todos.where((c) {
-                        final nombre = (c.clienteNombre ?? '').toLowerCase();
-                        return nombre.contains(filtro);
-                      }).toList();
-
-                if (lista.isEmpty) {
-                  return _vacio(todos.isEmpty);
-                }
-
-                return RefreshIndicator(
-                  onRefresh: () async {
-                    await AppScope.of(context).descargar();
-                    if (mounted) _recargar();
-                  },
-                  child: ListView.builder(
-                    padding: const EdgeInsets.only(bottom: 20),
-                    itemCount: lista.length,
-                    itemBuilder: (context, indice) => _tarjeta(lista[indice]),
-                  ),
-                );
-              },
-            ),
-          ),
+          Expanded(child: _cuerpo()),
         ],
+      ),
+    );
+  }
+
+  Widget _cuerpo() {
+    if (_cargando && _datos.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    final filtro = _busqueda.text.trim().toLowerCase();
+    final lista = filtro.isEmpty
+        ? _datos
+        : _datos.where((c) {
+            final nombre = (c.clienteNombre ?? '').toLowerCase();
+            return nombre.contains(filtro);
+          }).toList();
+
+    if (lista.isEmpty) {
+      return _vacio(_datos.isEmpty);
+    }
+
+    return RefreshIndicator(
+      onRefresh: () async {
+        await AppScope.of(context).descargar();
+        if (mounted) await _recargar();
+      },
+      child: ListView.builder(
+        padding: const EdgeInsets.only(bottom: 20),
+        itemCount: lista.length,
+        itemBuilder: (context, indice) => _tarjeta(lista[indice]),
       ),
     );
   }
@@ -188,7 +208,7 @@ class _CreditosScreenState extends State<CreditosScreen> {
             OutlinedButton.icon(
               onPressed: () async {
                 await AppScope.of(context).descargar();
-                if (mounted) _recargar();
+                if (mounted) await _recargar();
               },
               icon: const Icon(Icons.download_outlined),
               label: const Text('Descargar datos de la ruta'),

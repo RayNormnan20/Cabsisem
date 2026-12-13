@@ -20,21 +20,36 @@ class ClientesScreen extends StatefulWidget {
 
 class _ClientesScreenState extends State<ClientesScreen> {
   final _busqueda = TextEditingController();
-  Future<List<Cliente>>? _futuro;
 
-  /// Ruta de la que se esta listando, para recargar solo cuando cambie.
+  List<Cliente> _datos = const [];
+  bool _cargando = true;
   int? _idRuta;
+
+  // Para recargar la lista cuando termina una descarga o sincronizacion en
+  // segundo plano, de modo que los datos recien bajados aparezcan solos.
+  bool _descargandoPrev = false;
+  bool _sincronizandoPrev = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Al cambiar de ruta (desde el chip o desde el menu) se recarga la lista
-    // con los clientes de la ruta nueva, sin datos de la ruta anterior.
-    final idActual = AppScope.of(context).ruta?.idRuta;
+    final estado = AppScope.of(context);
+    final idActual = estado.ruta?.idRuta;
+
     if (_idRuta != idActual) {
+      // Cambio de ruta (chip o menu): se recarga con los clientes de la ruta
+      // nueva, sin dejar los de la ruta anterior.
       _idRuta = idActual;
-      _futuro = AppScope.of(context).clientesDeRuta();
+      _datos = const [];
+      _cargando = true;
+      _cargar();
+    } else if ((_descargandoPrev && !estado.descargando) ||
+        (_sincronizandoPrev && !estado.sincronizando)) {
+      _cargar();
     }
+
+    _descargandoPrev = estado.descargando;
+    _sincronizandoPrev = estado.sincronizando;
   }
 
   @override
@@ -43,8 +58,18 @@ class _ClientesScreenState extends State<ClientesScreen> {
     super.dispose();
   }
 
-  void _recargar() {
-    setState(() => _futuro = AppScope.of(context).clientesDeRuta());
+  Future<void> _cargar() async {
+    final lista = await AppScope.of(context).clientesDeRuta();
+    if (!mounted) return;
+    setState(() {
+      _datos = lista;
+      _cargando = false;
+    });
+  }
+
+  Future<void> _recargar() async {
+    setState(() => _cargando = true);
+    await _cargar();
   }
 
   Future<void> _refrescar() async {
@@ -53,7 +78,7 @@ class _ClientesScreenState extends State<ClientesScreen> {
     } catch (_) {
       // Sin conexion se conserva la lista descargada.
     }
-    if (mounted) _recargar();
+    if (mounted) await _recargar();
   }
 
   @override
@@ -65,7 +90,7 @@ class _ClientesScreenState extends State<ClientesScreen> {
         title: const Text('Clientes'),
         actions: [
           ChipRuta(onCambio: () async {
-            if (mounted) _recargar();
+            if (mounted) await _recargar();
           }),
           const SizedBox(width: 4),
           const BotonSync(),
@@ -94,41 +119,37 @@ class _ClientesScreenState extends State<ClientesScreen> {
               ),
             ),
           ),
-          Expanded(
-            child: FutureBuilder<List<Cliente>>(
-              future: _futuro,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-
-                final todos = snapshot.data ?? const <Cliente>[];
-                final filtro = _busqueda.text.trim().toLowerCase();
-                final lista = filtro.isEmpty
-                    ? todos
-                    : todos.where((c) {
-                        final nombre = (c.nombreCompleto ?? c.etiqueta).toLowerCase();
-                        final documento = (c.numeroDocumento ?? '').toLowerCase();
-                        final celular = (c.celular ?? '').toLowerCase();
-                        return nombre.contains(filtro) ||
-                            documento.contains(filtro) ||
-                            celular.contains(filtro);
-                      }).toList();
-
-                if (lista.isEmpty) return _vacio(todos.isEmpty);
-
-                return RefreshIndicator(
-                  onRefresh: _refrescar,
-                  child: ListView.builder(
-                    padding: const EdgeInsets.only(bottom: 20),
-                    itemCount: lista.length,
-                    itemBuilder: (context, indice) => _tarjeta(lista[indice]),
-                  ),
-                );
-              },
-            ),
-          ),
+          Expanded(child: _cuerpo()),
         ],
+      ),
+    );
+  }
+
+  Widget _cuerpo() {
+    if (_cargando && _datos.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    final filtro = _busqueda.text.trim().toLowerCase();
+    final lista = filtro.isEmpty
+        ? _datos
+        : _datos.where((c) {
+            final nombre = (c.nombreCompleto ?? c.etiqueta).toLowerCase();
+            final documento = (c.numeroDocumento ?? '').toLowerCase();
+            final celular = (c.celular ?? '').toLowerCase();
+            return nombre.contains(filtro) ||
+                documento.contains(filtro) ||
+                celular.contains(filtro);
+          }).toList();
+
+    if (lista.isEmpty) return _vacio(_datos.isEmpty);
+
+    return RefreshIndicator(
+      onRefresh: _refrescar,
+      child: ListView.builder(
+        padding: const EdgeInsets.only(bottom: 20),
+        itemCount: lista.length,
+        itemBuilder: (context, indice) => _tarjeta(lista[indice]),
       ),
     );
   }
