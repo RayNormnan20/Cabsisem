@@ -172,6 +172,9 @@ class SyncService {
     var ultimaPagina = 1;
     String? serverTime;
     final todos = <Abono>[];
+    // Ids de abonos que el servidor dice que SI existen en la ruta. Con ellos
+    // se detectan los eliminados desde el web sin bajar todo el historial.
+    List<int>? idsVigentes;
 
     do {
       final respuesta = await _api.get(
@@ -190,6 +193,14 @@ class SyncService {
 
       todos.addAll(abonos.whereType<Map>().map(Abono.desdeApi));
 
+      final vigentes = mapa['abonos_vigentes'];
+      if (idsVigentes == null && vigentes is List) {
+        idsVigentes = vigentes
+            .whereType<num>()
+            .map((valor) => valor.toInt())
+            .toList();
+      }
+
       final afectados = await _rutas.guardarDesdePull(creditos);
       for (final idCredito in afectados) {
         await _abonos.reaplicarPendientesEnSaldo(idCredito);
@@ -202,13 +213,20 @@ class SyncService {
       pagina++;
     } while (pagina <= ultimaPagina);
 
-    // En modo completo se borran los abonos que ya no existen en el servidor
-    // (por ejemplo, los eliminados desde el web). En incremental solo se
-    // aplican los cambios. Los pendientes se conservan siempre.
+    // Se borran los abonos que ya no estan en el servidor (por ejemplo, los
+    // eliminados desde el web). Lo normal es usar la lista de ids vigentes, que
+    // el servidor manda en cada pull (rapido). Si el servidor no la manda
+    // (version antigua) solo se puede reconciliar cuando el pull fue completo.
+    final idsParaLimpiar =
+        idsVigentes ??
+            (since == null
+                ? todos.map((abono) => abono.idAbono).whereType<int>().toList()
+                : null);
+
     final nuevos = await _abonos.reemplazarDeRuta(
       idRuta,
       todos,
-      reconciliar: since == null,
+      idsVigentes: idsParaLimpiar,
     );
 
     if (serverTime != null && serverTime.isNotEmpty) {

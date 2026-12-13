@@ -567,6 +567,7 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
           : null,
       idYapeCliente: esYape ? _idYapeCliente : null,
       clienteNombre: widget.credito.clienteNombre,
+      usuarioNombre: estado.usuario?.nombreVisible,
     );
 
     try {

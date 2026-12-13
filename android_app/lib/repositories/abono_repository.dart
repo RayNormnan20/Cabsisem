@@ -28,6 +28,7 @@ class DatosAbono {
     this.segundaFecha,
     this.idYapeCliente,
     this.clienteNombre,
+    this.usuarioNombre,
   });
 
   final int idCredito;
@@ -47,6 +48,10 @@ class DatosAbono {
   /// Cuenta Yape asociada (solo cuando el tipo es "Yape").
   final int? idYapeCliente;
   final String? clienteNombre;
+
+  /// Nombre del usuario de la sesion: queda ya guardado en el abono para que
+  /// el listado lo muestre al instante, sin esperar a que sincronice.
+  final String? usuarioNombre;
 }
 
 /// Todo lo relacionado con abonos: descarga, lectura local y CRUD sin conexion.
@@ -103,25 +108,29 @@ class AbonoRepository {
         await _upsert(txn, abono);
       }
       if (since == null) {
-        await _limpiarAusentes(txn, idRuta, abonos);
+        final ids = abonos.map((e) => e.idAbono).whereType<int>().toList();
+        await _limpiarAusentes(txn, idRuta, ids);
       }
     });
 
     return serverTime;
   }
 
-  /// Guarda los abonos llegados por la sincronizacion y, cuando [reconciliar]
-  /// es `true`, borra los que ya no existen (por ejemplo, los eliminados desde
-  /// el web). En un pull incremental ([reconciliar] `false`) solo se aplican
-  /// los cambios, porque lo recibido es un subconjunto y no se pueden detectar
-  /// ausencias. Los abonos locales aun pendientes se conservan siempre.
+  /// Guarda los abonos llegados por la sincronizacion y borra los que ya no
+  /// existen en el servidor (por ejemplo, los eliminados desde el web).
+  ///
+  /// [idsVigentes] es la lista de ids que SI existen ahora mismo en la ruta
+  /// (la manda el servidor en cada pull). Es lo que permite detectar ausencias
+  /// tambien en un pull incremental, sin descargar el historial completo. Si
+  /// viene `null` (servidor antiguo) se usa la lista recibida solo cuando el
+  /// pull fue completo. Los abonos locales aun pendientes se conservan siempre.
   ///
   /// Devuelve cuantos abonos eran nuevos (no estaban antes en el telefono),
   /// para poder informar al usuario.
   Future<int> reemplazarDeRuta(
     int idRuta,
     List<Abono> abonos, {
-    bool reconciliar = true,
+    List<int>? idsVigentes,
   }) async {
     final db = await AppDatabase.instancia;
     var nuevos = 0;
@@ -129,7 +138,7 @@ class AbonoRepository {
       for (final abono in abonos) {
         if (await _upsert(txn, abono)) nuevos++;
       }
-      if (reconciliar) await _limpiarAusentes(txn, idRuta, abonos);
+      if (idsVigentes != null) await _limpiarAusentes(txn, idRuta, idsVigentes);
     });
     return nuevos;
   }
@@ -137,9 +146,8 @@ class AbonoRepository {
   Future<void> _limpiarAusentes(
     DatabaseExecutor txn,
     int idRuta,
-    List<Abono> abonos,
+    List<int> ids,
   ) async {
-    final ids = abonos.map((e) => e.idAbono).whereType<int>().toList();
     final base = 'id_ruta = ? AND estado_sync = ? AND id_abono IS NOT NULL';
 
     if (ids.isEmpty) {
@@ -302,6 +310,7 @@ class AbonoRepository {
       conceptos: [concepto],
       estadoSync: EstadoSync.pendiente,
       clienteNombre: datos.clienteNombre,
+      usuarioNombre: datos.usuarioNombre,
       createdAt: DateTime.now().toIso8601String(),
     );
 
@@ -372,6 +381,7 @@ class AbonoRepository {
       conceptos: [concepto],
       estadoSync: EstadoSync.pendiente,
       clienteNombre: original.clienteNombre,
+      usuarioNombre: original.usuarioNombre ?? datos.usuarioNombre,
       createdAt: original.createdAt,
       updatedAt: DateTime.now().toIso8601String(),
     );

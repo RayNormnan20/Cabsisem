@@ -109,6 +109,20 @@ class SyncController extends Controller
                 ->get();
         }
 
+        // Lista ligera con los ids de abonos que SI existen en la ruta. El
+        // dispositivo la compara con los que tiene guardados y borra los que
+        // ya no estan (por ejemplo, los eliminados desde el web). Es una sola
+        // columna indexada, no una consulta larga, asi que puede viajar en
+        // cada sincronizacion sin frenar el registro de abonos.
+        $abonosVigentes = null;
+        if ($pagina === 1 && $idRuta) {
+            $abonosVigentes = Abonos::query()
+                ->where('id_ruta', $idRuta)
+                ->pluck('id_abono')
+                ->map(fn ($id) => (int) $id)
+                ->values();
+        }
+
         return response()->json([
             'status' => 'success',
             'server_time' => now()->toIso8601String(),
@@ -117,6 +131,7 @@ class SyncController extends Controller
             'abonos_per_page' => $porPagina,
             'abonos_total' => $totalAbonos,
             'abonos_last_page' => max((int) ceil($totalAbonos / $porPagina), 1),
+            'abonos_vigentes' => $abonosVigentes,
             'creditos' => CreditoResource::collection($creditos),
         ]);
     }

@@ -62,12 +62,19 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
   /// Fuerza a reconstruir el panel de pago tras registrar un abono.
   int _refresco = 0;
 
+  // Para recargar el listado cuando termina una descarga o sincronizacion en
+  // segundo plano, de modo que los datos recien subidos/bajados aparezcan solos
+  // (por ejemplo el nombre del usuario de un abono recien registrado).
+  bool _descargandoPrev = false;
+  bool _sincronizandoPrev = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     // Al cambiar de ruta (desde el chip o desde el menu) se recarga el listado
     // con los datos de la ruta nueva, sin quedarse con los de la anterior.
-    final idActual = AppScope.of(context).ruta?.idRuta;
+    final estado = AppScope.of(context);
+    final idActual = estado.ruta?.idRuta;
     if (_idRuta != idActual) {
       _idRuta = idActual;
       if (_primero) {
@@ -75,7 +82,15 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
         _aplicarPeriodo('hoy');
       }
       _cargar();
+    } else if ((_descargandoPrev && !estado.descargando) ||
+        (_sincronizandoPrev && !estado.sincronizando)) {
+      // Termino una descarga/sincronizacion: se refresca el listado para que
+      // se vean los cambios que llegaron del servidor.
+      _cargar();
     }
+
+    _descargandoPrev = estado.descargando;
+    _sincronizandoPrev = estado.sincronizando;
   }
 
   // ---------------------------------------------------------------------------
