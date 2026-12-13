@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/theme/app_theme.dart';
 import '../models/ruta.dart';
 import '../state/app_scope.dart';
 import 'dialogo_seleccion_ruta.dart';
@@ -49,12 +50,13 @@ class _ChipRutaState extends State<ChipRuta> {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     final etiqueta = AppScope.of(context).ruta?.etiqueta ?? 'Ruta';
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Material(
-        color: widget.fondo ?? Colors.white,
+        color: widget.fondo ?? c.tarjeta,
         borderRadius: BorderRadius.circular(8),
         child: InkWell(
           borderRadius: BorderRadius.circular(8),

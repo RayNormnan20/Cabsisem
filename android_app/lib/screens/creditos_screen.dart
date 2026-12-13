@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/theme/app_theme.dart';
 import '../core/utils/formatters.dart';
 import '../models/credito.dart';
 import '../state/app_scope.dart';
@@ -193,13 +194,14 @@ class _CreditosScreenState extends State<CreditosScreen> {
   }
 
   Widget _vacio(bool sinDatos) {
+    final c = AppColors.of(context);
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.inbox_outlined, size: 56, color: Colors.black26),
+            Icon(Icons.inbox_outlined, size: 56, color: c.labelTenue),
             const SizedBox(height: 12),
             Text(sinDatos
                 ? 'No hay creditos descargados.\nToca "Descargar datos de la ruta".'

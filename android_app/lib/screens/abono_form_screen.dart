@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/theme/app_theme.dart';
 import '../models/abono.dart';
 import '../models/credito.dart';
 import '../widgets/abono_pago_panel.dart';
@@ -7,9 +8,6 @@ import '../widgets/boton_sync.dart';
 import '../widgets/chip_ruta.dart';
 import '../widgets/menu_lateral.dart';
 import 'abonos_screen.dart';
-
-/// Fondo claro de la vista responsive del web.
-const Color _shellFondo = Color(0xFFF3F4F6);
 
 /// Pantalla para crear o editar un abono de un credito concreto.
 ///
@@ -26,6 +24,7 @@ class AbonoFormScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     return Scaffold(
       appBar: AppBar(
         title: Text(abono == null ? 'Crear Abono' : 'Editar Abono'),
@@ -36,7 +35,7 @@ class AbonoFormScreen extends StatelessWidget {
         ],
       ),
       drawer: const MenuLateral(activo: 'abonos'),
-      backgroundColor: _shellFondo,
+      backgroundColor: c.fondo,
       body: ListView(
         padding: const EdgeInsets.fromLTRB(8, 8, 8, 32),
         children: [

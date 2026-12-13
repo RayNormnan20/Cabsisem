@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/theme/app_theme.dart';
 import '../core/theme/web_colors.dart';
 import '../core/utils/formatters.dart';
 import '../models/dashboard.dart';
@@ -17,7 +18,7 @@ class DashboardScreen extends StatelessWidget {
     final estado = AppScope.of(context);
 
     if (estado.ruta == null) {
-      return _sinRuta();
+      return _sinRuta(context);
     }
 
     final data = estado.dashboard;
@@ -42,33 +43,33 @@ class DashboardScreen extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(child: _stat('POR COBRAR', Moneda.web(data.porCobrar), WebColors.morado)),
+              Expanded(child: _stat(context, 'POR COBRAR', Moneda.web(data.porCobrar), WebColors.morado)),
               const SizedBox(width: 12),
-              Expanded(child: _stat('PAGOS HOY', Moneda.web(data.pagosHoy), WebColors.morado)),
+              Expanded(child: _stat(context, 'PAGOS HOY', Moneda.web(data.pagosHoy), WebColors.morado)),
             ],
           ),
           const SizedBox(height: 12),
           Row(
             children: [
-              Expanded(child: _stat('Cuotas Hoy', '${data.cuotasHoy}', WebColors.morado)),
+              Expanded(child: _stat(context, 'Cuotas Hoy', '${data.cuotasHoy}', WebColors.morado)),
               const SizedBox(width: 12),
-              Expanded(child: _stat('Pagadas Hoy', '${data.pagadasHoy}', WebColors.verde)),
+              Expanded(child: _stat(context, 'Pagadas Hoy', '${data.pagadasHoy}', WebColors.verde)),
             ],
           ),
           const SizedBox(height: 16),
           Row(
             children: [
-              Expanded(child: _clientes(data)),
+              Expanded(child: _clientes(context, data)),
               const SizedBox(width: 12),
-              Expanded(child: _abonos(data)),
+              Expanded(child: _abonos(context, data)),
             ],
           ),
           const SizedBox(height: 12),
           Row(
             children: [
-              Expanded(child: _creditos(data)),
+              Expanded(child: _creditos(context, data)),
               const SizedBox(width: 12),
-              Expanded(child: _pagos(data)),
+              Expanded(child: _pagos(context, data)),
             ],
           ),
         ],
@@ -80,11 +81,12 @@ class DashboardScreen extends StatelessWidget {
   // Tarjetas
   // ---------------------------------------------------------------------------
 
-  Widget _stat(String titulo, String valor, Color colorValor) {
+  Widget _stat(BuildContext context, String titulo, String valor, Color colorValor) {
+    final c = AppColors.of(context);
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: WebColors.panel,
+        color: c.tarjeta,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
@@ -92,8 +94,8 @@ class DashboardScreen extends StatelessWidget {
         children: [
           Text(
             titulo,
-            style: const TextStyle(
-              color: WebColors.textoSuave,
+            style: TextStyle(
+              color: c.label,
               fontSize: 13,
               fontWeight: FontWeight.w600,
             ),
@@ -112,16 +114,18 @@ class DashboardScreen extends StatelessWidget {
     );
   }
 
-  Widget _clientes(Dashboard d) {
+  Widget _clientes(BuildContext context, Dashboard d) {
     return _detalle(
+      context,
       borde: WebColors.primary,
       titulo: 'CLIENTES',
       lineas: ['${d.clientesRegistrados} registrados'],
     );
   }
 
-  Widget _abonos(Dashboard d) {
+  Widget _abonos(BuildContext context, Dashboard d) {
     return _detalle(
+      context,
       borde: WebColors.verde,
       titulo: 'ABONOS',
       lineas: [
@@ -131,8 +135,9 @@ class DashboardScreen extends StatelessWidget {
     );
   }
 
-  Widget _creditos(Dashboard d) {
+  Widget _creditos(BuildContext context, Dashboard d) {
     return _detalle(
+      context,
       borde: WebColors.indigo,
       titulo: 'CRÉDITOS',
       lineas: [
@@ -142,35 +147,36 @@ class DashboardScreen extends StatelessWidget {
     );
   }
 
-  Widget _pagos(Dashboard d) {
+  Widget _pagos(BuildContext context, Dashboard d) {
+    final c = AppColors.of(context);
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: WebColors.panel,
+        color: c.tarjeta,
         borderRadius: BorderRadius.circular(12),
         border: const Border(left: BorderSide(color: WebColors.azul, width: 4)),
       ),
       child: Column(
         children: [
-          const Text(
+          Text(
             'PAGOS',
             style: TextStyle(
-              color: WebColors.texto,
+              color: c.texto,
               fontSize: 15,
               fontWeight: FontWeight.bold,
             ),
           ),
           const SizedBox(height: 6),
-          _filaPago('YAPE:', WebColors.ambar, d.yapeCount, d.yapeSum),
+          _filaPago(context, 'YAPE:', WebColors.ambar, d.yapeCount, d.yapeSum),
           const SizedBox(height: 4),
-          _filaPago('EFECTIVO:', WebColors.esmeralda, d.efectivoCount, d.efectivoSum),
+          _filaPago(context, 'EFECTIVO:', WebColors.esmeralda, d.efectivoCount, d.efectivoSum),
           const SizedBox(height: 6),
-          const Divider(height: 1, color: WebColors.borde),
+          Divider(height: 1, color: c.borde),
           const SizedBox(height: 4),
           Text(
             'Total: ${Moneda.web(d.pagosTotal)}',
-            style: const TextStyle(
-              color: WebColors.texto,
+            style: TextStyle(
+              color: c.texto,
               fontSize: 11,
               fontWeight: FontWeight.bold,
             ),
@@ -180,7 +186,8 @@ class DashboardScreen extends StatelessWidget {
     );
   }
 
-  Widget _filaPago(String etiqueta, Color color, int cantidad, double monto) {
+  Widget _filaPago(BuildContext context, String etiqueta, Color color, int cantidad, double monto) {
+    final c = AppColors.of(context);
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -190,21 +197,23 @@ class DashboardScreen extends StatelessWidget {
         ),
         Text(
           '$cantidad (${Moneda.web(monto)})',
-          style: const TextStyle(color: WebColors.textoSuave, fontSize: 10),
+          style: TextStyle(color: c.label, fontSize: 10),
         ),
       ],
     );
   }
 
-  Widget _detalle({
+  Widget _detalle(
+    BuildContext context, {
     required Color borde,
     required String titulo,
     required List<String> lineas,
   }) {
+    final c = AppColors.of(context);
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: WebColors.panel,
+        color: c.tarjeta,
         borderRadius: BorderRadius.circular(12),
         border: Border(left: BorderSide(color: borde, width: 4)),
       ),
@@ -212,8 +221,8 @@ class DashboardScreen extends StatelessWidget {
         children: [
           Text(
             titulo,
-            style: const TextStyle(
-              color: WebColors.texto,
+            style: TextStyle(
+              color: c.texto,
               fontSize: 15,
               fontWeight: FontWeight.bold,
             ),
@@ -223,7 +232,7 @@ class DashboardScreen extends StatelessWidget {
             Text(
               linea,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: WebColors.textoTenue, fontSize: 10, height: 1.3),
+              style: TextStyle(color: c.labelTenue, fontSize: 10, height: 1.3),
             ),
         ],
       ),
@@ -232,18 +241,19 @@ class DashboardScreen extends StatelessWidget {
 
   /// Ruta elegida pero el servidor aun no devuelve las metricas.
   Widget _sinDatos(BuildContext context) {
+    final c = AppColors.of(context);
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.cloud_off_outlined, size: 56, color: WebColors.textoTenue),
+            Icon(Icons.cloud_off_outlined, size: 56, color: c.labelTenue),
             const SizedBox(height: 12),
-            const Text(
+            Text(
               'No se pudieron cargar los datos del escritorio.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: WebColors.textoSuave),
+              style: TextStyle(color: c.label),
             ),
             const SizedBox(height: 16),
             FilledButton.icon(
@@ -257,19 +267,20 @@ class DashboardScreen extends StatelessWidget {
     );
   }
 
-  Widget _sinRuta() {
+  Widget _sinRuta(BuildContext context) {
+    final c = AppColors.of(context);
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.route_outlined, size: 56, color: WebColors.textoTenue),
+            Icon(Icons.route_outlined, size: 56, color: c.labelTenue),
             const SizedBox(height: 12),
-            const Text(
+            Text(
               'Selecciona una ruta para ver el escritorio',
               textAlign: TextAlign.center,
-              style: TextStyle(color: WebColors.textoSuave),
+              style: TextStyle(color: c.label),
             ),
             const SizedBox(height: 16),
             FilledButton.icon(

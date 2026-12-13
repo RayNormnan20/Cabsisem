@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../core/theme/web_colors.dart';
+import '../core/theme/app_theme.dart';
 import '../core/utils/formatters.dart';
 import '../models/yape_cliente.dart';
 import '../state/app_scope.dart';
@@ -128,13 +128,13 @@ class _YapesScreenState extends State<YapesScreen> {
               ),
             ),
           ),
-          Expanded(child: _cuerpo()),
+          Expanded(child: _cuerpo(context)),
         ],
       ),
     );
   }
 
-  Widget _cuerpo() {
+  Widget _cuerpo(BuildContext context) {
     if (_cargando && _datos.isEmpty) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -151,7 +151,7 @@ class _YapesScreenState extends State<YapesScreen> {
           cobrador.contains(filtro);
     }).toList();
 
-    if (lista.isEmpty) return _vacio(_datos.isEmpty);
+    if (lista.isEmpty) return _vacio(context, _datos.isEmpty);
 
     return RefreshIndicator(
       onRefresh: () async {
@@ -161,7 +161,7 @@ class _YapesScreenState extends State<YapesScreen> {
       child: ListView.builder(
         padding: const EdgeInsets.fromLTRB(10, 0, 10, 20),
         itemCount: lista.length,
-        itemBuilder: (context, indice) => _tarjeta(lista[indice]),
+        itemBuilder: (context, indice) => _tarjeta(context, lista[indice]),
       ),
     );
   }
@@ -172,7 +172,8 @@ class _YapesScreenState extends State<YapesScreen> {
     return fecha.isAfter(DateTime.now().subtract(const Duration(days: 7)));
   }
 
-  Widget _tarjeta(YapeCliente yape) {
+  Widget _tarjeta(BuildContext context, YapeCliente yape) {
+    final c = AppColors.of(context);
     final cliente = (yape.clienteNombre ?? '').trim();
 
     return Card(
@@ -182,9 +183,9 @@ class _YapesScreenState extends State<YapesScreen> {
         children: [
           Container(
             padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
-            decoration: const BoxDecoration(
-              color: Color(0xFFF8F9FA),
-              borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
+            decoration: BoxDecoration(
+              color: c.tarjetaSuave,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
             ),
             child: Row(
               children: [
@@ -193,8 +194,8 @@ class _YapesScreenState extends State<YapesScreen> {
                     cliente.isEmpty ? 'Sin cliente asignado' : cliente,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Color(0xFF111827),
+                    style: TextStyle(
+                      color: c.texto,
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
                     ),
@@ -222,11 +223,11 @@ class _YapesScreenState extends State<YapesScreen> {
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
             child: Column(
               children: [
-                _detalle('Nombre Yape', yape.nombre ?? '---'),
-                _detalle('Cobrador', yape.cobrador ?? '---'),
-                _detalle('Préstamo', Moneda.formatear(yape.valor)),
-                _detalle('Por Yapear', Moneda.formatear(yape.monto)),
-                _detalle('Fecha Registro', Fechas.fechaHora(yape.createdAt)),
+                _detalle(context, 'Nombre Yape', yape.nombre ?? '---'),
+                _detalle(context, 'Cobrador', yape.cobrador ?? '---'),
+                _detalle(context, 'Préstamo', Moneda.formatear(yape.valor)),
+                _detalle(context, 'Por Yapear', Moneda.formatear(yape.monto)),
+                _detalle(context, 'Fecha Registro', Fechas.fechaHora(yape.createdAt)),
               ],
             ),
           ),
@@ -235,23 +236,24 @@ class _YapesScreenState extends State<YapesScreen> {
     );
   }
 
-  Widget _detalle(String etiqueta, String valor) {
+  Widget _detalle(BuildContext context, String etiqueta, String valor) {
+    final c = AppColors.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
         children: [
           Text(
             etiqueta,
-            style: const TextStyle(
-                color: Color(0xFF6B7280), fontSize: 13, fontWeight: FontWeight.w600),
+            style: TextStyle(
+                color: c.label, fontSize: 13, fontWeight: FontWeight.w600),
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               valor,
               textAlign: TextAlign.right,
-              style: const TextStyle(
-                color: Color(0xFF111827),
+              style: TextStyle(
+                color: c.texto,
                 fontSize: 13,
                 fontWeight: FontWeight.w800,
               ),
@@ -262,22 +264,23 @@ class _YapesScreenState extends State<YapesScreen> {
     );
   }
 
-  Widget _vacio(bool sinDatos) {
+  Widget _vacio(BuildContext context, bool sinDatos) {
+    final c = AppColors.of(context);
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.account_balance_wallet_outlined,
-                size: 56, color: Colors.black26),
+            Icon(Icons.account_balance_wallet_outlined,
+                size: 56, color: c.labelTenue),
             const SizedBox(height: 12),
             Text(
               sinDatos
                   ? 'No hay yapes descargados.\nToca "Descargar datos de la ruta".'
                   : 'Sin resultados para los filtros aplicados.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: WebColors.textoTenue),
+              style: TextStyle(color: c.labelTenue),
             ),
           ],
         ),

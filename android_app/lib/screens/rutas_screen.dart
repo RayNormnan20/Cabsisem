@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/theme/app_theme.dart';
 import '../models/ruta.dart';
 import '../state/app_scope.dart';
 import '../widgets/boton_sync.dart';
@@ -30,6 +31,7 @@ class _RutasScreenState extends State<RutasScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     final estado = AppScope.of(context);
 
     return Scaffold(
@@ -69,7 +71,7 @@ class _RutasScreenState extends State<RutasScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(
               children: [
-                const Icon(Icons.route_outlined, size: 18, color: Colors.black54),
+                Icon(Icons.route_outlined, size: 18, color: c.label),
                 const SizedBox(width: 6),
                 Text(
                   'Elige una ruta para descargar sus datos',
@@ -81,7 +83,7 @@ class _RutasScreenState extends State<RutasScreen> {
           const SizedBox(height: 8),
           Expanded(
             child: estado.rutas.isEmpty
-                ? _vacio()
+                ? _vacio(context)
                 : RefreshIndicator(
                     onRefresh: () => AppScope.of(context).recargarRutas(),
                     child: ListView.builder(
@@ -103,7 +105,7 @@ class _RutasScreenState extends State<RutasScreen> {
                               ruta.cerrada
                                   ? 'Ruta cerrada (no admite abonos)'
                                   : (ruta.codigo ?? 'Ruta activa'),
-                              style: TextStyle(color: ruta.cerrada ? Colors.red : Colors.black54),
+                              style: TextStyle(color: ruta.cerrada ? Colors.red : c.label),
                             ),
                             trailing: const Icon(Icons.chevron_right),
                             enabled: !_ocupado,
@@ -119,12 +121,13 @@ class _RutasScreenState extends State<RutasScreen> {
     );
   }
 
-  Widget _vacio() {
+  Widget _vacio(BuildContext context) {
+    final c = AppColors.of(context);
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.route_outlined, size: 56, color: Colors.black26),
+          Icon(Icons.route_outlined, size: 56, color: c.labelTenue),
           const SizedBox(height: 12),
           const Text('No hay rutas asignadas.'),
           const SizedBox(height: 12),

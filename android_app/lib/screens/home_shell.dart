@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/theme/app_theme.dart';
 import '../core/theme/web_colors.dart';
 import '../models/ruta.dart';
 import '../state/app_scope.dart';
@@ -52,9 +53,10 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final estado = AppScope.of(context);
+    final c = AppColors.of(context);
 
     return Scaffold(
-      backgroundColor: WebColors.fondo,
+      backgroundColor: c.fondo,
       appBar: _appBar(estado),
       // Mismo menu lateral en todas las vistas; Flutter muestra solo el
       // boton "espagueti" (☰) en la barra superior.
@@ -66,16 +68,23 @@ class _HomeShellState extends State<HomeShell> {
           if (estado.avisoSync != null)
             Container(
               width: double.infinity,
-              color: const Color(0xFFFFF3E0),
+              color: c.esOscuro ? const Color(0xFF3B2A0A) : const Color(0xFFFFF3E0),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               child: Row(
                 children: [
-                  const Icon(Icons.sync, size: 18, color: Color(0xFF8D4E00)),
+                  Icon(
+                    Icons.sync,
+                    size: 18,
+                    color: c.esOscuro ? const Color(0xFFFCD34D) : const Color(0xFF8D4E00),
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       estado.avisoSync!,
-                      style: const TextStyle(color: Color(0xFF8D4E00), fontSize: 13),
+                      style: TextStyle(
+                        color: c.esOscuro ? const Color(0xFFFCD34D) : const Color(0xFF8D4E00),
+                        fontSize: 13,
+                      ),
                     ),
                   ),
                 ],
@@ -92,10 +101,13 @@ class _HomeShellState extends State<HomeShell> {
   // ---------------------------------------------------------------------------
 
   PreferredSizeWidget _appBar(AppState estado) {
+    // La barra sigue el tema (azul de marca en claro, gris oscuro en oscuro),
+    // igual que el resto de vistas de la app.
+    final colorIcono =
+        Theme.of(context).appBarTheme.foregroundColor ?? Colors.white;
     return AppBar(
-      backgroundColor: WebColors.fondo,
       elevation: 0,
-      iconTheme: const IconThemeData(color: WebColors.texto),
+      iconTheme: IconThemeData(color: colorIcono),
       titleSpacing: 0,
       // Feedback mientras se descargan los datos de la ruta elegida.
       bottom: estado.descargando
@@ -108,7 +120,7 @@ class _HomeShellState extends State<HomeShell> {
         IconButton(
           tooltip: 'Notificaciones',
           onPressed: () {},
-          icon: const Icon(Icons.notifications_none, color: WebColors.textoSuave),
+          icon: Icon(Icons.notifications_none, color: colorIcono),
         ),
         if (estado.ruta != null)
           Padding(

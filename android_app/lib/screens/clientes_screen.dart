@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/theme/app_theme.dart';
 import '../models/cliente.dart';
 import '../state/app_scope.dart';
 import '../widgets/boton_sync.dart';
@@ -201,16 +202,21 @@ class _ClientesScreenState extends State<ClientesScreen> {
   }
 
   Widget _estado(bool activo) {
+    final c = AppColors.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: activo ? const Color(0xFFE0F2FE) : const Color(0xFFE5E7EB),
+        color: activo
+            ? (c.esOscuro ? const Color(0xFF0C4A6E) : const Color(0xFFE0F2FE))
+            : (c.esOscuro ? const Color(0xFF374151) : const Color(0xFFE5E7EB)),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
         activo ? 'Activo' : 'Inactivo',
         style: TextStyle(
-          color: activo ? const Color(0xFF0369A1) : const Color(0xFF4B5563),
+          color: activo
+              ? c.azulTexto
+              : (c.esOscuro ? const Color(0xFFD1D5DB) : const Color(0xFF4B5563)),
           fontSize: 11,
           fontWeight: FontWeight.w700,
         ),
@@ -219,13 +225,14 @@ class _ClientesScreenState extends State<ClientesScreen> {
   }
 
   Widget _fotos(Cliente cliente) {
+    final c = AppColors.of(context);
     final urls = [cliente.foto1Url, cliente.foto2Url]
         .where((u) => u != null && u.trim().isNotEmpty)
         .cast<String>()
         .toList();
 
     if (urls.isEmpty) {
-      return const Text('Sin fotos', style: TextStyle(fontSize: 12, color: Colors.black54));
+      return Text('Sin fotos', style: TextStyle(fontSize: 12, color: c.label));
     }
 
     return Row(
@@ -242,8 +249,8 @@ class _ClientesScreenState extends State<ClientesScreen> {
                 errorBuilder: (_, __, ___) => Container(
                   width: 32,
                   height: 32,
-                  color: const Color(0xFFE5E7EB),
-                  child: const Icon(Icons.person, size: 18, color: Colors.black38),
+                  color: c.tarjetaSuave,
+                  child: Icon(Icons.person, size: 18, color: c.labelTenue),
                 ),
               ),
             ),
@@ -253,13 +260,14 @@ class _ClientesScreenState extends State<ClientesScreen> {
   }
 
   Widget _vacio(bool sinDatos) {
+    final c = AppColors.of(context);
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.people_outline, size: 56, color: Colors.black26),
+            Icon(Icons.people_outline, size: 56, color: c.labelTenue),
             const SizedBox(height: 12),
             Text(sinDatos
                 ? 'No hay clientes descargados.\nToca "Descargar datos de la ruta".'

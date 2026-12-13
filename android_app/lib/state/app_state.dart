@@ -58,6 +58,10 @@ class AppState extends ChangeNotifier {
   int pendientes = 0;
   String? avisoSync;
 
+  /// Modo oscuro activo (se recuerda en las preferencias). Igual que el
+  /// "dark mode" del panel web, aplica a todas las vistas de la app.
+  bool modoOscuro = false;
+
   bool _activo = true;
   Timer? _timerAviso;
 
@@ -85,6 +89,7 @@ class AppState extends ChangeNotifier {
     _sync = SyncService(api: api, abonos: _abonos, rutas: _rutas, prefs: prefs);
 
     catalogo = _catalogos.local();
+    modoOscuro = prefs.modoOscuro;
     await ConnectivityService.instancia.iniciar();
 
     // Al recuperar la senal se sube lo pendiente y se piden los cambios en
@@ -629,6 +634,14 @@ class AppState extends ChangeNotifier {
     } catch (_) {
       return null;
     }
+  }
+
+  /// Cambia entre modo claro y oscuro y lo recuerda entre sesiones.
+  Future<void> cambiarModoOscuro(bool valor) async {
+    if (modoOscuro == valor) return;
+    modoOscuro = valor;
+    _notificar();
+    await prefs.setModoOscuro(valor);
   }
 
   void _notificar() {

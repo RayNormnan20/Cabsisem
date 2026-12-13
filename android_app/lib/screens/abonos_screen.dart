@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/theme/app_theme.dart';
 import '../core/utils/formatters.dart';
 import '../models/abono.dart';
 import '../models/credito.dart';
@@ -118,7 +119,7 @@ class _AbonosScreenState extends State<AbonosScreen> {
           ? const Center(child: CircularProgressIndicator())
           : Column(
               children: [
-                _encabezado(),
+                _encabezado(context),
                 const Divider(height: 1),
                 Expanded(
                   child: _abonos.isEmpty
@@ -137,17 +138,18 @@ class _AbonosScreenState extends State<AbonosScreen> {
     );
   }
 
-  Widget _encabezado() {
+  Widget _encabezado(BuildContext context) {
+    final c = AppColors.of(context);
     return Container(
       width: double.infinity,
-      color: Colors.white,
+      color: c.tarjeta,
       padding: const EdgeInsets.all(16),
       child: Row(
         children: [
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Saldo actual', style: TextStyle(color: Colors.black54, fontSize: 12)),
+              Text('Saldo actual', style: TextStyle(color: c.label, fontSize: 12)),
               Text(
                 Moneda.formatear(_credito.saldoActual),
                 style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
@@ -159,13 +161,13 @@ class _AbonosScreenState extends State<AbonosScreen> {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text('Credito: ${Moneda.plano(_credito.valorCredito)}',
-                  style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                  style: TextStyle(fontSize: 12, color: c.label)),
               if (_credito.valorCuota > 0)
                 Text('Cuota: ${Moneda.plano(_credito.valorCuota)}',
-                    style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                    style: TextStyle(fontSize: 12, color: c.label)),
               if (_credito.fechaVencimiento != null)
                 Text('Vence: ${Fechas.fecha(_credito.fechaVencimiento)}',
-                    style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                    style: TextStyle(fontSize: 12, color: c.label)),
             ],
           ),
         ],

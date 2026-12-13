@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/network/api_exception.dart';
+import '../core/theme/app_theme.dart';
 import '../state/app_scope.dart';
 
 /// Inicio de sesion con el mismo diseno de "calculadora" que usa la web.
@@ -24,7 +25,6 @@ class _LoginScreenState extends State<LoginScreen> {
   static const _panelHover = Color(0xFF4A5662);
   static const _gridBg = Color(0xFF2E3944);
   static const _text = Color(0xFFE5EEF5);
-  static const _muted = Color(0xFF94A3B8);
   static const _rojo = Color(0xFFFF7385);
 
   int _paso = 1; // 1: celular, 2: clave
@@ -289,16 +289,17 @@ class _LoginScreenState extends State<LoginScreen> {
         child: Column(
           children: [
             // Area de pantalla (crece para ocupar el resto de la altura).
-            Expanded(flex: 2, child: _pantalla()),
+            Expanded(flex: 2, child: _pantalla(context)),
             // Teclado a pantalla completa.
-            Expanded(flex: 3, child: _teclado()),
+            Expanded(flex: 3, child: _teclado(context)),
           ],
         ),
       ),
     );
   }
 
-  Widget _pantalla() {
+  Widget _pantalla(BuildContext context) {
+    final c = AppColors.of(context);
     final mostrar = _paso == 1
         ? (_valor.isEmpty ? '\u00A0' : _valor.replaceAll('*', 'x'))
         : (_clave.isEmpty ? '\u00A0' : '*' * _clave.length);
@@ -314,7 +315,7 @@ class _LoginScreenState extends State<LoginScreen> {
             style: TextStyle(
               fontSize: _etiqueta.isEmpty ? 15 : 24,
               fontWeight: _etiqueta.isEmpty ? FontWeight.normal : FontWeight.w600,
-              color: _etiqueta.isEmpty ? _muted : _text,
+              color: _etiqueta.isEmpty ? c.labelTenue : _text,
             ),
           ),
           const SizedBox(height: 10),
@@ -331,51 +332,51 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Widget _teclado() {
+  Widget _teclado(BuildContext context) {
     return ColoredBox(
       color: _gridBg,
       child: Column(
         children: [
           Expanded(
             child: _fila([
-              _boton('C', _limpiar, operador: true),
-              _boton('⌫', _borrar, operador: true),
-              _boton('.', _punto, operador: true),
-              _boton('/', () => _operador('/'), operador: true),
+              _boton(context, 'C', _limpiar, operador: true),
+              _boton(context, '⌫', _borrar, operador: true),
+              _boton(context, '.', _punto, operador: true),
+              _boton(context, '/', () => _operador('/'), operador: true),
             ]),
           ),
           const SizedBox(height: 1),
           Expanded(
             child: _fila([
-              _boton('7', () => _digito('7')),
-              _boton('8', () => _digito('8')),
-              _boton('9', () => _digito('9')),
-              _boton('x', () => _operador('*'), operador: true),
+              _boton(context, '7', () => _digito('7')),
+              _boton(context, '8', () => _digito('8')),
+              _boton(context, '9', () => _digito('9')),
+              _boton(context, 'x', () => _operador('*'), operador: true),
             ]),
           ),
           const SizedBox(height: 1),
           Expanded(
             child: _fila([
-              _boton('4', () => _digito('4')),
-              _boton('5', () => _digito('5')),
-              _boton('6', () => _digito('6')),
-              _boton('−', () => _operador('-'), operador: true),
+              _boton(context, '4', () => _digito('4')),
+              _boton(context, '5', () => _digito('5')),
+              _boton(context, '6', () => _digito('6')),
+              _boton(context, '−', () => _operador('-'), operador: true),
             ]),
           ),
           const SizedBox(height: 1),
           Expanded(
             child: _fila([
-              _boton('1', () => _digito('1')),
-              _boton('2', () => _digito('2')),
-              _boton('3', () => _digito('3')),
-              _boton('+', () => _operador('+'), operador: true),
+              _boton(context, '1', () => _digito('1')),
+              _boton(context, '2', () => _digito('2')),
+              _boton(context, '3', () => _digito('3')),
+              _boton(context, '+', () => _operador('+'), operador: true),
             ]),
           ),
           const SizedBox(height: 1),
           Expanded(
             child: _fila([
-              _boton('0', () => _digito('0'), flex: 2),
-              _boton('=', _igual, flex: 2, igual: true),
+              _boton(context, '0', () => _digito('0'), flex: 2),
+              _boton(context, '=', _igual, flex: 2, igual: true),
             ]),
           ),
         ],
@@ -393,12 +394,14 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Widget _boton(
+    BuildContext context,
     String texto,
     VoidCallback alTocar, {
     int flex = 1,
     bool operador = false,
     bool igual = false,
   }) {
+    final c = AppColors.of(context);
     return Expanded(
       flex: flex,
       child: Material(
@@ -413,7 +416,7 @@ class _LoginScreenState extends State<LoginScreen> {
               style: TextStyle(
                 fontSize: 32,
                 fontWeight: igual ? FontWeight.w600 : FontWeight.normal,
-                color: operador ? _muted : _text,
+                color: operador ? c.labelTenue : _text,
               ),
             ),
           ),

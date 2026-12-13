@@ -1,7 +1,6 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 
+import '../core/theme/app_theme.dart';
 import '../core/utils/formatters.dart';
 import '../models/abono.dart';
 import '../models/cliente.dart';
@@ -12,16 +11,14 @@ import '../widgets/boton_sync.dart';
 import '../widgets/chip_ruta.dart';
 import '../widgets/menu_lateral.dart';
 import 'abono_form_screen.dart';
+import 'historial_abonos_screen.dart';
 
-/// Colores tomados del CSS de la vista responsive del web.
+/// Colores de acento tomados del CSS de la vista responsive del web.
+/// Los colores de superficie, texto y borde se resuelven con [AppColors] para
+/// respetar el modo oscuro global.
 const Color _azul = Color(0xFF0EA5E9);
-const Color _azulTexto = Color(0xFF0369A1);
-const Color _shellFondo = Color(0xFFF3F4F6);
-const Color _labelColor = Color(0xFF64748B);
-const Color _valorColor = Color(0xFF0F172A);
 const Color _verde = Color(0xFF22C55E);
 const Color _rojo = Color(0xFFF43F5E);
-const Color _bordeSuave = Color(0xFFE2E8F0);
 
 /// Pagina "Abonos": es el port fiel de `create-abonos-responsive.blade.php`.
 ///
@@ -223,13 +220,14 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
   // ---------------------------------------------------------------------------
 
   Future<void> _abrirSelectorCliente() async {
+    final c = AppColors.of(context);
     // Un credito activo por cliente: SOLO los que tienen saldo pendiente
     // (saldo > 0), igual que `clientesActivos` del web. Los clientes cuyo
     // credito ya esta en 0 (pagado) salen en rojo, no en negro.
     final activos = <int, Credito>{};
-    for (final c in _creditos) {
-      if (c.saldoActual <= 0) continue;
-      activos.putIfAbsent(c.idCliente, () => c);
+    for (final credito in _creditos) {
+      if (credito.saldoActual <= 0) continue;
+      activos.putIfAbsent(credito.idCliente, () => credito);
     }
     // Igual que el header del web: los clientes se listan por `id_cliente`.
     final clientes = _clientesPorId.values.toList()
@@ -238,7 +236,7 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
     final elegido = await showModalBottomSheet<Credito?>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: c.tarjeta,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
@@ -253,9 +251,10 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
   }
 
   Future<void> _abrirFiltroFecha() async {
+    final c = AppColors.of(context);
     final resultado = await showModalBottomSheet<_FiltroFechaResult>(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: c.tarjeta,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
@@ -269,34 +268,17 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
     });
   }
 
-  Future<void> _verHistorial(Abono abono) async {
-    final credito = _creditosPorId[abono.idCredito];
-    final accion = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-      ),
-      builder: (_) => _DetalleAbonoSheet(
-        abono: abono,
-        credito: credito,
-        nombreCliente: _nombreDeCliente(abono.idCliente),
-        nombreUsuario: _usuarioDeAbono(abono),
+  /// Abre la vista "Historial de Abonos" del credito (port de
+  /// `route('...historial-credito')` del web: el mismo boton HISTORIAL del
+  /// listado y el boton junto a PAGAR llevan aqui).
+  Future<void> _abrirHistorialCredito(Credito? credito) async {
+    if (credito == null) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => HistorialAbonosScreen(credito: credito),
       ),
     );
-    if (accion == null || !mounted) return;
-
-    if (accion == 'editar' && credito != null) {
-      await Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => AbonoFormScreen(credito: credito, abono: abono),
-        ),
-      );
-      if (mounted) await _trasGuardar();
-    } else if (accion == 'eliminar') {
-      await _confirmarEliminar(abono);
-    }
+    if (mounted) await _cargar();
   }
 
   Future<void> _confirmarEliminar(Abono abono) async {
@@ -391,8 +373,9 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     return Scaffold(
-      backgroundColor: _shellFondo,
+      backgroundColor: c.fondo,
       appBar: AppBar(
         title: const Text('Abonos'),
         actions: [
@@ -411,7 +394,7 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(8, 8, 8, 32),
                 children: [
-                  _selectorCliente(),
+                  _selectorCliente(context),
                   // El panel resumen + pago se muestra siempre, igual que la web.
                   // Sin cliente queda con valores vacios ("---" / S/ 0.00) y el
                   // boton PAGAR avisa que hay que elegir un cliente.
@@ -422,13 +405,16 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
                     credito: _creditoSel ??
                         const Credito(idCredito: 0, idCliente: 0, idRuta: 0),
                     onGuardado: _trasRegistrar,
+                    // Primer boton del panel (a la izquierda de PAGAR): abre el
+                    // mismo "Historial de Abonos" del credito que el web.
+                    onVerHistorial: () => _abrirHistorialCredito(_creditoSel),
                     // Tercer boton del panel: muestra el listado de creditos.
                     onVerCreditos: () => setState(() => _tab = 'creditos'),
                   ),
-                  _botonFiltroFecha(),
-                  _cabeceraListado(),
-                  _barraListado(),
-                  ..._contenidoListado(),
+                  _botonFiltroFecha(context),
+                  _cabeceraListado(context),
+                  _barraListado(context),
+                  ..._contenidoListado(context),
                 ],
               ),
             ),
@@ -439,7 +425,8 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
   // Selector de cliente
   // ---------------------------------------------------------------------------
 
-  Widget _selectorCliente() {
+  Widget _selectorCliente(BuildContext context) {
+    final c = AppColors.of(context);
     final seleccionado = _creditoSel;
     final nombre = seleccionado == null
         ? 'Todos los clientes'
@@ -458,7 +445,7 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
       margin: const EdgeInsets.symmetric(vertical: 5),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: c.tarjeta,
         borderRadius: BorderRadius.circular(14),
         boxShadow: const [
           BoxShadow(color: Color(0x141F2937), offset: Offset(0, 3), blurRadius: 10),
@@ -468,7 +455,7 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
         children: [
           Expanded(
             child: Material(
-              color: Colors.white,
+              color: c.tarjeta,
               borderRadius: BorderRadius.circular(10),
               child: InkWell(
                 borderRadius: BorderRadius.circular(10),
@@ -476,12 +463,12 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                   decoration: BoxDecoration(
-                    border: Border.all(color: _bordeSuave),
+                    border: Border.all(color: c.borde),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.person_search_outlined, size: 18, color: _azulTexto),
+                      Icon(Icons.person_search_outlined, size: 18, color: c.azulTexto),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -489,14 +476,14 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: seleccionado == null
-                                ? _labelColor
-                                : (sinCredito ? const Color(0xFFB91C1C) : _valorColor),
+                                ? c.label
+                                : (sinCredito ? const Color(0xFFB91C1C) : c.texto),
                             fontSize: 14,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
-                      const Icon(Icons.keyboard_arrow_down, size: 18, color: _labelColor),
+                      Icon(Icons.keyboard_arrow_down, size: 18, color: c.label),
                     ],
                   ),
                 ),
@@ -507,7 +494,7 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
             IconButton(
               tooltip: 'Quitar cliente',
               onPressed: () => setState(() => _creditoSel = null),
-              icon: const Icon(Icons.close, size: 20, color: _labelColor),
+              icon: Icon(Icons.close, size: 20, color: c.label),
             ),
         ],
       ),
@@ -518,11 +505,12 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
   // Filtro de fecha
   // ---------------------------------------------------------------------------
 
-  Widget _botonFiltroFecha() {
+  Widget _botonFiltroFecha(BuildContext context) {
+    final c = AppColors.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Material(
-        color: Colors.white,
+        color: c.tarjeta,
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
@@ -531,24 +519,24 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
             height: 46,
             padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: BoxDecoration(
-              border: Border.all(color: _bordeSuave),
+              border: Border.all(color: c.borde),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Row(
               children: [
-                const Icon(Icons.calendar_today_outlined, size: 16, color: _azulTexto),
+                Icon(Icons.calendar_today_outlined, size: 16, color: c.azulTexto),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     _etiquetaFiltro,
-                    style: const TextStyle(
-                      color: _valorColor,
+                    style: TextStyle(
+                      color: c.texto,
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
-                const Icon(Icons.keyboard_arrow_down, size: 18, color: _labelColor),
+                Icon(Icons.keyboard_arrow_down, size: 18, color: c.label),
               ],
             ),
           ),
@@ -561,7 +549,8 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
   // Cabecera del listado (toggle ABONOS / CREDITOS)
   // ---------------------------------------------------------------------------
 
-  Widget _cabeceraListado() {
+  Widget _cabeceraListado(BuildContext context) {
+    final c = AppColors.of(context);
     return Padding(
       padding: const EdgeInsets.only(top: 10, bottom: 6),
       child: Row(
@@ -569,8 +558,8 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
           Expanded(
             child: Text(
               _tab == 'abonos' ? 'LISTADO DE ABONOS' : 'LISTADO DE CRÉDITOS',
-              style: const TextStyle(
-                color: _labelColor,
+              style: TextStyle(
+                color: c.label,
                 fontSize: 13,
                 fontWeight: FontWeight.w900,
                 letterSpacing: 0.6,
@@ -590,18 +579,19 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
     );
   }
 
-  Widget _barraListado() {
+  Widget _barraListado(BuildContext context) {
+    final c = AppColors.of(context);
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: c.tarjeta,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _bordeSuave),
+        border: Border.all(color: c.borde),
       ),
       child: Row(
         children: [
-          const Icon(Icons.menu, size: 18, color: _azulTexto),
+          Icon(Icons.menu, size: 18, color: c.azulTexto),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -609,15 +599,15 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
               children: [
                 Text(
                   _tab == 'abonos' ? 'Mostrar abonos' : 'Mostrar créditos',
-                  style: const TextStyle(
-                    color: _valorColor,
+                  style: TextStyle(
+                    color: c.texto,
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-                const Text(
+                Text(
                   'Del filtro seleccionado',
-                  style: TextStyle(color: _labelColor, fontSize: 11),
+                  style: TextStyle(color: c.label, fontSize: 11),
                 ),
               ],
             ),
@@ -626,8 +616,8 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
             DropdownButton<bool>(
               value: _todos,
               underline: const SizedBox.shrink(),
-              style: const TextStyle(
-                color: _valorColor,
+              style: TextStyle(
+                color: c.texto,
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
               ),
@@ -642,21 +632,22 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
     );
   }
 
-  List<Widget> _contenidoListado() {
+  List<Widget> _contenidoListado(BuildContext context) {
+    final c = AppColors.of(context);
     if (_tab == 'creditos') {
       final creditos = _creditosListado;
       if (creditos.isEmpty) {
-        return [_vacio('No hay créditos para el filtro seleccionado.')];
+        return [_vacio(context, 'No hay créditos para el filtro seleccionado.')];
       }
-      return creditos.map(_tarjetaCredito).toList();
+      return creditos.map((credito) => _tarjetaCredito(context, credito)).toList();
     }
 
     final abonos = _visibles;
     if (abonos.isEmpty) {
-      return [_vacio('No hay abonos para el filtro seleccionado.')];
+      return [_vacio(context, 'No hay abonos para el filtro seleccionado.')];
     }
 
-    final tarjetas = abonos.map(_tarjetaAbono).toList();
+    final tarjetas = abonos.map((abono) => _tarjetaAbono(context, abono)).toList();
     if (!_todos && _filtrados.length > abonos.length) {
       tarjetas.add(
         Padding(
@@ -664,7 +655,7 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
           child: Text(
             'Mostrando 20 de ${_filtrados.length}. Cambia a "Todos los filtrados" para ver más.',
             textAlign: TextAlign.center,
-            style: const TextStyle(color: _labelColor, fontSize: 12),
+            style: TextStyle(color: c.label, fontSize: 12),
           ),
         ),
       );
@@ -672,11 +663,12 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
     return tarjetas;
   }
 
-  Widget _vacio(String texto) {
+  Widget _vacio(BuildContext context, String texto) {
+    final c = AppColors.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 28),
       alignment: Alignment.center,
-      child: Text(texto, style: const TextStyle(color: _labelColor)),
+      child: Text(texto, style: TextStyle(color: c.label)),
     );
   }
 
@@ -684,7 +676,8 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
   // Tarjeta de abono
   // ---------------------------------------------------------------------------
 
-  Widget _tarjetaAbono(Abono abono) {
+  Widget _tarjetaAbono(BuildContext context, Abono abono) {
+    final c = AppColors.of(context);
     final devolucion = abono.esDevolucion;
     final credito = _creditosPorId[abono.idCredito];
     final cantidad = abono.primerConcepto?.monto ?? abono.montoAbono;
@@ -693,9 +686,9 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: c.tarjeta,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _bordeSuave),
+        border: Border.all(color: c.borde),
         boxShadow: const [
           BoxShadow(color: Color(0x0F0F172A), offset: Offset(0, 2), blurRadius: 8),
         ],
@@ -708,8 +701,8 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
               Expanded(
                 child: Text(
                   abono.clienteNombre ?? _nombreDeCliente(abono.idCliente),
-                  style: const TextStyle(
-                    color: _valorColor,
+                  style: TextStyle(
+                    color: c.texto,
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
                   ),
@@ -727,9 +720,9 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _campo('FECHA', Fechas.fechaHora(abono.fechaPago?.toIso8601String())),
-                    _campo('FORMA DE PAGO', _formaPago(credito)),
-                    _campo('DETALLE', abono.metodoPago),
+                    _campo(context, 'FECHA', Fechas.fechaHora(abono.fechaPago?.toIso8601String())),
+                    _campo(context, 'FORMA DE PAGO', _formaPago(credito)),
+                    _campo(context, 'DETALLE', abono.metodoPago),
                   ],
                 ),
               ),
@@ -738,16 +731,16 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _campo('USUARIO', _usuarioDeAbono(abono)),
-                    _campo('CANTIDAD', Moneda.formatear(cantidad)),
-                    _campo('MONTO', Moneda.formatear(abono.montoAbono)),
+                    _campo(context, 'USUARIO', _usuarioDeAbono(abono)),
+                    _campo(context, 'CANTIDAD', Moneda.formatear(cantidad)),
+                    _campo(context, 'MONTO', Moneda.formatear(abono.montoAbono)),
                   ],
                 ),
               ),
             ],
           ),
           const SizedBox(height: 10),
-          _accionesAbono(abono),
+          _accionesAbono(context, abono),
         ],
       ),
     );
@@ -772,7 +765,8 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
     );
   }
 
-  Widget _campo(String etiqueta, String valor) {
+  Widget _campo(BuildContext context, String etiqueta, String valor) {
+    final c = AppColors.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Column(
@@ -780,8 +774,8 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
         children: [
           Text(
             etiqueta,
-            style: const TextStyle(
-              color: Color(0xFF94A3B8),
+            style: TextStyle(
+              color: c.labelTenue,
               fontSize: 10,
               fontWeight: FontWeight.w800,
               letterSpacing: 0.4,
@@ -790,8 +784,8 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
           const SizedBox(height: 1),
           Text(
             valor,
-            style: const TextStyle(
-              color: _valorColor,
+            style: TextStyle(
+              color: c.texto,
               fontSize: 13,
               fontWeight: FontWeight.w800,
             ),
@@ -806,21 +800,22 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
   ///
   /// Los botones se reparten el ancho por igual: con 3 ocupan un tercio cada
   /// uno, con 2 la mitad, y con 1 ocupa todo el ancho.
-  Widget _accionesAbono(Abono abono) {
+  Widget _accionesAbono(BuildContext context, Abono abono) {
+    final c = AppColors.of(context);
     final credito = _creditosPorId[abono.idCredito];
 
     final botones = <Widget>[
       _botonAccion(
         texto: 'HISTORIAL',
         icono: Icons.menu,
-        color: _labelColor,
-        onTap: () => _verHistorial(abono),
+        color: c.label,
+        onTap: credito == null ? null : () => _abrirHistorialCredito(credito),
       ),
       if (_puede('Actualizar Abonos'))
         _botonAccion(
           texto: 'Editar',
           icono: Icons.edit_outlined,
-          color: _azulTexto,
+          color: c.azulTexto,
           onTap: credito == null ? null : () => _editarAbono(abono, credito),
         ),
       if (_puede('Eliminar Abonos'))
@@ -885,22 +880,24 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
   // Tarjeta de credito (tab CREDITOS)
   // ---------------------------------------------------------------------------
 
-  Widget _tarjetaCredito(Credito credito) {
+  Widget _tarjetaCredito(BuildContext context, Credito credito) {
+    final c = AppColors.of(context);
     final nombre = credito.clienteNombre ?? _nombreDeCliente(credito.idCliente);
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: c.tarjeta,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _bordeSuave),
+        border: Border.all(color: c.borde),
       ),
       child: Row(
         children: [
-          const CircleAvatar(
+          CircleAvatar(
             radius: 18,
-            backgroundColor: Color(0xFFE0F2FE),
-            child: Icon(Icons.description_outlined, size: 18, color: _azulTexto),
+            backgroundColor:
+                c.esOscuro ? const Color(0xFF0C4A6E) : const Color(0xFFE0F2FE),
+            child: Icon(Icons.description_outlined, size: 18, color: c.azulTexto),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -909,8 +906,8 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
               children: [
                 Text(
                   nombre,
-                  style: const TextStyle(
-                    color: _valorColor,
+                  style: TextStyle(
+                    color: c.texto,
                     fontSize: 14,
                     fontWeight: FontWeight.w800,
                   ),
@@ -920,7 +917,7 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
                   'Crédito: ${Moneda.formatear(credito.valorCredito)} · '
                   'Cuota: ${Moneda.formatear(credito.valorCuota)}'
                   '${credito.fechaVencimiento != null ? ' · Vence: ${Fechas.fecha(credito.fechaVencimiento)}' : ''}',
-                  style: const TextStyle(color: _labelColor, fontSize: 11),
+                  style: TextStyle(color: c.label, fontSize: 11),
                 ),
               ],
             ),
@@ -929,11 +926,11 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              const Text('Saldo', style: TextStyle(color: _labelColor, fontSize: 10)),
+              Text('Saldo', style: TextStyle(color: c.label, fontSize: 10)),
               Text(
                 Moneda.formatear(credito.saldoActual),
-                style: const TextStyle(
-                  color: _valorColor,
+                style: TextStyle(
+                  color: c.texto,
                   fontSize: 14,
                   fontWeight: FontWeight.w800,
                 ),
@@ -970,10 +967,11 @@ class _SegmentedToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: const Color(0xFFF1F5F9),
+        color: c.tarjetaSuave,
         borderRadius: BorderRadius.circular(50),
       ),
       child: Row(
@@ -991,7 +989,7 @@ class _SegmentedToggle extends StatelessWidget {
                 child: Text(
                   opcion.texto,
                   style: TextStyle(
-                    color: opcion.valor == valor ? Colors.white : _labelColor,
+                    color: opcion.valor == valor ? Colors.white : c.label,
                     fontSize: 10,
                     fontWeight: FontWeight.w900,
                     letterSpacing: 0.6,
@@ -1061,6 +1059,7 @@ class _SelectorClienteSheetState extends State<_SelectorClienteSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     final lista = _visibles;
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
@@ -1071,11 +1070,11 @@ class _SelectorClienteSheetState extends State<_SelectorClienteSheet> {
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
             child: Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
                     'Seleccionar cliente',
                     style: TextStyle(
-                      color: _valorColor,
+                      color: c.texto,
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
                     ),
@@ -1083,7 +1082,7 @@ class _SelectorClienteSheetState extends State<_SelectorClienteSheet> {
                 ),
                 IconButton(
                   onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close, color: _labelColor),
+                  icon: Icon(Icons.close, color: c.label),
                 ),
               ],
             ),
@@ -1098,21 +1097,21 @@ class _SelectorClienteSheetState extends State<_SelectorClienteSheet> {
                 prefixIcon: const Icon(Icons.search, size: 18),
                 isDense: true,
                 filled: true,
-                fillColor: const Color(0xFFF8FAFC),
+                fillColor: c.tarjetaSuave,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: _bordeSuave),
+                  borderSide: BorderSide(color: c.borde),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: _bordeSuave),
+                  borderSide: BorderSide(color: c.borde),
                 ),
               ),
             ),
           ),
           const SizedBox(height: 8),
           ListTile(
-            leading: const Icon(Icons.people_outline, color: _azulTexto),
+            leading: Icon(Icons.people_outline, color: c.azulTexto),
             title: const Text(
               'Todos los clientes',
               style: TextStyle(fontWeight: FontWeight.w700),
@@ -1123,20 +1122,20 @@ class _SelectorClienteSheetState extends State<_SelectorClienteSheet> {
           const Divider(height: 1),
           Flexible(
             child: lista.isEmpty
-                ? const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Text('Sin resultados.', style: TextStyle(color: _labelColor)),
+                ? Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text('Sin resultados.', style: TextStyle(color: c.label)),
                   )
                 : ListView.builder(
                     shrinkWrap: true,
                     itemCount: lista.length,
                     itemBuilder: (_, indice) {
-                      final c = lista[indice];
-                      final activo = _tieneCreditoActivo(c);
-                      final color = activo ? _valorColor : const Color(0xFFB91C1C);
+                      final cliente = lista[indice];
+                      final activo = _tieneCreditoActivo(cliente);
+                      final color = activo ? c.texto : const Color(0xFFB91C1C);
                       return ListTile(
                         title: Text(
-                          c.etiqueta,
+                          cliente.etiqueta,
                           style: TextStyle(
                             color: color,
                             fontWeight: activo ? FontWeight.w700 : FontWeight.w800,
@@ -1144,14 +1143,14 @@ class _SelectorClienteSheetState extends State<_SelectorClienteSheet> {
                         ),
                         subtitle: Text(
                           activo
-                              ? 'Saldo: ${Moneda.formatear(widget.activos[c.idCliente]!.saldoActual)}'
+                              ? 'Saldo: ${Moneda.formatear(widget.activos[cliente.idCliente]!.saldoActual)}'
                               : 'Sin crédito activo',
                           style: TextStyle(
-                            color: activo ? _labelColor : const Color(0xFFB91C1C),
+                            color: activo ? c.label : const Color(0xFFB91C1C),
                             fontSize: 12,
                           ),
                         ),
-                        onTap: () => Navigator.pop(context, _creditoDe(c)),
+                        onTap: () => Navigator.pop(context, _creditoDe(cliente)),
                       );
                     },
                   ),
@@ -1253,6 +1252,7 @@ class _FiltroFechaSheetState extends State<_FiltroFechaSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
@@ -1260,10 +1260,10 @@ class _FiltroFechaSheetState extends State<_FiltroFechaSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Filtrar por fecha',
               style: TextStyle(
-                color: _valorColor,
+                color: c.texto,
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
               ),
@@ -1284,9 +1284,9 @@ class _FiltroFechaSheetState extends State<_FiltroFechaSheet> {
             const SizedBox(height: 16),
             Row(
               children: [
-                Expanded(child: _cajaFecha('Desde', _desde, () => _elegir(esDesde: true))),
+                Expanded(child: _cajaFecha(context, 'Desde', _desde, () => _elegir(esDesde: true))),
                 const SizedBox(width: 10),
-                Expanded(child: _cajaFecha('Hasta', _hasta, () => _elegir(esDesde: false))),
+                Expanded(child: _cajaFecha(context, 'Hasta', _hasta, () => _elegir(esDesde: false))),
               ],
             ),
             const SizedBox(height: 16),
@@ -1306,184 +1306,31 @@ class _FiltroFechaSheetState extends State<_FiltroFechaSheet> {
     );
   }
 
-  Widget _cajaFecha(String etiqueta, DateTime fecha, VoidCallback onTap) {
+  Widget _cajaFecha(BuildContext context, String etiqueta, DateTime fecha, VoidCallback onTap) {
+    final c = AppColors.of(context);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          border: Border.all(color: _bordeSuave),
+          border: Border.all(color: c.borde),
           borderRadius: BorderRadius.circular(10),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(etiqueta, style: const TextStyle(color: _labelColor, fontSize: 11)),
+            Text(etiqueta, style: TextStyle(color: c.label, fontSize: 11)),
             const SizedBox(height: 2),
             Text(
               Fechas.fecha(fecha.toIso8601String()),
-              style: const TextStyle(
-                color: _valorColor,
+              style: TextStyle(
+                color: c.texto,
                 fontWeight: FontWeight.w800,
               ),
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// Detalle de un abono dentro de una hoja, con las acciones permitidas.
-class _DetalleAbonoSheet extends StatelessWidget {
-  const _DetalleAbonoSheet({
-    required this.abono,
-    required this.credito,
-    required this.nombreCliente,
-    required this.nombreUsuario,
-  });
-
-  final Abono abono;
-  final Credito? credito;
-  final String nombreCliente;
-  final String nombreUsuario;
-
-  bool _puede(BuildContext context, String permiso) {
-    final usuario = AppScope.of(context).usuario;
-    if (usuario == null || usuario.permisos.isEmpty) return true;
-    return usuario.puede(permiso);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final concepto = abono.primerConcepto;
-    final path = concepto?.fotoLocalPath;
-    final url = concepto?.fotoUrl;
-    final tieneFoto = (path != null && File(path).existsSync()) || (url != null && url.isNotEmpty);
-
-    return SafeArea(
-      child: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      nombreCliente,
-                      style: const TextStyle(
-                        color: _valorColor,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: abono.esDevolucion ? _rojo : _verde,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      abono.esDevolucion ? 'DEVOLUCIÓN' : 'ABONO',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              _fila('Fecha', Fechas.fechaHora(abono.fechaPago?.toIso8601String())),
-              _fila('Usuario', nombreUsuario),
-              _fila('Forma de pago', credito?.formaPagoNombre ?? credito?.formaPago ?? 'Diario'),
-              _fila('Detalle', abono.metodoPago),
-              _fila('Cantidad', Moneda.formatear(concepto?.monto ?? abono.montoAbono)),
-              _fila('Monto', Moneda.formatear(abono.montoAbono)),
-              _fila('Saldo anterior', Moneda.formatear(abono.saldoAnterior)),
-              _fila('Saldo posterior', Moneda.formatear(abono.saldoPosterior)),
-              if (abono.observaciones != null && abono.observaciones!.isNotEmpty)
-                _fila('Comentario', abono.observaciones!),
-              if (tieneFoto) ...[
-                const SizedBox(height: 8),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: SizedBox(
-                    width: double.infinity,
-                    height: 180,
-                    child: (path != null && File(path).existsSync())
-                        ? Image.file(File(path), fit: BoxFit.cover)
-                        : Image.network(url!, fit: BoxFit.cover),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  if (_puede(context, 'Actualizar Abonos'))
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: credito == null
-                            ? null
-                            : () => Navigator.pop(context, 'editar'),
-                        icon: const Icon(Icons.edit_outlined, size: 18),
-                        label: const Text('Editar'),
-                      ),
-                    ),
-                  if (_puede(context, 'Eliminar Abonos')) ...[
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: FilledButton.icon(
-                        style: FilledButton.styleFrom(backgroundColor: _rojo),
-                        onPressed: () => Navigator.pop(context, 'eliminar'),
-                        icon: const Icon(Icons.delete_outline, size: 18),
-                        label: const Text('Eliminar'),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _fila(String etiqueta, String valor) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 120,
-            child: Text(
-              etiqueta,
-              style: const TextStyle(
-                color: _labelColor,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              valor,
-              style: const TextStyle(
-                color: _valorColor,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

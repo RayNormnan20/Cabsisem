@@ -17,6 +17,7 @@ class Preferences {
   static const String _kDashboardJson = 'dashboard_json';
   static const String _kDashboardRuta = 'dashboard_id_ruta';
   static const String _kDatosVersion = 'datos_version';
+  static const String _kModoOscuro = 'modo_oscuro';
 
   static Future<Preferences> crear() async =>
       Preferences._(await SharedPreferences.getInstance());
@@ -97,6 +98,11 @@ class Preferences {
   int get datosVersion => _prefs.getInt(_kDatosVersion) ?? 0;
   Future<void> setDatosVersion(int version) =>
       _prefs.setInt(_kDatosVersion, version);
+
+  /// Modo oscuro (igual que el "dark mode" del panel web). Se recuerda entre
+  /// sesiones.
+  bool get modoOscuro => _prefs.getBool(_kModoOscuro) ?? false;
+  Future<void> setModoOscuro(bool valor) => _prefs.setBool(_kModoOscuro, valor);
 
   /// Borra los datos del usuario actual (se usa al cerrar sesion).
   ///

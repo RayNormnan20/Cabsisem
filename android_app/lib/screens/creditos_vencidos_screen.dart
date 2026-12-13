@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../core/theme/web_colors.dart';
+import '../core/theme/app_theme.dart';
 import '../core/utils/formatters.dart';
 import '../models/credito.dart';
 import '../models/credito_vencido.dart';
@@ -195,6 +195,7 @@ class _CreditosVencidosScreenState extends State<CreditosVencidosScreen> {
   // ---------------------------------------------------------------------------
 
   Widget _indicadores() {
+    final c = AppColors.of(context);
     final buscados = _buscar(_datos);
 
     return Container(
@@ -203,7 +204,7 @@ class _CreditosVencidosScreenState extends State<CreditosVencidosScreen> {
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFEEF2F7)),
+        border: Border.all(color: c.borde),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -292,6 +293,7 @@ class _CreditosVencidosScreenState extends State<CreditosVencidosScreen> {
   }
 
   Widget _tarjeta(CreditoVencido vencido) {
+    final c = AppColors.of(context);
     final puedePagar = _puedeCrearAbonos() && vencido.saldoActual > 0;
 
     return Card(
@@ -301,9 +303,9 @@ class _CreditosVencidosScreenState extends State<CreditosVencidosScreen> {
         children: [
           Container(
             padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
-            decoration: const BoxDecoration(
-              color: Color(0xFFF8F9FA),
-              borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
+            decoration: BoxDecoration(
+              color: c.tarjetaSuave,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
             ),
             child: Row(
               children: [
@@ -312,8 +314,8 @@ class _CreditosVencidosScreenState extends State<CreditosVencidosScreen> {
                     vencido.clienteNombre,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Color(0xFF111827),
+                    style: TextStyle(
+                      color: c.texto,
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
                     ),
@@ -386,13 +388,14 @@ class _CreditosVencidosScreenState extends State<CreditosVencidosScreen> {
   }
 
   Widget _detalle(String etiqueta, String valor, {Color? color}) {
+    final c = AppColors.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
         children: [
           Text(
             etiqueta,
-            style: const TextStyle(color: Color(0xFF6B7280), fontSize: 13, fontWeight: FontWeight.w600),
+            style: TextStyle(color: c.label, fontSize: 13, fontWeight: FontWeight.w600),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -400,7 +403,7 @@ class _CreditosVencidosScreenState extends State<CreditosVencidosScreen> {
               valor,
               textAlign: TextAlign.right,
               style: TextStyle(
-                color: color ?? const Color(0xFF111827),
+                color: color ?? c.texto,
                 fontSize: 13,
                 fontWeight: FontWeight.w800,
               ),
@@ -412,20 +415,21 @@ class _CreditosVencidosScreenState extends State<CreditosVencidosScreen> {
   }
 
   Widget _vacio() {
+    final c = AppColors.of(context);
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.error_outline, size: 56, color: Colors.black26),
+            Icon(Icons.error_outline, size: 56, color: c.labelTenue),
             const SizedBox(height: 12),
             const Text('Sin datos'),
             const SizedBox(height: 4),
             Text(
               'No hay créditos vencidos con los filtros aplicados.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: WebColors.textoTenue),
+              style: TextStyle(color: c.labelTenue),
             ),
           ],
         ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/theme/app_theme.dart';
 import '../core/theme/web_colors.dart';
 import '../models/ruta.dart';
 import '../state/app_scope.dart';
@@ -157,6 +158,14 @@ class MenuLateral extends StatelessWidget {
                 AppScope.of(context).descargar();
               },
             ),
+            _item(
+              icono: estado.modoOscuro
+                  ? Icons.light_mode_outlined
+                  : Icons.dark_mode_outlined,
+              titulo: estado.modoOscuro ? 'Modo claro' : 'Modo oscuro',
+              onTap: () =>
+                  AppScope.of(context).cambiarModoOscuro(!estado.modoOscuro),
+            ),
             const SizedBox(height: 16),
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 16),
@@ -269,7 +278,11 @@ class Proximamente extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.construction, size: 56, color: Colors.black26),
+              Icon(
+                Icons.construction,
+                size: 56,
+                color: AppColors.of(context).labelTenue,
+              ),
               const SizedBox(height: 12),
               Text('$titulo\nDisponible próximamente en la app.',
                   textAlign: TextAlign.center),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/services/foto_service.dart';
+import '../core/theme/app_theme.dart';
 import '../core/utils/formatters.dart';
 import '../models/abono.dart';
 import '../models/catalogo.dart';
@@ -15,11 +16,7 @@ import '../state/app_scope.dart';
 /// Colores tomados del CSS de la vista responsive del web
 /// (`create-abonos-responsive.blade.php`).
 const Color _azul = Color(0xFF0EA5E9);
-const Color _azulTexto = Color(0xFF0369A1);
-const Color _labelColor = Color(0xFF64748B);
-const Color _valorColor = Color(0xFF0F172A);
 const Color _danger = Color(0xFFEF4444);
-const Color _bordeSuave = Color(0xFFCBD5E1);
 const Color _verde = Color(0xFF22C55E);
 const Color _morado = Color(0xFFA855F7);
 
@@ -475,47 +472,50 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
     final elegido = await showModalBottomSheet<int?>(
       context: context,
       isScrollControlled: true,
-      builder: (context) => SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.of(context).size.height * 0.6,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 14),
-                child: Text(
-                  'NOMBRE YAPE DEL DIA',
-                  style: TextStyle(
-                    color: _labelColor,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 1.8,
+      builder: (context) {
+        final c = AppColors.of(context);
+        return SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(context).size.height * 0.6,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  child: Text(
+                    'NOMBRE YAPE DEL DIA',
+                    style: TextStyle(
+                      color: c.label,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 1.8,
+                    ),
                   ),
                 ),
-              ),
-              Flexible(
-                child: ListView(
-                  shrinkWrap: true,
-                  children: [
-                    ListTile(
-                      title: const Text('Seleccionar nombre Yape'),
-                      onTap: () => Navigator.pop(context, 0),
-                    ),
-                    for (final opcion in opciones)
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
                       ListTile(
-                        title: Text(opcion.nombre),
-                        selected: opcion.id == _idYapeCliente,
-                        onTap: () => Navigator.pop(context, opcion.id),
+                        title: const Text('Seleccionar nombre Yape'),
+                        onTap: () => Navigator.pop(context, 0),
                       ),
-                  ],
+                      for (final opcion in opciones)
+                        ListTile(
+                          title: Text(opcion.nombre),
+                          selected: opcion.id == _idYapeCliente,
+                          onTap: () => Navigator.pop(context, opcion.id),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
     if (elegido == null || !mounted) return;
     setState(() => _idYapeCliente = elegido == 0 ? null : elegido);
@@ -596,9 +596,9 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
     return Column(
       children: [
         if (_error != null) _avisoError(),
-        _tarjetaResumen(),
-        _tarjetaPago(),
-        _tarjetaComentarios(),
+        _tarjetaResumen(context),
+        _tarjetaPago(context),
+        _tarjetaComentarios(context),
         if (_sinCredito && !_avisoCreditosCerrado) _avisoSinCreditos(),
       ],
     );
@@ -661,20 +661,25 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
     );
   }
 
-  Widget _tarjeta({required Widget hijo, Color? bordeIzquierdo}) {
+  Widget _tarjeta(
+    BuildContext context, {
+    required Widget hijo,
+    Color? bordeIzquierdo,
+  }) {
+    final c = AppColors.of(context);
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 5),
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: c.tarjeta,
         borderRadius: BorderRadius.circular(14),
         border: bordeIzquierdo == null
             ? null
             : Border(left: BorderSide(color: bordeIzquierdo, width: 6)),
-        boxShadow: const [
+        boxShadow: [
           BoxShadow(
-            color: Color(0x141F2937),
-            offset: Offset(0, 3),
+            color: c.sombra,
+            offset: const Offset(0, 3),
             blurRadius: 10,
           ),
         ],
@@ -687,7 +692,7 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
   // Tarjeta resumen del credito
   // ---------------------------------------------------------------------------
 
-  Widget _tarjetaResumen() {
+  Widget _tarjetaResumen(BuildContext context) {
     final dias = _diasVencidos;
     // Cuando el cliente no tiene credito activo el nombre sale en rojo (igual
     // que el cliente en el selector); con credito, el color depende de los
@@ -699,6 +704,7 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
             : (dias <= 5 ? const Color(0xFFEA580C) : const Color(0xFFDC2626)));
 
     return _tarjeta(
+      context,
       hijo: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -725,43 +731,51 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
           ),
           const SizedBox(height: 2),
           if (_resumenExpandido) ...[
-            _filaResumen('Dias de Plazo (Term)', '${widget.credito.diasPlazo ?? 0}'),
-            _filaResumen('Documento', _cliente?.numeroDocumento ?? '---'),
+            _filaResumen(context, 'Dias de Plazo (Term)', '${widget.credito.diasPlazo ?? 0}'),
+            _filaResumen(context, 'Documento', _cliente?.numeroDocumento ?? '---'),
             _filaResumen(
+              context,
               'Fecha Vencimiento',
               Fechas.fecha(widget.credito.fechaVencimiento),
               danger: widget.credito.vencido,
             ),
             _filaResumen(
+              context,
               'Ultimo Pago',
               _ultimoPago == null ? '---' : Fechas.fechaDe(_ultimoPago),
             ),
-            _filaResumen('Total abonado', _dinero(_totalAbonado)),
-            _filaResumen('Cuota', _dinero(_cuota)),
-            _filaResumen('Pagadas', '$_pagadas'),
-            _filaResumen('Pendientes', '$_pendientes'),
-            _filaResumen('Atrasadas', '$_atrasadas'),
+            _filaResumen(context, 'Total abonado', _dinero(_totalAbonado)),
+            _filaResumen(context, 'Cuota', _dinero(_cuota)),
+            _filaResumen(context, 'Pagadas', '$_pagadas'),
+            _filaResumen(context, 'Pendientes', '$_pendientes'),
+            _filaResumen(context, 'Atrasadas', '$_atrasadas'),
           ],
-          _filaResumen('Dias Transcurridos', '$_diasTranscurridos'),
-          _filaResumen('Dias vencidos', '$_diasVencidos', danger: _diasVencidos > 0),
-          _filaResumen('Capital', _dinero(widget.credito.valorCredito)),
-          _filaResumen('Abonos', _dinero(_sumaAbonos)),
-          _filaResumen('Saldo', _dinero(_saldoWeb)),
-          _filaResumen('Interes %', _porcentaje(widget.credito.porcentajeInteres)),
-          _filaResumen('Tipo', '${widget.credito.diasPlazo ?? 0} días'),
-          _filaResumen('Usuario', widget.credito.usuarioCreador ?? '---'),
-          _filaResumen('Fecha', Fechas.fecha(widget.credito.fechaCredito)),
-          _filaResumen('Entrega', widget.credito.entrega ?? 'S/ 0.00'),
+          _filaResumen(context, 'Dias Transcurridos', '$_diasTranscurridos'),
+          _filaResumen(context, 'Dias vencidos', '$_diasVencidos', danger: _diasVencidos > 0),
+          _filaResumen(context, 'Capital', _dinero(widget.credito.valorCredito)),
+          _filaResumen(context, 'Abonos', _dinero(_sumaAbonos)),
+          _filaResumen(context, 'Saldo', _dinero(_saldoWeb)),
+          _filaResumen(context, 'Interes %', _porcentaje(widget.credito.porcentajeInteres)),
+          _filaResumen(context, 'Tipo', '${widget.credito.diasPlazo ?? 0} días'),
+          _filaResumen(context, 'Usuario', widget.credito.usuarioCreador ?? '---'),
+          _filaResumen(context, 'Fecha', Fechas.fecha(widget.credito.fechaCredito)),
+          _filaResumen(context, 'Entrega', widget.credito.entrega ?? 'S/ 0.00'),
         ],
       ),
     );
   }
 
-  Widget _filaResumen(String etiqueta, String valor, {bool danger = false}) {
+  Widget _filaResumen(
+    BuildContext context,
+    String etiqueta,
+    String valor, {
+    bool danger = false,
+  }) {
+    final c = AppColors.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 4),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: Color(0xFFF1F5F9))),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: c.tarjetaSuave)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -769,8 +783,8 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
           Expanded(
             child: Text(
               etiqueta,
-              style: const TextStyle(
-                color: _labelColor,
+              style: TextStyle(
+                color: c.label,
                 fontSize: 14,
                 fontWeight: FontWeight.w900,
               ),
@@ -781,7 +795,7 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
             valor,
             textAlign: TextAlign.right,
             style: TextStyle(
-              color: danger ? _danger : _valorColor,
+              color: danger ? _danger : c.texto,
               fontSize: 18,
               fontWeight: FontWeight.w900,
             ),
@@ -795,11 +809,13 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
   // Tarjeta de pago
   // ---------------------------------------------------------------------------
 
-  Widget _tarjetaPago() {
+  Widget _tarjetaPago(BuildContext context) {
+    final c = AppColors.of(context);
     final ancho = MediaQuery.of(context).size.width;
     final tamanoMonto = ancho <= 430 ? 44.0 : 72.0;
 
     return _tarjeta(
+      context,
       bordeIzquierdo: _azul,
       hijo: Column(
         children: [
@@ -808,8 +824,8 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
                 ? _cliente!.direccion!.trim()
                 : '---',
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: _azulTexto,
+            style: TextStyle(
+              color: c.azulTexto,
               fontSize: 18,
               fontWeight: FontWeight.w800,
             ),
@@ -823,8 +839,8 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
               const SizedBox(width: 8),
               Expanded(
                 child: Container(
-                  decoration: const BoxDecoration(
-                    border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0), width: 3)),
+                  decoration: BoxDecoration(
+                    border: Border(bottom: BorderSide(color: c.borde, width: 3)),
                   ),
                   child: TextField(
                     controller: _monto,
@@ -855,30 +871,30 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
           const SizedBox(height: 18),
           Row(
             children: [
-              _botonHistorial(),
+              _botonHistorial(context),
               const SizedBox(width: 8),
               Expanded(child: _botonPagar()),
               const SizedBox(width: 8),
-              _botonCreditos(),
+              _botonCreditos(context),
             ],
           ),
           const SizedBox(height: 12),
-          _filaSwitches(),
+          _filaSwitches(context),
           if (_usarSegundaFecha) ...[
             const SizedBox(height: 12),
-            _campoSegundaFecha(),
+            _campoSegundaFecha(context),
           ],
           if (_mostrarFiltroCompletados) ...[
             const SizedBox(height: 12),
-            _campoSoloCompletados(),
+            _campoSoloCompletados(context),
           ],
           if (_mostrarSelectorYape) ...[
             const SizedBox(height: 12),
-            _campoYapeSelector(),
+            _campoYapeSelector(context),
           ],
           if (_tiposConComprobante.contains(_tipoConcepto)) ...[
             const SizedBox(height: 12),
-            _seccionComprobante(),
+            _seccionComprobante(context),
           ],
         ],
       ),
@@ -957,7 +973,12 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
 
   /// Boton cuadrado de la fila de acciones (Historial y Creditos), igual al
   /// `.abono-phone-payment__history` del web. Se atenua cuando no hay cliente.
-  Widget _botonAccion({required IconData icono, required VoidCallback onTap}) {
+  Widget _botonAccion(
+    BuildContext context, {
+    required IconData icono,
+    required VoidCallback onTap,
+  }) {
+    final c = AppColors.of(context);
     final habilitado = !_sinCliente;
     return Opacity(
       opacity: habilitado ? 1 : 0.55,
@@ -970,12 +991,12 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
             width: 52,
             height: 44,
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
+              gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [Color(0xFFF8FAFC), Color(0xFFEEF2F7)],
+                colors: [c.tarjetaSuave, c.borde],
               ),
-              border: Border.all(color: const Color(0xFFD6DDE8)),
+              border: Border.all(color: c.borde),
               borderRadius: BorderRadius.circular(6),
             ),
             child: Icon(icono, size: 18, color: const Color(0xFF1D9BF0)),
@@ -985,12 +1006,15 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
     );
   }
 
-  Widget _botonHistorial() =>
-      _botonAccion(icono: Icons.menu, onTap: _abrirHistorial);
+  Widget _botonHistorial(BuildContext context) =>
+      _botonAccion(context, icono: Icons.menu, onTap: _abrirHistorial);
 
   /// Tercer boton de la fila: abre el listado de creditos (tab CREDITOS).
-  Widget _botonCreditos() =>
-      _botonAccion(icono: Icons.credit_card_outlined, onTap: _abrirCreditos);
+  Widget _botonCreditos(BuildContext context) => _botonAccion(
+        context,
+        icono: Icons.credit_card_outlined,
+        onTap: _abrirCreditos,
+      );
 
   Widget _botonPagar() {
     // Sin credito activo el boton PAGAR queda deshabilitado (no se puede
@@ -1088,11 +1112,12 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
 
   /// Fila de switches: devolucion y 2do recorrido solo si el web los habilita;
   /// la segunda fecha siempre se muestra (switch compacto), igual que el web.
-  Widget _filaSwitches() {
+  Widget _filaSwitches(BuildContext context) {
     final botones = <Widget>[];
     if (_flags.enableDevolucionFilter) {
       botones.add(
         _switchBoton(
+          context,
           'Devolucion',
           _devolucion,
           () => setState(() => _devolucion = !_devolucion),
@@ -1101,10 +1126,10 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
     }
     if (_flags.enableSegundoRecorridoFilter) {
       botones.add(
-        _switchBoton('2do recorrido', _segundoRecorrido, _confirmarSegundoRecorrido),
+        _switchBoton(context, '2do recorrido', _segundoRecorrido, _confirmarSegundoRecorrido),
       );
     }
-    botones.add(_switchCompacto());
+    botones.add(_switchCompacto(context));
 
     return Row(
       children: [
@@ -1116,7 +1141,13 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
     );
   }
 
-  Widget _switchBoton(String etiqueta, bool activo, VoidCallback onTap) {
+  Widget _switchBoton(
+    BuildContext context,
+    String etiqueta,
+    bool activo,
+    VoidCallback onTap,
+  ) {
+    final c = AppColors.of(context);
     return Expanded(
       child: Material(
         borderRadius: BorderRadius.circular(12),
@@ -1127,7 +1158,7 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
             height: 46,
             padding: const EdgeInsets.symmetric(horizontal: 13),
             decoration: BoxDecoration(
-              color: activo ? null : Colors.white,
+              color: activo ? null : c.tarjeta,
               gradient: activo
                   ? const LinearGradient(
                       begin: Alignment.topLeft,
@@ -1135,7 +1166,7 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
                       colors: [Color(0xFFECFDF5), Color(0xFFDCFCE7)],
                     )
                   : null,
-              border: Border.all(color: activo ? _verde : _bordeSuave),
+              border: Border.all(color: activo ? _verde : c.bordeFuerte),
               borderRadius: BorderRadius.circular(12),
               boxShadow: const [
                 BoxShadow(
@@ -1153,14 +1184,14 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
                     etiqueta,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: activo ? const Color(0xFF166534) : const Color(0xFF0F172A),
+                      color: activo ? const Color(0xFF166534) : c.texto,
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
                 const SizedBox(width: 6),
-                _indicador(activo),
+                _indicador(context, activo),
               ],
             ),
           ),
@@ -1170,7 +1201,8 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
   }
 
   /// Switch compacto (solo indicador) para la segunda fecha.
-  Widget _switchCompacto() {
+  Widget _switchCompacto(BuildContext context) {
+    final c = AppColors.of(context);
     return Tooltip(
       message: 'Segunda fecha',
       child: Material(
@@ -1186,7 +1218,7 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
             height: 46,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: _usarSegundaFecha ? null : Colors.white,
+              color: _usarSegundaFecha ? null : c.tarjeta,
               gradient: _usarSegundaFecha
                   ? const LinearGradient(
                       begin: Alignment.topLeft,
@@ -1194,7 +1226,7 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
                       colors: [Color(0xFFECFDF5), Color(0xFFDCFCE7)],
                     )
                   : null,
-              border: Border.all(color: _usarSegundaFecha ? _verde : _bordeSuave),
+              border: Border.all(color: _usarSegundaFecha ? _verde : c.bordeFuerte),
               borderRadius: BorderRadius.circular(12),
               boxShadow: const [
                 BoxShadow(
@@ -1204,21 +1236,22 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
                 ),
               ],
             ),
-            child: _indicador(_usarSegundaFecha),
+            child: _indicador(context, _usarSegundaFecha),
           ),
         ),
       ),
     );
   }
 
-  Widget _indicador(bool activo) {
+  Widget _indicador(BuildContext context, bool activo) {
+    final c = AppColors.of(context);
     return Container(
       width: 22,
       height: 22,
       decoration: BoxDecoration(
-        color: activo ? _verde : const Color(0xFFF8FAFC),
+        color: activo ? _verde : c.tarjetaSuave,
         border: Border.all(
-          color: activo ? _verde : const Color(0xFFCBD5E1),
+          color: activo ? _verde : c.bordeFuerte,
           width: 1.5,
         ),
         shape: BoxShape.circle,
@@ -1227,15 +1260,16 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
     );
   }
 
-  Widget _campoSegundaFecha() {
+  Widget _campoSegundaFecha(BuildContext context) {
+    final c = AppColors.of(context);
     final texto = _segundaFecha == null ? '' : Fechas.paraApiFecha(_segundaFecha!);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'Segunda Fecha',
           style: TextStyle(
-            color: Color(0xFF374151),
+            color: c.label,
             fontSize: 14,
             fontWeight: FontWeight.w600,
           ),
@@ -1248,8 +1282,8 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
-              color: Colors.white,
-              border: Border.all(color: const Color(0xFFD1D5DB)),
+              color: c.inputFondo,
+              border: Border.all(color: c.borde),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Row(
@@ -1258,12 +1292,12 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
                   child: Text(
                     texto.isEmpty ? 'Seleccionar fecha' : texto,
                     style: TextStyle(
-                      color: texto.isEmpty ? _labelColor : _valorColor,
+                      color: texto.isEmpty ? c.label : c.texto,
                       fontSize: 14,
                     ),
                   ),
                 ),
-                const Icon(Icons.calendar_today_outlined, size: 16, color: _labelColor),
+                Icon(Icons.calendar_today_outlined, size: 16, color: c.label),
               ],
             ),
           ),
@@ -1272,7 +1306,8 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
     );
   }
 
-  Widget _campoSoloCompletados() {
+  Widget _campoSoloCompletados(BuildContext context) {
+    final c = AppColors.of(context);
     return InkWell(
       onTap: () => setState(() => _soloCompletados = !_soloCompletados),
       borderRadius: BorderRadius.circular(8),
@@ -1284,9 +1319,9 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
               width: 20,
               height: 20,
               decoration: BoxDecoration(
-                color: _soloCompletados ? _azul : Colors.white,
+                color: _soloCompletados ? _azul : c.tarjeta,
                 border: Border.all(
-                  color: _soloCompletados ? _azul : const Color(0xFF9CA3AF),
+                  color: _soloCompletados ? _azul : c.labelTenue,
                   width: 1.5,
                 ),
                 borderRadius: BorderRadius.circular(5),
@@ -1296,11 +1331,11 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
                   : null,
             ),
             const SizedBox(width: 10),
-            const Expanded(
+            Expanded(
               child: Text(
                 'Mostrar solo Yape completados o en exceso',
                 style: TextStyle(
-                  color: Color(0xFF374151),
+                  color: c.label,
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
                 ),
@@ -1312,15 +1347,16 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
     );
   }
 
-  Widget _campoYapeSelector() {
+  Widget _campoYapeSelector(BuildContext context) {
+    final c = AppColors.of(context);
     final seleccionado = _nombreYapeSeleccionado;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'Nombre Yape del Dia',
           style: TextStyle(
-            color: Color(0xFF374151),
+            color: c.label,
             fontSize: 14,
             fontWeight: FontWeight.w600,
           ),
@@ -1333,8 +1369,8 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
-              color: Colors.white,
-              border: Border.all(color: const Color(0xFFD1D5DB)),
+              color: c.inputFondo,
+              border: Border.all(color: c.borde),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Row(
@@ -1343,12 +1379,12 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
                   child: Text(
                     seleccionado ?? 'Seleccionar nombre Yape',
                     style: TextStyle(
-                      color: seleccionado == null ? _labelColor : _valorColor,
+                      color: seleccionado == null ? c.label : c.texto,
                       fontSize: 14,
                     ),
                   ),
                 ),
-                const Icon(Icons.keyboard_arrow_down, size: 20, color: _labelColor),
+                Icon(Icons.keyboard_arrow_down, size: 20, color: c.label),
               ],
             ),
           ),
@@ -1357,7 +1393,8 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
     );
   }
 
-  Widget _seccionComprobante() {
+  Widget _seccionComprobante(BuildContext context) {
+    final c = AppColors.of(context);
     final path = _fotoPath ?? widget.abono?.primerConcepto?.fotoLocalPath;
     final url = widget.abono?.primerConcepto?.fotoUrl;
     final tiene = (path != null && File(path).existsSync()) || url != null;
@@ -1365,10 +1402,10 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'Comprobante',
           style: TextStyle(
-            color: Color(0xFF374151),
+            color: c.label,
             fontSize: 14,
             fontWeight: FontWeight.w600,
           ),
@@ -1392,7 +1429,7 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
               child: Container(
                 height: 52,
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: c.tarjeta,
                   border: Border.all(color: const Color(0xFFBFDBFE)),
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -1409,11 +1446,11 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
                       child: const Icon(Icons.image_outlined, size: 16, color: Color(0xFF2563EB)),
                     ),
                     const SizedBox(width: 10),
-                    const Column(
+                    Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
+                        const Text(
                           'Seleccionar imagen',
                           style: TextStyle(
                             color: Color(0xFF1D4ED8),
@@ -1423,7 +1460,7 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
                         ),
                         Text(
                           'PNG o JPG',
-                          style: TextStyle(color: _labelColor, fontSize: 12),
+                          style: TextStyle(color: c.label, fontSize: 12),
                         ),
                       ],
                     ),
@@ -1477,15 +1514,17 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
   // Tarjeta de comentarios
   // ---------------------------------------------------------------------------
 
-  Widget _tarjetaComentarios() {
+  Widget _tarjetaComentarios(BuildContext context) {
+    final c = AppColors.of(context);
     return _tarjeta(
+      context,
       hijo: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Comentarios',
             style: TextStyle(
-              color: Color(0xFF6B7280),
+              color: c.label,
               fontSize: 13,
               fontWeight: FontWeight.w700,
             ),
@@ -1497,15 +1536,15 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
             decoration: InputDecoration(
               hintText: 'Escribe un comentario u observacion',
               filled: true,
-              fillColor: Colors.white,
+              fillColor: c.inputFondo,
               contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: Color(0xFFD1D5DB)),
+                borderSide: BorderSide(color: c.borde),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: Color(0xFFD1D5DB)),
+                borderSide: BorderSide(color: c.borde),
               ),
             ),
           ),
@@ -1532,8 +1571,9 @@ class _MetodoSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     return Material(
-      color: Colors.white,
+      color: c.tarjeta,
       borderRadius: BorderRadius.circular(18),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -1541,17 +1581,17 @@ class _MetodoSheet extends StatelessWidget {
         children: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: const BoxDecoration(
-              color: Color(0xFFF8FAFC),
-              border: Border(bottom: BorderSide(color: Color(0xFFEEF2F7))),
+            decoration: BoxDecoration(
+              color: c.tarjetaSuave,
+              border: Border(bottom: BorderSide(color: c.borde)),
             ),
             child: Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
                     'METODOS DE PAGO',
                     style: TextStyle(
-                      color: _labelColor,
+                      color: c.label,
                       fontSize: 11,
                       fontWeight: FontWeight.w900,
                       letterSpacing: 1.8,
@@ -1561,8 +1601,8 @@ class _MetodoSheet extends StatelessWidget {
                 OutlinedButton(
                   onPressed: onCerrar,
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.black87,
-                    side: const BorderSide(color: _bordeSuave),
+                    foregroundColor: c.texto,
+                    side: BorderSide(color: c.bordeFuerte),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),
@@ -1582,7 +1622,7 @@ class _MetodoSheet extends StatelessWidget {
               shrinkWrap: true,
               padding: const EdgeInsets.all(8),
               children: [
-                for (final opcion in opciones) _item(opcion == actual, opcion),
+                for (final opcion in opciones) _item(context, opcion == actual, opcion),
               ],
             ),
           ),
@@ -1591,11 +1631,12 @@ class _MetodoSheet extends StatelessWidget {
     );
   }
 
-  Widget _item(bool activo, String valor) {
+  Widget _item(BuildContext context, bool activo, String valor) {
+    final c = AppColors.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 2),
       child: Material(
-        color: activo ? const Color(0xFFE0F2FE) : Colors.white,
+        color: activo ? const Color(0xFFE0F2FE) : c.tarjeta,
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
@@ -1610,7 +1651,7 @@ class _MetodoSheet extends StatelessWidget {
             child: Text(
               valor.toUpperCase(),
               style: TextStyle(
-                color: activo ? _azulTexto : _valorColor,
+                color: activo ? c.azulTexto : c.texto,
                 fontSize: 12,
                 fontWeight: FontWeight.w900,
                 letterSpacing: 1.4,

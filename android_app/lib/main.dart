@@ -40,11 +40,18 @@ class _CabsisemAppState extends State<CabsisemApp> {
   Widget build(BuildContext context) {
     return AppScope(
       state: _estado,
-      child: MaterialApp(
-        title: AppConfig.appName,
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.claro(),
-        home: const _Raiz(),
+      child: ListenableBuilder(
+        listenable: _estado,
+        builder: (context, _) {
+          return MaterialApp(
+            title: AppConfig.appName,
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.claro(),
+            darkTheme: AppTheme.oscuro(),
+            themeMode: _estado.modoOscuro ? ThemeMode.dark : ThemeMode.light,
+            home: const _Raiz(),
+          );
+        },
       ),
     );
   }
