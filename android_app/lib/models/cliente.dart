@@ -3,6 +3,7 @@ class Cliente {
   const Cliente({
     required this.idCliente,
     this.idRuta,
+    this.idTipoDocumento,
     this.numeroDocumento,
     this.nombre,
     this.apellido,
@@ -10,6 +11,8 @@ class Cliente {
     this.celular,
     this.telefono,
     this.direccion,
+    this.direccion2,
+    this.ciudad,
     this.nombreNegocio,
     this.activo = true,
     this.foto1Url,
@@ -18,6 +21,7 @@ class Cliente {
 
   final int idCliente;
   final int? idRuta;
+  final int? idTipoDocumento;
   final String? numeroDocumento;
   final String? nombre;
   final String? apellido;
@@ -25,6 +29,8 @@ class Cliente {
   final String? celular;
   final String? telefono;
   final String? direccion;
+  final String? direccion2;
+  final String? ciudad;
   final String? nombreNegocio;
 
   /// Estado del cliente (Activo / Inactivo), como en el listado del web.
@@ -44,6 +50,7 @@ class Cliente {
   factory Cliente.fromJson(Map<dynamic, dynamic> json) => Cliente(
         idCliente: (json['id_cliente'] as num).toInt(),
         idRuta: (json['id_ruta'] as num?)?.toInt(),
+        idTipoDocumento: (json['id_tipo_documento'] as num?)?.toInt(),
         numeroDocumento: json['numero_documento']?.toString(),
         nombre: json['nombre'] as String?,
         apellido: json['apellido'] as String?,
@@ -51,6 +58,8 @@ class Cliente {
         celular: json['celular']?.toString(),
         telefono: json['telefono']?.toString(),
         direccion: json['direccion'] as String?,
+        direccion2: json['direccion2'] as String?,
+        ciudad: json['ciudad'] as String?,
         nombreNegocio: json['nombre_negocio'] as String?,
         activo: json['activo'] == null ? true : (json['activo'] == true || json['activo'] == 1),
         foto1Url: json['foto1_url'] as String?,
@@ -60,6 +69,7 @@ class Cliente {
   factory Cliente.fromDb(Map<String, Object?> map) => Cliente(
         idCliente: (map['id_cliente'] as num).toInt(),
         idRuta: (map['id_ruta'] as num?)?.toInt(),
+        idTipoDocumento: (map['id_tipo_documento'] as num?)?.toInt(),
         numeroDocumento: map['numero_documento'] as String?,
         nombre: map['nombre'] as String?,
         apellido: map['apellido'] as String?,
@@ -67,6 +77,8 @@ class Cliente {
         celular: map['celular'] as String?,
         telefono: map['telefono'] as String?,
         direccion: map['direccion'] as String?,
+        direccion2: map['direccion2'] as String?,
+        ciudad: map['ciudad'] as String?,
         nombreNegocio: map['nombre_negocio'] as String?,
         activo: (map['activo'] as num?)?.toInt() != 0,
         foto1Url: map['foto1_url'] as String?,
@@ -76,6 +88,7 @@ class Cliente {
   Map<String, Object?> toDb() => {
         'id_cliente': idCliente,
         'id_ruta': idRuta,
+        'id_tipo_documento': idTipoDocumento,
         'numero_documento': numeroDocumento,
         'nombre': nombre,
         'apellido': apellido,
@@ -83,6 +96,8 @@ class Cliente {
         'celular': celular,
         'telefono': telefono,
         'direccion': direccion,
+        'direccion2': direccion2,
+        'ciudad': ciudad,
         'nombre_negocio': nombreNegocio,
         'activo': activo ? 1 : 0,
         'foto1_url': foto1Url,

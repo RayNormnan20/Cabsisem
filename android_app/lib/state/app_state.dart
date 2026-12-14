@@ -23,6 +23,7 @@ import '../models/yape_cliente.dart';
 import '../repositories/abono_repository.dart';
 import '../repositories/auth_repository.dart';
 import '../repositories/catalogo_repository.dart';
+import '../repositories/cliente_repository.dart';
 import '../repositories/dashboard_repository.dart';
 import '../repositories/ruta_repository.dart';
 
@@ -36,6 +37,7 @@ class AppState extends ChangeNotifier {
   late AuthRepository _auth;
   late RutaRepository _rutas;
   late AbonoRepository _abonos;
+  late ClienteRepository _clientesRepo;
   late CatalogoRepository _catalogos;
   late DashboardRepository _dashboard;
   late SyncService _sync;
@@ -84,6 +86,7 @@ class AppState extends ChangeNotifier {
     _auth = AuthRepository(api);
     _rutas = RutaRepository(api);
     _abonos = AbonoRepository(api);
+    _clientesRepo = ClienteRepository(api);
     _catalogos = CatalogoRepository(api, prefs);
     _dashboard = DashboardRepository(api);
     _sync = SyncService(api: api, abonos: _abonos, rutas: _rutas, prefs: prefs);
@@ -610,6 +613,38 @@ class AppState extends ChangeNotifier {
     final actual = ruta;
     if (actual == null) return;
     await _rutas.descargarClientes(actual.idRuta);
+    _notificar();
+  }
+
+  /// Estado del crédito activo (saldo y atrasadas) de cada cliente de la ruta.
+  Future<Map<int, CreditoActivoCliente>> creditosActivosPorCliente() async {
+    final actual = ruta;
+    if (actual == null) return const {};
+    return _rutas.creditosActivosPorCliente(actual.idRuta);
+  }
+
+  /// Crea un cliente en la ruta actual (replica el formulario del web).
+  Future<Cliente> crearCliente(DatosCliente datos) async {
+    final actual = ruta;
+    if (actual == null) {
+      throw ApiException('Selecciona una ruta antes de crear un cliente.');
+    }
+    final cliente = await _clientesRepo.crear(idRuta: actual.idRuta, datos: datos);
+    _notificar();
+    return cliente;
+  }
+
+  /// Actualiza los datos de un cliente existente.
+  Future<Cliente> actualizarCliente(int idCliente, DatosCliente datos) async {
+    final cliente = await _clientesRepo.actualizar(idCliente, datos);
+    _notificar();
+    return cliente;
+  }
+
+  /// Elimina un cliente. El servidor respeta la regla del web (no borra si
+  /// tiene créditos asignados) y devuelve el motivo si lo impide.
+  Future<void> eliminarCliente(int idCliente) async {
+    await _clientesRepo.eliminar(idCliente);
     _notificar();
   }
 

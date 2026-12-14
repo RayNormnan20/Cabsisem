@@ -1,5 +1,19 @@
 import 'cliente.dart';
 
+/// Estado del crédito activo de un cliente para el listado de Clientes:
+/// el saldo pendiente y las cuotas atrasadas (mismo calculo que el web).
+class CreditoActivoCliente {
+  const CreditoActivoCliente({
+    required this.idCredito,
+    required this.saldo,
+    required this.atrasadas,
+  });
+
+  final int idCredito;
+  final double saldo;
+  final int atrasadas;
+}
+
 /// Credito del cliente. Se guarda localmente para poder calcular los abonos
 /// sin conexion (saldo anterior, saldo posterior, etc.).
 class Credito {

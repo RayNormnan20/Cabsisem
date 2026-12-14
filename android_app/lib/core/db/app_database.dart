@@ -15,7 +15,7 @@ class AppDatabase {
     final ruta = p.join(await getDatabasesPath(), 'cabsisem.db');
     _db = await openDatabase(
       ruta,
-      version: 6,
+      version: 7,
       onCreate: _crearEsquema,
       onUpgrade: _migrar,
     );
@@ -73,6 +73,14 @@ class AppDatabase {
       await db.execute('ALTER TABLE creditos ADD COLUMN forma_pago_nombre TEXT');
       await db.execute('ALTER TABLE abonos ADD COLUMN usuario_nombre TEXT');
     }
+
+    // v7: datos que faltaban del cliente para replicar el formulario del web
+    // (tipo de documento, segunda direccion y ciudad).
+    if (anterior < 7) {
+      await db.execute('ALTER TABLE clientes ADD COLUMN id_tipo_documento INTEGER');
+      await db.execute('ALTER TABLE clientes ADD COLUMN direccion2 TEXT');
+      await db.execute('ALTER TABLE clientes ADD COLUMN ciudad TEXT');
+    }
   }
 
   static Future<void> _crearEsquema(Database db, int version) async {
@@ -94,6 +102,7 @@ class AppDatabase {
       CREATE TABLE clientes (
         id_cliente INTEGER PRIMARY KEY,
         id_ruta INTEGER,
+        id_tipo_documento INTEGER,
         numero_documento TEXT,
         nombre TEXT,
         apellido TEXT,
@@ -101,6 +110,8 @@ class AppDatabase {
         celular TEXT,
         telefono TEXT,
         direccion TEXT,
+        direccion2 TEXT,
+        ciudad TEXT,
         nombre_negocio TEXT,
         activo INTEGER NOT NULL DEFAULT 1,
         foto1_url TEXT,

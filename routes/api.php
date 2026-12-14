@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\AbonoApiController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CatalogoApiController;
+use App\Http\Controllers\Api\V1\ClientesApiController;
 use App\Http\Controllers\Api\V1\DashboardApiController;
 use App\Http\Controllers\Api\V1\RutaApiController;
 use App\Http\Controllers\Api\V1\SyncController;
@@ -254,6 +255,11 @@ Route::prefix('v1')->group(function () {
         Route::get('/abonos/{idAbono}', [AbonoApiController::class, 'show']);
         Route::put('/abonos/{idAbono}', [AbonoApiController::class, 'update']);
         Route::delete('/abonos/{idAbono}', [AbonoApiController::class, 'destroy']);
+
+        // CRUD de clientes (replica las reglas y permisos del panel web)
+        Route::post('/clientes', [ClientesApiController::class, 'store']);
+        Route::put('/clientes/{idCliente}', [ClientesApiController::class, 'update']);
+        Route::delete('/clientes/{idCliente}', [ClientesApiController::class, 'destroy']);
 
         // Sincronizacion de la cola offline
         Route::post('/sync/push', [SyncController::class, 'push']);

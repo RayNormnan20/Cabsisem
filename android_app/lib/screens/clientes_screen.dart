@@ -1,18 +1,23 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme/app_theme.dart';
+import '../core/utils/formatters.dart';
 import '../models/cliente.dart';
+import '../models/credito.dart';
 import '../state/app_scope.dart';
 import '../widgets/boton_modo_oscuro.dart';
 import '../widgets/boton_sync.dart';
 import '../widgets/chip_ruta.dart';
 import '../widgets/menu_lateral.dart';
+import 'cliente_detalle_screen.dart';
+import 'cliente_form_screen.dart';
 
 /// Lista de clientes de la ruta seleccionada.
 ///
-/// Misma informacion que el listado de Clientes del panel web: nombre,
-/// documento, celular, fotos y estado. Se descarga con la ruta para poder
-/// consultarse sin conexion.
+/// Cada cliente muestra su nombre (en mayusculas), documento, direccion y el
+/// estado de su credito activo: "No tiene crédito activo." o el saldo con las
+/// cuotas atrasadas. Al abrir uno se ve su ficha, para editarlo o eliminarlo
+/// (respetando los permisos y las reglas del panel web).
 class ClientesScreen extends StatefulWidget {
   const ClientesScreen({super.key});
 
@@ -24,6 +29,7 @@ class _ClientesScreenState extends State<ClientesScreen> {
   final _busqueda = TextEditingController();
 
   List<Cliente> _datos = const [];
+  Map<int, CreditoActivoCliente> _creditos = const {};
   int? _idRuta;
 
   // Para recargar la lista cuando termina una descarga o sincronizacion en
@@ -42,6 +48,7 @@ class _ClientesScreenState extends State<ClientesScreen> {
       // nueva, sin dejar los de la ruta anterior.
       _idRuta = idActual;
       _datos = const [];
+      _creditos = const {};
       _cargar();
     } else if ((_descargandoPrev && !estado.descargando) ||
         (_sincronizandoPrev && !estado.sincronizando)) {
@@ -58,16 +65,27 @@ class _ClientesScreenState extends State<ClientesScreen> {
     super.dispose();
   }
 
-  /// Lee la lista de clientes del almacen local.
+  bool _puede(String permiso) {
+    final usuario = AppScope.of(context).usuario;
+    if (usuario == null || usuario.permisos.isEmpty) return true;
+    return usuario.puede(permiso);
+  }
+
+  /// Lee la lista de clientes y el estado de sus creditos del almacen local.
   ///
   /// La lectura es local (rapida) y nunca bloquea la pantalla con un spinner:
   /// si falla, se conserva lo que ya estaba en memoria para no dejar la vista
   /// colgada "cargando".
   Future<void> _cargar() async {
     try {
-      final lista = await AppScope.of(context).clientesDeRuta();
+      final estado = AppScope.of(context);
+      final lista = await estado.clientesDeRuta();
+      final creditos = await estado.creditosActivosPorCliente();
       if (!mounted) return;
-      setState(() => _datos = lista);
+      setState(() {
+        _datos = lista;
+        _creditos = creditos;
+      });
     } catch (_) {
       // Se mantiene la lista anterior.
     }
@@ -86,14 +104,35 @@ class _ClientesScreenState extends State<ClientesScreen> {
     if (mounted) await _recargar();
   }
 
+  Future<void> _abrirDetalle(Cliente cliente) async {
+    final cambio = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => ClienteDetalleScreen(cliente: cliente)),
+    );
+    if (cambio == true && mounted) await _recargar();
+  }
+
+  Future<void> _crear() async {
+    final guardado = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const ClienteFormScreen()),
+    );
+    if (guardado == true && mounted) await _recargar();
+  }
+
   @override
   Widget build(BuildContext context) {
     final estado = AppScope.of(context);
+    final puedeCrear = _puede('Crear Clientes');
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Clientes'),
         actions: [
+          if (puedeCrear)
+            IconButton(
+              tooltip: 'Crear cliente',
+              icon: const Icon(Icons.add),
+              onPressed: _crear,
+            ),
           ChipRuta(onCambio: () async {
             if (mounted) await _recargar();
           }),
@@ -119,7 +158,7 @@ class _ClientesScreenState extends State<ClientesScreen> {
               controller: _busqueda,
               onChanged: (_) => setState(() {}),
               decoration: const InputDecoration(
-                hintText: 'Buscar cliente por nombre o documento',
+                hintText: 'Buscar',
                 prefixIcon: Icon(Icons.search),
                 isDense: true,
               ),
@@ -149,7 +188,7 @@ class _ClientesScreenState extends State<ClientesScreen> {
     return RefreshIndicator(
       onRefresh: _refrescar,
       child: ListView.builder(
-        padding: const EdgeInsets.only(bottom: 20),
+        padding: const EdgeInsets.only(top: 4, bottom: 20),
         itemCount: lista.length,
         itemBuilder: (context, indice) => _tarjeta(lista[indice]),
       ),
@@ -157,106 +196,120 @@ class _ClientesScreenState extends State<ClientesScreen> {
   }
 
   Widget _tarjeta(Cliente cliente) {
-    final primario = Theme.of(context).colorScheme.primary;
-    final nombre = cliente.etiqueta;
+    final c = AppColors.of(context);
+    final credito = _creditos[cliente.idCliente];
+    final tieneCredito = credito != null;
+    final direccion = _direccionVisible(cliente);
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            CircleAvatar(
-              backgroundColor: primario,
-              child: Text(
-                nombre.trim().isEmpty ? '?' : nombre.trim()[0].toUpperCase(),
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      child: Material(
+        color: c.tarjeta,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => _abrirDetalle(cliente),
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: tieneCredito ? c.azul : c.borde,
+                width: tieneCredito ? 1.4 : 1,
               ),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    nombre,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Franja de color a la izquierda cuando el cliente tiene un
+                // credito activo (igual que el resaltado del web).
+                if (tieneCredito)
+                  Container(
+                    width: 5,
+                    decoration: BoxDecoration(
+                      color: c.azul,
+                      borderRadius: const BorderRadius.horizontal(left: Radius.circular(13)),
+                    ),
                   ),
-                  const SizedBox(height: 2),
-                  Text('Documento: ${cliente.numeroDocumento ?? '---'}',
-                      style: const TextStyle(fontSize: 13)),
-                  Text('Celular: ${cliente.celular ?? '---'}',
-                      style: const TextStyle(fontSize: 13)),
-                  const SizedBox(height: 6),
-                  _fotos(cliente),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            _estado(cliente.activo),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _estado(bool activo) {
-    final c = AppColors.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: activo
-            ? (c.esOscuro ? const Color(0xFF0C4A6E) : const Color(0xFFE0F2FE))
-            : (c.esOscuro ? const Color(0xFF374151) : const Color(0xFFE5E7EB)),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        activo ? 'Activo' : 'Inactivo',
-        style: TextStyle(
-          color: activo
-              ? c.azulTexto
-              : (c.esOscuro ? const Color(0xFFD1D5DB) : const Color(0xFF4B5563)),
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
-  }
-
-  Widget _fotos(Cliente cliente) {
-    final c = AppColors.of(context);
-    final urls = [cliente.foto1Url, cliente.foto2Url]
-        .where((u) => u != null && u.trim().isNotEmpty)
-        .cast<String>()
-        .toList();
-
-    if (urls.isEmpty) {
-      return Text('Sin fotos', style: TextStyle(fontSize: 12, color: c.label));
-    }
-
-    return Row(
-      children: [
-        for (final url in urls)
-          Padding(
-            padding: const EdgeInsets.only(right: 6),
-            child: ClipOval(
-              child: Image.network(
-                url,
-                width: 32,
-                height: 32,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Container(
-                  width: 32,
-                  height: 32,
-                  color: c.tarjetaSuave,
-                  child: Icon(Icons.person, size: 18, color: c.labelTenue),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          cliente.etiqueta.toUpperCase(),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 16,
+                            color: c.texto,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          cliente.numeroDocumento ?? '—',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                            color: c.label,
+                          ),
+                        ),
+                        if (direccion != null)
+                          Text(
+                            direccion,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 13, color: c.labelTenue),
+                          ),
+                        const SizedBox(height: 8),
+                        _estadoCredito(credito),
+                      ],
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
-      ],
+        ),
+      ),
+    );
+  }
+
+  /// Direccion visible: la principal y, si no hay, el negocio/referencia.
+  String? _direccionVisible(Cliente cliente) {
+    final direccion = cliente.direccion?.trim();
+    if (direccion != null && direccion.isNotEmpty) return direccion;
+    final negocio = cliente.nombreNegocio?.trim();
+    if (negocio != null && negocio.isNotEmpty) return negocio;
+    return null;
+  }
+
+  Widget _estadoCredito(CreditoActivoCliente? credito) {
+    final c = AppColors.of(context);
+    if (credito == null) {
+      return Text(
+        'No tiene crédito activo.',
+        style: TextStyle(fontSize: 13.5, color: c.label),
+      );
+    }
+
+    final saldo = Moneda.formatear(credito.saldo).replaceFirst('S/', r'$');
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(text: 'Saldo: ', style: TextStyle(color: c.label)),
+          TextSpan(
+            text: saldo,
+            style: TextStyle(color: c.texto, fontWeight: FontWeight.w800),
+          ),
+          TextSpan(text: ' - ', style: TextStyle(color: c.label)),
+          TextSpan(text: 'Atrasadas: ', style: TextStyle(color: c.label)),
+          TextSpan(
+            text: '${credito.atrasadas}',
+            style: TextStyle(color: c.texto, fontWeight: FontWeight.w800),
+          ),
+        ],
+      ),
+      style: const TextStyle(fontSize: 13.5),
     );
   }
 

@@ -44,6 +44,10 @@ class Endpoints {
   static const String abonos = '/abonos';
   static String abono(int idAbono) => '/abonos/$idAbono';
 
+  /// CRUD de clientes (crear / editar / eliminar), igual que el panel web.
+  static const String clientes = '/clientes';
+  static String cliente(int idCliente) => '/clientes/$idCliente';
+
   static const String syncPush = '/sync/push';
   static const String syncPull = '/sync/pull';
 }

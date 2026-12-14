@@ -290,6 +290,66 @@ class RutaRepository {
     return filas.map(Cliente.fromDb).toList();
   }
 
+  /// Estado del credito activo (saldo y atrasadas) de cada cliente de la ruta.
+  ///
+  /// Replica el resumen del formulario de abonos del web: las atrasadas son
+  /// min(cuotas pendientes, dias desde la fecha de proximo pago). Solo se
+  /// consideran los creditos con saldo pendiente (saldo_actual > 0).
+  Future<Map<int, CreditoActivoCliente>> creditosActivosPorCliente(int idRuta) async {
+    final db = await AppDatabase.instancia;
+    final filas = await db.rawQuery(
+      '''
+      SELECT
+        c.id_cliente,
+        c.id_credito,
+        c.saldo_actual,
+        c.numero_cuotas,
+        c.fecha_proximo_pago,
+        COALESCE((
+          SELECT COUNT(*)
+          FROM abonos a
+          WHERE a.id_credito = c.id_credito
+            AND a.es_devolucion = 0
+            AND a.estado_sync <> ?
+        ), 0) AS pagadas
+      FROM creditos c
+      WHERE c.id_ruta = ? AND c.saldo_actual > 0
+      ORDER BY c.id_credito ASC
+      ''',
+      [EstadoSync.eliminando, idRuta],
+    );
+
+    final hoy = _soloDia(DateTime.now());
+    final resultado = <int, CreditoActivoCliente>{};
+
+    for (final fila in filas) {
+      final idCliente = (fila['id_cliente'] as num?)?.toInt();
+      if (idCliente == null) continue;
+
+      final cuotas = (fila['numero_cuotas'] as num?)?.toInt() ?? 0;
+      final pagadas = (fila['pagadas'] as num?)?.toInt() ?? 0;
+      final pendientes = cuotas - pagadas;
+      final tope = pendientes < 0 ? 0 : pendientes;
+
+      var atrasadas = 0;
+      final proximo = _fecha(fila['fecha_proximo_pago']);
+      if (proximo != null && _soloDia(proximo).isBefore(hoy)) {
+        final dias = hoy.difference(_soloDia(proximo)).inDays;
+        atrasadas = dias < tope ? dias : tope;
+      }
+
+      // Si el cliente tuviera mas de un credito activo se conserva el mas
+      // reciente (la consulta va ordenada por id ascendente).
+      resultado[idCliente] = CreditoActivoCliente(
+        idCredito: (fila['id_credito'] as num).toInt(),
+        saldo: (fila['saldo_actual'] as num?)?.toDouble() ?? 0,
+        atrasadas: atrasadas,
+      );
+    }
+
+    return resultado;
+  }
+
   /// Actualiza el saldo local de un credito (lo usan los abonos offline).
   Future<void> guardarSaldo(DatabaseExecutor db, int idCredito, double saldo) async {
     await db.update(

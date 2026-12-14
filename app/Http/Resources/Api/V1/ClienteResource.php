@@ -11,6 +11,7 @@ class ClienteResource extends JsonResource
         return [
             'id_cliente' => $this->id_cliente,
             'id_ruta' => $this->id_ruta,
+            'id_tipo_documento' => $this->id_tipo_documento,
             'numero_documento' => $this->numero_documento,
             'nombre' => $this->nombre,
             'apellido' => $this->apellido,
@@ -18,6 +19,8 @@ class ClienteResource extends JsonResource
             'celular' => $this->celular,
             'telefono' => $this->telefono,
             'direccion' => $this->direccion,
+            'direccion2' => $this->direccion2,
+            'ciudad' => $this->ciudad,
             'nombre_negocio' => $this->nombre_negocio,
             'activo' => (bool) $this->activo,
             'foto1_url' => $this->foto1_url,
