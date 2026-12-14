@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme/web_colors.dart';
-import '../models/ruta.dart';
 import '../state/app_scope.dart';
 import '../state/app_state.dart';
 import '../screens/abonos_page_screen.dart';
@@ -11,14 +10,14 @@ import '../screens/creditos_screen.dart';
 import '../screens/creditos_vencidos_screen.dart';
 import '../screens/yapes_screen.dart';
 import 'boton_sync.dart';
-import 'dialogo_seleccion_ruta.dart';
 
 /// Menu lateral (drawer) compartido por todas las pantallas.
 ///
 /// Es el mismo menu del escritorio: agrupa Clientes, Creditos, Abonos y las
-/// demas secciones, ademas de las acciones de sincronizacion, cambio de ruta y
-/// cierre de sesion. Al definir un `drawer` en cualquier `Scaffold`, Flutter
-/// muestra solo el boton "espagueti" (☰) en la barra superior.
+/// demas secciones, ademas de las acciones de descarga y cierre de sesion. El
+/// cambio de ruta se hace desde el selector de la barra superior (no se repite
+/// aqui). Al definir un `drawer` en cualquier `Scaffold`, Flutter muestra solo
+/// el boton "espagueti" (☰) en la barra superior.
 class MenuLateral extends StatelessWidget {
   const MenuLateral({super.key, this.activo});
 
@@ -47,20 +46,6 @@ class MenuLateral extends StatelessWidget {
     final usuario = estado.usuario;
     if (usuario == null || usuario.permisos.isEmpty) return true;
     return usuario.puede(permiso);
-  }
-
-  /// Cambiar de ruta solo selecciona: [AppState.seleccionarRuta] ya trae y
-  /// sincroniza en segundo plano los datos (clientes, creditos y abonos) de la
-  /// ruta elegida, sin que el usuario tenga que pulsar sincronizar.
-  Future<void> _cambiarRuta(BuildContext context) async {
-    _cerrar(context);
-    final estado = AppScope.of(context);
-    final elegida = await showDialog<Ruta>(
-      context: context,
-      barrierDismissible: true,
-      builder: (_) => const DialogoSeleccionRuta(),
-    );
-    if (elegida != null) await estado.seleccionarRuta(elegida);
   }
 
   @override
@@ -143,12 +128,6 @@ class MenuLateral extends StatelessWidget {
               ),
             const SizedBox(height: 8),
             _grupo('ACCIONES'),
-            // Seleccion de ruta: solo selecciona y sincroniza sus datos.
-            _item(
-              icono: Icons.route_outlined,
-              titulo: 'Cambiar ruta',
-              onTap: () => _cambiarRuta(context),
-            ),
             _item(
               icono: Icons.download_outlined,
               titulo: 'Descargar datos de la ruta',
@@ -175,8 +154,14 @@ class MenuLateral extends StatelessWidget {
             ),
             TextButton.icon(
               onPressed: () {
+                final estado = AppScope.of(context);
+                final navigator = Navigator.of(context);
                 _cerrar(context);
-                AppScope.of(context).logout();
+                // Al cerrar sesion se vuelve a la raiz del navegador: si no,
+                // las pantallas apiladas (Clientes, Abonos, ...) se quedaban
+                // encima de la pantalla de login.
+                navigator.popUntil((ruta) => ruta.isFirst);
+                estado.logout();
               },
               icon: const Icon(Icons.logout, color: WebColors.textoTenue, size: 18),
               label: const Text('Cerrar sesion', style: TextStyle(color: WebColors.textoTenue)),

@@ -149,7 +149,7 @@ class ClientesApiController extends Controller
     {
         return [
             'id_ruta' => $crear ? ['required', 'integer'] : ['sometimes', 'integer'],
-            'id_tipo_documento' => ['required', 'integer', 'exists:tipo_documentos,id_tipo_documento'],
+            'id_tipo_documento' => ['required', 'integer', 'exists:tipo_documento,id_tipo_documento'],
             'numero_documento' => ['required', 'string', 'max:20'],
             'nombre' => ['required', 'string', 'max:100'],
             'apellido' => ['required', 'string', 'max:100'],
