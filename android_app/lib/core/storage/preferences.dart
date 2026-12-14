@@ -28,6 +28,11 @@ class Preferences {
   static const String _kDatosVersion = 'datos_version';
   static const String _kModoOscuro = 'modo_oscuro';
 
+  // Control del bloqueo de sesion (global: pertenece a la sesion activa).
+  static const String _kDiaLogin = 'dia_login';
+  static const String _kLoginUsado = 'login_usado';
+  static const String _kUltimaActividad = 'ultima_actividad';
+
   /// Clave dependiente del usuario actual.
   String _de(String clave) => 'u$_usuarioActual:$clave';
 
@@ -167,12 +172,44 @@ class Preferences {
   bool get modoOscuro => _prefs.getBool(_kModoOscuro) ?? false;
   Future<void> setModoOscuro(bool valor) => _prefs.setBool(_kModoOscuro, valor);
 
+  // --- Control del bloqueo de sesion -----------------------------------------
+
+  /// Dia (yyyy-MM-dd) del ultimo inicio de sesion completo. Si cambia el dia,
+  /// la app vuelve a pedir celular y contraseña ("cierre a las 12 de la noche"),
+  /// igual que el login diario de la web.
+  String? get diaLogin => _prefs.getString(_kDiaLogin);
+  Future<void> setDiaLogin(String dia) => _prefs.setString(_kDiaLogin, dia);
+
+  /// Ultimo celular/correo con el que se inicio sesion.
+  String? get loginUsado => _prefs.getString(_kLoginUsado);
+  Future<void> setLoginUsado(String login) =>
+      _prefs.setString(_kLoginUsado, login);
+
+  /// Momento de la ultima actividad dentro de la app.
+  ///
+  /// Se actualiza al entrar, al volver del segundo plano y periodicamente
+  /// mientras la app esta al frente. Con ella se decide el bloqueo por
+  /// inactividad (60 segundos fuera del aplicativo).
+  DateTime? get ultimaActividad {
+    final iso = _prefs.getString(_kUltimaActividad);
+    if (iso == null || iso.isEmpty) return null;
+    return DateTime.tryParse(iso);
+  }
+
+  Future<void> setUltimaActividad(DateTime valor) =>
+      _prefs.setString(_kUltimaActividad, valor.toIso8601String());
+
   /// Borra los datos del usuario actual (se usa al cerrar sesion).
   ///
   /// La base local, la ruta y las preferencias del usuario se conservan a
   /// proposito: al volver a iniciar sesion la app arranca de inmediato con lo
-  /// ya descargado, sin volver a bajar nada.
+  /// ya descargado, sin volver a bajar nada. En cambio, el control del bloqueo
+  /// (dia de login y marca de actividad) SI se borra: tras un cierre de sesion
+  /// manual siempre se pide usuario y clave.
   Future<void> limpiarSesion() async {
     await _prefs.remove(_kUsuarioJson);
+    await _prefs.remove(_kDiaLogin);
+    await _prefs.remove(_kLoginUsado);
+    await _prefs.remove(_kUltimaActividad);
   }
 }

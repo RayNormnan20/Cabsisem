@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 import '../core/config/app_config.dart';
 import '../core/db/app_database.dart';
@@ -31,7 +31,7 @@ import '../repositories/ruta_repository.dart';
 
 /// Estado global de la app: sesion, ruta seleccionada, catalogos y la
 /// sincronizacion con el servidor. Las pantallas solo leen de aqui.
-class AppState extends ChangeNotifier {
+class AppState extends ChangeNotifier with WidgetsBindingObserver {
   AppState();
 
   late Preferences prefs;
@@ -76,6 +76,29 @@ class AppState extends ChangeNotifier {
   /// "dark mode" del panel web, aplica a todas las vistas de la app.
   bool modoOscuro = false;
 
+  /// Segundos que el usuario puede estar FUERA de la app antes de que se
+  /// bloquee la sesion y se le vuelva a pedir la contraseña al regresar.
+  static const int _segundosBloqueo = 60;
+
+  /// Cada cuanto se refresca la marca de actividad mientras la app esta al
+  /// frente (para medir bien el tiempo de salida y detectar el cambio de dia).
+  static const Duration _intervaloLatido = Duration(seconds: 15);
+
+  /// `true` cuando la sesion esta bloqueada y se debe pedir la contraseña para
+  /// continuar. La navegacion (donde estaba el usuario) NO se pierde: se cubre
+  /// con la pantalla de desbloqueo y al ingresar se vuelve tal cual estaba.
+  bool bloqueado = false;
+
+  /// `true` si el desbloqueo exige celular + contraseña (cierre diario a las 12
+  /// de la noche); `false` si basta la contraseña (bloqueo por inactividad).
+  bool _bloqueoPideLogin = false;
+
+  /// Mensaje que explica por que se bloqueo la sesion (se muestra al ingresar).
+  String? avisoBloqueo;
+
+  bool _enPrimerPlano = true;
+  Timer? _latido;
+
   bool _activo = true;
   Timer? _timerAviso;
 
@@ -101,12 +124,18 @@ class AppState extends ChangeNotifier {
   bool get autenticado => usuario != null;
   bool get enLinea => ConnectivityService.instancia.enLinea;
 
+  /// `true` cuando el desbloqueo debe pedir celular + contraseña.
+  bool get bloqueoPideLogin => _bloqueoPideLogin;
+
   // ---------------------------------------------------------------------------
   // Arranque y sesion
   // ---------------------------------------------------------------------------
 
   Future<void> iniciar() async {
     prefs = await Preferences.crear();
+    // Se observan los cambios de ciclo de vida (app al frente / en segundo
+    // plano) para bloquear la sesion si el usuario se ausenta mas de 60 seg.
+    WidgetsBinding.instance.addObserver(this);
     // Cada usuario tiene su propia base local: se abre la del ultimo usuario
     // que uso el equipo para arrancar al instante con sus datos, sin volver a
     // descargar lo que ya tenia.
@@ -148,6 +177,11 @@ class AppState extends ChangeNotifier {
       _cargarDashboardLocal(ruta!.idRuta);
       unawaited(_cargarDashboard(ruta!.idRuta));
     }
+
+    // Si la sesion se restauro pero el usuario estuvo fuera mas de 60 seg, o ya
+    // cambio el dia, se arranca bloqueado (pidiendo clave o celular+clave).
+    _evaluarBloqueo();
+    if (autenticado && !bloqueado) _iniciarLatido();
 
     iniciando = false;
     _notificar();
@@ -303,6 +337,18 @@ class AppState extends ChangeNotifier {
     }
 
     pendientes = await _abonos.contarPendientes();
+
+    // Inicio de sesion correcto: se marca el dia (login diario, igual que la
+    // web) y se guarda la copia local cifrada de las credenciales para poder
+    // desbloquear sin conexion.
+    bloqueado = false;
+    avisoBloqueo = null;
+    await TokenStore.guardarCredenciales(login, password);
+    await prefs.setLoginUsado(login);
+    await prefs.setDiaLogin(_hoy());
+    await prefs.setUltimaActividad(DateTime.now());
+    _iniciarLatido();
+
     _notificar();
 
     // Los datos salen de local de inmediato; la red corre en segundo plano.
@@ -313,6 +359,9 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    _detenerLatido();
+    bloqueado = false;
+    avisoBloqueo = null;
     try {
       await _auth.logout();
     } catch (_) {
@@ -321,6 +370,8 @@ class AppState extends ChangeNotifier {
     // La base local y la ruta se conservan: si vuelve a entrar el mismo
     // usuario, la app arranca de inmediato con lo ya descargado.
     await prefs.limpiarSesion();
+    // Tras un cierre de sesion manual siempre se pide usuario y clave.
+    await TokenStore.borrarCredenciales();
 
     usuario = null;
     rutas = const [];
@@ -329,6 +380,38 @@ class AppState extends ChangeNotifier {
     pendientes = 0;
     avisoSync = null;
     _notificar();
+  }
+
+  /// Desbloquea la sesion tras el cierre automatico (por inactividad o por el
+  /// cambio de dia).
+  ///
+  /// La comprobacion es LOCAL (contra la copia cifrada de las credenciales),
+  /// asi funciona tambien sin conexion. Devuelve `true` si la clave es correcta.
+  Future<bool> desbloquear({
+    required String password,
+    String? login,
+    required bool requiereLoginCompleto,
+  }) async {
+    final credenciales = await TokenStore.leerCredenciales();
+
+    // Sin copia local (p.ej. primera vez tras actualizar): se intenta el login
+    // real contra el servidor.
+    if (credenciales == null) {
+      if (login == null || login.isEmpty) return false;
+      await this.login(login: login, password: password);
+      return true;
+    }
+
+    final loginOk = !requiereLoginCompleto || login == credenciales.login;
+    if (!loginOk || password != credenciales.password) return false;
+
+    bloqueado = false;
+    avisoBloqueo = null;
+    await prefs.setDiaLogin(_hoy());
+    await prefs.setUltimaActividad(DateTime.now());
+    _iniciarLatido();
+    _notificar();
+    return true;
   }
 
   // ---------------------------------------------------------------------------
@@ -649,7 +732,12 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _sesionExpirada() async {
+    _detenerLatido();
+    bloqueado = false;
+    avisoBloqueo = null;
     await TokenStore.borrar();
+    await TokenStore.borrarCredenciales();
+    await prefs.limpiarSesion();
     usuario = null;
     rutas = const [];
     ruta = null;
@@ -876,10 +964,121 @@ class AppState extends ChangeNotifier {
     if (_activo) notifyListeners();
   }
 
+  // ---------------------------------------------------------------------------
+  // Bloqueo de sesion (inactividad de 60 seg / cierre diario a las 12)
+  // ---------------------------------------------------------------------------
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    switch (state) {
+      case AppLifecycleState.resumed:
+        // Solo al volver desde segundo plano se evalua el bloqueo (la primera
+        // vez ya estamos al frente).
+        if (!_enPrimerPlano) {
+          _enPrimerPlano = true;
+          unawaited(_alVolverAlFrente());
+        }
+        break;
+      case AppLifecycleState.inactive:
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.paused:
+        // El usuario salio del aplicativo (o perdio el foco). La marca de
+        // tiempo se toma UNA sola vez, al salir: `hidden`/`inactive` se emiten
+        // TAMBIEN al volver, por lo que si se guardara cada vez se borraria el
+        // tiempo que el usuario estuvo fuera y nunca bloquearia.
+        if (_enPrimerPlano) {
+          _enPrimerPlano = false;
+          _detenerLatido();
+          unawaited(prefs.setUltimaActividad(DateTime.now()));
+        }
+        break;
+      case AppLifecycleState.detached:
+        break;
+    }
+  }
+
+  /// Al volver al frente: si el usuario estuvo fuera 60 seg o mas, o cambio el
+  /// dia, se bloquea la sesion y se pide la clave (o celular + clave).
+  Future<void> _alVolverAlFrente() async {
+    if (!autenticado || bloqueado) return;
+
+    _evaluarBloqueo();
+    if (bloqueado) return;
+
+    await prefs.setUltimaActividad(DateTime.now());
+    _iniciarLatido();
+  }
+
+  /// Decide si corresponde bloquear la sesion segun el dia y el tiempo fuera.
+  void _evaluarBloqueo() {
+    if (!autenticado || bloqueado) return;
+
+    // Cambio de dia: a las 12 de la noche la sesion del dia termina y se pide
+    // celular + contraseña otra vez (replica el login diario de la web).
+    if (prefs.diaLogin != _hoy()) {
+      _bloquear(
+        pideLogin: true,
+        aviso: 'Inicio de sesion del dia. Ingresa tu numero y tu contraseña.',
+      );
+      return;
+    }
+
+    // Inactividad: mas de 60 segundos fuera del aplicativo.
+    final referencia = prefs.ultimaActividad;
+    if (referencia == null ||
+        DateTime.now().difference(referencia).inSeconds >= _segundosBloqueo) {
+      _bloquear(
+        pideLogin: false,
+        aviso: 'Sesion bloqueada por inactividad. Ingresa tu contraseña.',
+      );
+    }
+  }
+
+  void _bloquear({required bool pideLogin, String? aviso}) {
+    if (!autenticado || bloqueado) return;
+    bloqueado = true;
+    _bloqueoPideLogin = pideLogin;
+    avisoBloqueo = aviso;
+    _detenerLatido();
+    _notificar();
+  }
+
+  /// Refresca la marca de actividad mientras la app esta al frente y bloquea
+  /// en cuanto cambia el dia (aunque el usuario nunca haya salido de la app).
+  void _iniciarLatido() {
+    _latido?.cancel();
+    _latido = Timer.periodic(_intervaloLatido, (_) {
+      if (!_enPrimerPlano || !autenticado || bloqueado) return;
+      if (prefs.diaLogin != _hoy()) {
+        _bloquear(
+          pideLogin: true,
+          aviso: 'La sesion del dia termino. Ingresa tu numero y tu contraseña.',
+        );
+        return;
+      }
+      unawaited(prefs.setUltimaActividad(DateTime.now()));
+    });
+  }
+
+  void _detenerLatido() {
+    _latido?.cancel();
+    _latido = null;
+  }
+
+  /// Dia local en formato yyyy-MM-dd (misma "fecha" que el login diario web).
+  String _hoy() {
+    final ahora = DateTime.now();
+    final mes = ahora.month.toString().padLeft(2, '0');
+    final dia = ahora.day.toString().padLeft(2, '0');
+    return '${ahora.year.toString().padLeft(4, '0')}-$mes-$dia';
+  }
+
   @override
   void dispose() {
     _activo = false;
     _timerAviso?.cancel();
+    _latido?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 }

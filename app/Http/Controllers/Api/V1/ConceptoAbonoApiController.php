@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\ConceptoAbonoResource;
 use App\Models\ConceptoAbono;
+use App\Models\LogActividad;
+use App\Models\Ruta;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Throwable;
@@ -97,6 +99,13 @@ class ConceptoAbonoApiController extends Controller
             'id_caja' => 1,
         ]);
 
+        $this->registrarLog(
+            'Creó',
+            $concepto,
+            (int) $datos['id_ruta'],
+            $request->user()->id
+        );
+
         return response()->json([
             'status' => 'success',
             'data' => new ConceptoAbonoResource($concepto->loadMissing('usuario')),
@@ -128,6 +137,13 @@ class ConceptoAbonoApiController extends Controller
 
         $concepto->save();
 
+        $this->registrarLog(
+            'Editó',
+            $concepto,
+            (int) $concepto->id_ruta,
+            $request->user()->id
+        );
+
         return response()->json([
             'status' => 'success',
             'data' => new ConceptoAbonoResource($concepto->loadMissing('usuario')),
@@ -142,12 +158,42 @@ class ConceptoAbonoApiController extends Controller
         $this->autorizarRuta($request, (int) $concepto->id_ruta);
         $this->soloSuelto($concepto);
 
+        $this->registrarLog(
+            'Eliminó',
+            $concepto,
+            (int) $concepto->id_ruta,
+            $request->user()->id
+        );
+
         $concepto->delete();
 
         return response()->json([
             'status' => 'success',
             'message' => 'Concepto de abono eliminado.',
         ]);
+    }
+
+    /**
+     * Registra en el log de actividad la accion realizada sobre un concepto de
+     * abono (crear/editar/eliminar), con el mismo formato del panel web.
+     */
+    private function registrarLog(string $accion, ConceptoAbono $concepto, int $idRuta, int $userId): void
+    {
+        $rutaNombre = Ruta::query()->where('id_ruta', $idRuta)->value('nombre') ?? 'Ruta desconocida';
+
+        LogActividad::registrar(
+            'Conceptos de Abonos',
+            "{$accion} un concepto de abono ({$concepto->tipo_concepto}) de la ruta {$rutaNombre} por S/" . number_format((float) $concepto->monto, 2),
+            [
+                'id_concepto_abono' => $concepto->id_concepto_abono,
+                'id_ruta' => $idRuta,
+                'tipo_concepto' => $concepto->tipo_concepto,
+                'monto' => (float) $concepto->monto,
+                'referencia' => $concepto->referencia,
+                'fecha_concepto' => optional($concepto->fecha_concepto)->toDateTimeString(),
+            ],
+            $userId
+        );
     }
 
     /**

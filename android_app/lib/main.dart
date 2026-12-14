@@ -49,6 +49,27 @@ class _CabsisemAppState extends State<CabsisemApp> {
             theme: AppTheme.claro(),
             darkTheme: AppTheme.oscuro(),
             themeMode: _estado.modoOscuro ? ThemeMode.dark : ThemeMode.light,
+            // La pantalla de desbloqueo se pinta ENCIMA del navegador (no como
+            // una ruta mas): asi cubre cualquier pantalla abierta y, al
+            // ingresar, el usuario vuelve exactamente a donde estaba.
+            builder: (context, child) {
+              if (!_estado.autenticado || !_estado.bloqueado) {
+                return child ?? const SizedBox.shrink();
+              }
+              return Stack(
+                textDirection: TextDirection.ltr,
+                children: [
+                  child ?? const SizedBox.shrink(),
+                  Positioned.fill(
+                    child: LoginScreen(
+                      desbloqueo: true,
+                      pideLogin: _estado.bloqueoPideLogin,
+                      aviso: _estado.avisoBloqueo,
+                    ),
+                  ),
+                ],
+              );
+            },
             home: const _Raiz(),
           );
         },

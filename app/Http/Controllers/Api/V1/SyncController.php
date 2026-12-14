@@ -10,6 +10,7 @@ use App\Http\Resources\Api\V1\CreditoResource;
 use App\Models\Abonos;
 use App\Models\ConceptoAbono;
 use App\Models\Creditos;
+use App\Models\LogActividad;
 use App\Models\Ruta;
 use App\Services\AbonoService;
 use Illuminate\Http\Request;
@@ -264,7 +265,7 @@ class SyncController extends Controller
             ? Carbon::parse($fecha)->setTimeFrom(now())
             : now();
 
-        return ConceptoAbono::create([
+        $concepto = ConceptoAbono::create([
             'id_usuario' => $user->id,
             'id_ruta' => $idRuta,
             'tipo_concepto' => $tipo,
@@ -273,5 +274,21 @@ class SyncController extends Controller
             'monto' => number_format($monto, 2, '.', ''),
             'id_caja' => 1,
         ]);
+
+        LogActividad::registrar(
+            'Conceptos de Abonos',
+            "Creó un concepto de abono ({$tipo}) de la ruta " . ($ruta->nombre ?? 'Ruta desconocida') . ' por S/' . number_format($monto, 2),
+            [
+                'id_concepto_abono' => $concepto->id_concepto_abono,
+                'id_ruta' => $idRuta,
+                'tipo_concepto' => $tipo,
+                'monto' => $monto,
+                'referencia' => (string) ($datos['referencia'] ?? ''),
+                'fecha_concepto' => $fechaConcepto->toDateTimeString(),
+            ],
+            $user->id
+        );
+
+        return $concepto;
     }
 }

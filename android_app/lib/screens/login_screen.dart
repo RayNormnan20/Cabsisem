@@ -12,7 +12,23 @@ import '../state/app_scope.dart';
 /// La tecla "=" valida el paso actual: en el paso 1 comprueba que el usuario
 /// exista y avanza; en el paso 2 intenta iniciar sesion.
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({
+    super.key,
+    this.desbloqueo = false,
+    this.pideLogin = true,
+    this.aviso,
+  });
+
+  /// `true` cuando la pantalla se usa para REABRIR una sesion bloqueada (por
+  /// inactividad o por el cambio de dia) en vez de un inicio de sesion normal.
+  final bool desbloqueo;
+
+  /// En modo desbloqueo: `true` pide celular + contraseña (cierre diario),
+  /// `false` pide solo la contraseña (bloqueo por inactividad).
+  final bool pideLogin;
+
+  /// Mensaje que explica por que se bloqueo la sesion.
+  final String? aviso;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -34,6 +50,17 @@ class _LoginScreenState extends State<LoginScreen> {
   String _etiqueta = ''; // "Clave" cuando se viene del paso 1
   String _error = '';
   bool _ocupado = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Bloqueo por inactividad: se pide solo la contraseña, arrancando ya en el
+    // paso 2 (el numero del usuario ya se conoce).
+    if (widget.desbloqueo && !widget.pideLogin) {
+      _paso = 2;
+      _etiqueta = 'Clave';
+    }
+  }
 
   // ---------------------------------------------------------------------------
   // Teclas
@@ -121,6 +148,19 @@ class _LoginScreenState extends State<LoginScreen> {
         valor = _numeroATexto(resultado);
       }
 
+      // En modo desbloqueo no se consulta al servidor (puede no haber red): se
+      // pasa directo al paso de la contraseña y se valida de forma local.
+      if (widget.desbloqueo) {
+        setState(() {
+          _login = valor;
+          _valor = '';
+          _clave = '';
+          _paso = 2;
+          _etiqueta = 'Clave';
+        });
+        return;
+      }
+
       setState(() {
         _ocupado = true;
         _error = '';
@@ -177,6 +217,43 @@ class _LoginScreenState extends State<LoginScreen> {
       _ocupado = true;
       _error = '';
     });
+
+    // Desbloqueo: se valida la clave y la sesion se reabre donde estaba.
+    if (widget.desbloqueo) {
+      try {
+        final ok = await estado.desbloquear(
+          password: _clave,
+          login: widget.pideLogin ? _login : null,
+          requiereLoginCompleto: widget.pideLogin,
+        );
+        if (!mounted) return;
+        if (!ok) {
+          setState(() {
+            _error = 'Contraseña incorrecta. Inténtalo de nuevo.';
+            _clave = '';
+            _ocupado = false;
+          });
+        }
+        // Si es correcta, la capa de desbloqueo desaparece sola.
+      } on ApiException catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _error = e.errores['password']?.first ??
+              e.errores['login']?.first ??
+              e.message;
+          _clave = '';
+          _ocupado = false;
+        });
+      } catch (_) {
+        if (!mounted) return;
+        setState(() {
+          _error = 'No se pudo reabrir la sesión. Revisa la conexión.';
+          _ocupado = false;
+        });
+      }
+      return;
+    }
+
     try {
       await estado.login(login: _login, password: _clave);
       // Si entra, la app cambia de pantalla sola.
@@ -309,6 +386,13 @@ class _LoginScreenState extends State<LoginScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (widget.aviso != null) ...[
+            Text(
+              widget.aviso!,
+              style: TextStyle(fontSize: 13, color: c.labelTenue),
+            ),
+            const SizedBox(height: 12),
+          ],
           const Spacer(),
           Text(
             _etiqueta,
