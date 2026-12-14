@@ -14,6 +14,7 @@ import '../core/storage/token_store.dart';
 import '../models/abono.dart';
 import '../models/catalogo.dart';
 import '../models/cliente.dart';
+import '../models/concepto_caja.dart';
 import '../models/credito.dart';
 import '../models/credito_vencido.dart';
 import '../models/dashboard.dart';
@@ -24,6 +25,7 @@ import '../repositories/abono_repository.dart';
 import '../repositories/auth_repository.dart';
 import '../repositories/catalogo_repository.dart';
 import '../repositories/cliente_repository.dart';
+import '../repositories/concepto_caja_repository.dart';
 import '../repositories/dashboard_repository.dart';
 import '../repositories/ruta_repository.dart';
 
@@ -38,6 +40,7 @@ class AppState extends ChangeNotifier {
   late RutaRepository _rutas;
   late AbonoRepository _abonos;
   late ClienteRepository _clientesRepo;
+  late ConceptoCajaRepository _conceptosCaja;
   late CatalogoRepository _catalogos;
   late DashboardRepository _dashboard;
   late SyncService _sync;
@@ -55,7 +58,12 @@ class AppState extends ChangeNotifier {
   /// v3: corrige la lista de clientes (antes solo quedaban los que tenian un
   /// credito activo porque la descarga de creditos borraba la tabla). El salto
   /// de version fuerza UNA descarga completa que deja la lista bien.
-  static const int _datosVersionActual = 3;
+  ///
+  /// v4: "Conceptos de Abonos". Sube para forzar UNA descarga completa que (1)
+  /// vuelve a bajar TODOS los clientes de la ruta (repara equipos que quedaron
+  /// con la lista reducida) y (2) llena la tabla local `conceptos_caja` que se
+  /// acaba de crear.
+  static const int _datosVersionActual = 4;
 
   bool iniciando = true;
   bool descargando = false;
@@ -82,6 +90,10 @@ class AppState extends ChangeNotifier {
   // de senal (eran consultas redundantes).
   final Set<int> _clientesAlDia = <int>{};
 
+  // Igual que los clientes, pero para los "Conceptos de Abonos" (conceptos de
+  // caja) de cada ruta.
+  final Set<int> _conceptosAlDia = <int>{};
+
   bool get autenticado => usuario != null;
   bool get enLinea => ConnectivityService.instancia.enLinea;
 
@@ -96,6 +108,7 @@ class AppState extends ChangeNotifier {
     _rutas = RutaRepository(api);
     _abonos = AbonoRepository(api);
     _clientesRepo = ClienteRepository(api);
+    _conceptosCaja = ConceptoCajaRepository(api);
     _catalogos = CatalogoRepository(api, prefs);
     _dashboard = DashboardRepository(api);
     _sync = SyncService(api: api, abonos: _abonos, rutas: _rutas, prefs: prefs);
@@ -226,6 +239,17 @@ class AppState extends ChangeNotifier {
       }
     }
 
+    // "Conceptos de Abonos" (conceptos de caja) de la ruta: se bajan una vez
+    // por ruta en la sesion, como los clientes.
+    if (_conceptosAlDia.add(idRuta)) {
+      try {
+        await _conceptosCaja.descargarDeRuta(idRuta);
+        _notificar();
+      } catch (_) {
+        _conceptosAlDia.remove(idRuta);
+      }
+    }
+
     await sincronizar(silencioso: true);
   }
 
@@ -245,6 +269,7 @@ class AppState extends ChangeNotifier {
       await prefs.setUltimaDescarga('');
       await prefs.limpiarDashboard();
       _clientesAlDia.clear();
+      _conceptosAlDia.clear();
     }
     await prefs.setUsuarioId(sesion.usuario.id);
 
@@ -406,12 +431,18 @@ class AppState extends ChangeNotifier {
         await _rutas.descargarClientes(actual.idRuta);
         _clientesAlDia.add(actual.idRuta);
       } catch (_) {
-        // Los clientes no bloquean la descarga previa de creditos/abonos.
+        // Si falla la descarga de clientes no se aborta el resto de la ruta.
       }
       try {
         await _rutas.descargarYapes(actual.idRuta);
       } catch (_) {
-        // Los yapes no bloquean la descarga previa de creditos/abonos.
+        // Los yapes no son criticos para el resto de la descarga.
+      }
+      try {
+        await _conceptosCaja.descargarDeRuta(actual.idRuta);
+        _conceptosAlDia.add(actual.idRuta);
+      } catch (_) {
+        // Los conceptos de caja se reintentan con la sincronizacion incremental.
       }
       final serverTime = await _abonos.descargarDeRuta(actual.idRuta);
       final ahora = DateTime.now().toIso8601String();
@@ -426,6 +457,8 @@ class AppState extends ChangeNotifier {
       await prefs.setDatosVersion(_datosVersionActual);
     } on ApiException catch (error) {
       _mostrarAviso(error.message);
+    } catch (_) {
+      // Sin conexion se conserva lo descargado previamente.
     } finally {
       descargando = false;
       pendientes = await _abonos.contarPendientes();
@@ -639,6 +672,62 @@ class AppState extends ChangeNotifier {
     if (actual == null) return;
     await _rutas.descargarClientes(actual.idRuta);
     _clientesAlDia.add(actual.idRuta);
+    _notificar();
+  }
+
+  /// "Conceptos de Abonos" (conceptos de caja) de la ruta actual.
+  Future<List<ConceptoCaja>> conceptosDeRuta() async {
+    final actual = ruta;
+    if (actual == null) return const [];
+    return _conceptosCaja.listarLocal(actual.idRuta);
+  }
+
+  /// Vuelve a pedir al servidor los conceptos de la ruta actual.
+  Future<void> recargarConceptos() async {
+    final actual = ruta;
+    if (actual == null) return;
+    await _conceptosCaja.descargarDeRuta(actual.idRuta);
+    _conceptosAlDia.add(actual.idRuta);
+    _notificar();
+  }
+
+  /// Registra un concepto de caja directamente en el servidor (igual que el
+  /// formulario del web) y lo guarda en local para verlo al instante.
+  Future<ConceptoCaja> crearConceptoCaja(DatosConceptoCajaForm datos) async {
+    final actual = ruta;
+    if (actual == null) {
+      throw ApiException('Selecciona una ruta antes de registrar un concepto.');
+    }
+    final concepto = await _conceptosCaja.crear(
+      idRuta: actual.idRuta,
+      datos: datos,
+      usuarioNombre: usuario?.nombreVisible,
+    );
+    _notificar();
+    return concepto;
+  }
+
+  /// Edita un concepto de caja existente.
+  Future<ConceptoCaja> actualizarConceptoCaja(
+    int idConcepto,
+    DatosConceptoCajaForm datos,
+  ) async {
+    final actual = ruta;
+    if (actual == null) {
+      throw ApiException('Selecciona una ruta antes de editar un concepto.');
+    }
+    final concepto = await _conceptosCaja.actualizar(
+      idConcepto: idConcepto,
+      idRuta: actual.idRuta,
+      datos: datos,
+    );
+    _notificar();
+    return concepto;
+  }
+
+  /// Elimina un concepto de caja.
+  Future<void> eliminarConceptoCaja(int idConcepto) async {
+    await _conceptosCaja.eliminar(idConcepto);
     _notificar();
   }
 

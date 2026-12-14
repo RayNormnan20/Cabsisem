@@ -10,7 +10,12 @@ class ConceptoAbonoResource extends JsonResource
     {
         return [
             'id_concepto_abono' => $this->id_concepto_abono,
-            'id_abono' => (int) $this->id_abono,
+            'id_abono' => $this->id_abono === null ? null : (int) $this->id_abono,
+            'id_ruta' => $this->id_ruta === null ? null : (int) $this->id_ruta,
+            'id_usuario' => $this->id_usuario === null ? null : (int) $this->id_usuario,
+            'usuario_nombre' => $this->relationLoaded('usuario')
+                ? optional($this->usuario)->name
+                : null,
             'tipo_concepto' => $this->tipo_concepto,
             'monto' => (float) $this->monto,
             'referencia' => $this->referencia,

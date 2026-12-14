@@ -21,8 +21,18 @@ class ConnectivityService {
   Stream<bool> get cambios => _controller.stream;
 
   Future<void> iniciar() async {
-    _aplicar(await _connectivity.checkConnectivity());
-    _connectivity.onConnectivityChanged.listen(_aplicar);
+    // El plugin de conectividad puede lanzar (p. ej. si el sistema no concede
+    // ACCESS_NETWORK_STATE). Se atrapa para no abortar el arranque: sin este
+    // try la excepcion subia hasta AppState.iniciar() y la app se quedaba
+    // cargando para siempre en la pantalla de inicio.
+    try {
+      _aplicar(await _connectivity.checkConnectivity());
+    } catch (_) {
+      // Sin dato fiable se asume que hay red; los intentos de sincronizar
+      // fallaran y se reintentaran solos, pero la app queda usable.
+      _enLinea = true;
+    }
+    _connectivity.onConnectivityChanged.listen(_aplicar, onError: (_) {});
   }
 
   void _aplicar(List<ConnectivityResult> resultados) {

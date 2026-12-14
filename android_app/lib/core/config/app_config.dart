@@ -48,6 +48,10 @@ class Endpoints {
   static const String clientes = '/clientes';
   static String cliente(int idCliente) => '/clientes/$idCliente';
 
+  /// Conceptos de abonos sin cliente ni credito (conceptos de caja).
+  static const String conceptosAbonos = '/conceptos-abonos';
+  static String conceptoAbono(int idConcepto) => '/conceptos-abonos/$idConcepto';
+
   static const String syncPush = '/sync/push';
   static const String syncPull = '/sync/pull';
 }

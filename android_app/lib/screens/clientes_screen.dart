@@ -217,56 +217,63 @@ class _ClientesScreenState extends State<ClientesScreen> {
                 width: tieneCredito ? 1.4 : 1,
               ),
             ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Franja de color a la izquierda cuando el cliente tiene un
-                // credito activo (igual que el resaltado del web).
-                if (tieneCredito)
-                  Container(
-                    width: 5,
-                    decoration: BoxDecoration(
-                      color: c.azul,
-                      borderRadius: const BorderRadius.horizontal(left: Radius.circular(13)),
+            // IntrinsicHeight es imprescindible: sin el, la `Row` con
+            // `stretch` dentro del ListView recibe altura infinita y la lista
+            // solo llega a construir la primera tarjeta (se veia un solo
+            // cliente). Con una altura real, la franja se estira y se listan
+            // todos.
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Franja de color a la izquierda cuando el cliente tiene un
+                  // credito activo (igual que el resaltado del web).
+                  if (tieneCredito)
+                    Container(
+                      width: 5,
+                      decoration: BoxDecoration(
+                        color: c.azul,
+                        borderRadius: const BorderRadius.horizontal(left: Radius.circular(13)),
+                      ),
                     ),
-                  ),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          cliente.etiqueta.toUpperCase(),
-                          style: TextStyle(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 16,
-                            color: c.texto,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          cliente.numeroDocumento ?? '—',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 14,
-                            color: c.label,
-                          ),
-                        ),
-                        if (direccion != null)
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           Text(
-                            direccion,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 13, color: c.labelTenue),
+                            cliente.etiqueta.toUpperCase(),
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 16,
+                              color: c.texto,
+                            ),
                           ),
-                        const SizedBox(height: 8),
-                        _estadoCredito(credito),
-                      ],
+                          const SizedBox(height: 2),
+                          Text(
+                            cliente.numeroDocumento ?? '—',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14,
+                              color: c.label,
+                            ),
+                          ),
+                          if (direccion != null)
+                            Text(
+                              direccion,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 13, color: c.labelTenue),
+                            ),
+                          const SizedBox(height: 8),
+                          _estadoCredito(credito),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

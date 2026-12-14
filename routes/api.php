@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\AbonoApiController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CatalogoApiController;
 use App\Http\Controllers\Api\V1\ClientesApiController;
+use App\Http\Controllers\Api\V1\ConceptoAbonoApiController;
 use App\Http\Controllers\Api\V1\DashboardApiController;
 use App\Http\Controllers\Api\V1\RutaApiController;
 use App\Http\Controllers\Api\V1\SyncController;
@@ -260,6 +261,12 @@ Route::prefix('v1')->group(function () {
         Route::post('/clientes', [ClientesApiController::class, 'store']);
         Route::put('/clientes/{idCliente}', [ClientesApiController::class, 'update']);
         Route::delete('/clientes/{idCliente}', [ClientesApiController::class, 'destroy']);
+
+        // CRUD de conceptos de abonos sin cliente ni credito (conceptos de caja)
+        Route::get('/conceptos-abonos', [ConceptoAbonoApiController::class, 'index']);
+        Route::post('/conceptos-abonos', [ConceptoAbonoApiController::class, 'store']);
+        Route::put('/conceptos-abonos/{idConcepto}', [ConceptoAbonoApiController::class, 'update']);
+        Route::delete('/conceptos-abonos/{idConcepto}', [ConceptoAbonoApiController::class, 'destroy']);
 
         // Sincronizacion de la cola offline
         Route::post('/sync/push', [SyncController::class, 'push']);

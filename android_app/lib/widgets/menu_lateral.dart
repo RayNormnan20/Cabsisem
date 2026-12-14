@@ -1,18 +1,16 @@
 import 'package:flutter/material.dart';
 
-import '../core/theme/app_theme.dart';
 import '../core/theme/web_colors.dart';
 import '../models/ruta.dart';
 import '../state/app_scope.dart';
 import '../state/app_state.dart';
 import '../screens/abonos_page_screen.dart';
 import '../screens/clientes_screen.dart';
+import '../screens/conceptos_abonos_screen.dart';
 import '../screens/creditos_screen.dart';
 import '../screens/creditos_vencidos_screen.dart';
 import '../screens/yapes_screen.dart';
-import 'boton_modo_oscuro.dart';
 import 'boton_sync.dart';
-import 'chip_ruta.dart';
 import 'dialogo_seleccion_ruta.dart';
 
 /// Menu lateral (drawer) compartido por todas las pantallas.
@@ -98,7 +96,7 @@ class MenuLateral extends StatelessWidget {
                 icono: Icons.inventory_2_outlined,
                 titulo: 'Conceptos de Abonos',
                 activo: activo == 'conceptos',
-                onTap: () => _ir(context, const Proximamente('Conceptos de Abonos')),
+                onTap: () => _ir(context, const ConceptosAbonosScreen()),
               ),
             const SizedBox(height: 8),
             if (_puede(estado, 'Listar Clientes') || _puede(estado, 'Listar Creditos'))
@@ -240,47 +238,6 @@ class MenuLateral extends StatelessWidget {
                 ),
               ],
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Pagina temporal para las secciones que aun no se replican en el movil.
-class Proximamente extends StatelessWidget {
-  const Proximamente(this.titulo, {super.key});
-
-  final String titulo;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(titulo),
-        actions: const [
-          ChipRuta(),
-          SizedBox(width: 4),
-          BotonSync(),
-          BotonModoOscuro(),
-        ],
-      ),
-      drawer: const MenuLateral(),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.construction,
-                size: 56,
-                color: AppColors.of(context).labelTenue,
-              ),
-              const SizedBox(height: 12),
-              Text('$titulo\nDisponible próximamente en la app.',
-                  textAlign: TextAlign.center),
-            ],
           ),
         ),
       ),

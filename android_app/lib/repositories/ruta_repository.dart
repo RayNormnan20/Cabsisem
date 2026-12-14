@@ -52,7 +52,9 @@ class RutaRepository {
         if (cliente != null) {
           lote.insert(
             'clientes',
-            cliente.toDb(),
+            // La ruta la manda el credito: asi el cliente nunca se guarda sin
+            // `id_ruta` (que lo dejaba invisible al filtrar por ruta).
+            {...cliente.toDb(), 'id_ruta': credito.idRuta},
             conflictAlgorithm: ConflictAlgorithm.replace,
           );
         }
@@ -95,7 +97,9 @@ class RutaRepository {
         if (cliente != null) {
           lote.insert(
             'clientes',
-            cliente.toDb(),
+            // La ruta la manda quien descarga: asi el cliente nunca se guarda
+            // sin `id_ruta` (que lo dejaba invisible al filtrar por ruta).
+            {...cliente.toDb(), 'id_ruta': idRuta},
             conflictAlgorithm: ConflictAlgorithm.replace,
           );
         }
@@ -131,11 +135,19 @@ class RutaRepository {
       // hay: es preferible una lista algo desactualizada a una vacia por un
       // fallo puntual de la respuesta.
       if (clientes.isEmpty) return;
-      await txn.delete('clientes', where: 'id_ruta = ?', whereArgs: [idRuta]);
+      // Se reemplaza la lista de la ruta y se limpian ademas los registros
+      // huerfanos (sin `id_ruta`), que quedaban invisibles en el listado.
+      await txn.delete(
+        'clientes',
+        where: 'id_ruta = ? OR id_ruta IS NULL',
+        whereArgs: [idRuta],
+      );
       for (final cliente in clientes) {
         await txn.insert(
           'clientes',
-          cliente.toDb(),
+          // La ruta la manda la descarga, no el cliente: asi ningun registro
+          // queda sin `id_ruta` (que lo hacia desaparecer del listado).
+          {...cliente.toDb(), 'id_ruta': idRuta},
           conflictAlgorithm: ConflictAlgorithm.replace,
         );
       }
