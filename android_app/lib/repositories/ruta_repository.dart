@@ -44,14 +44,18 @@ class RutaRepository {
     final lote = db.batch();
 
     for (final item in creditosJson.whereType<Map>()) {
-      final credito = Credito.fromJson(item);
+      final credito = _creditoSeguro(item);
+      if (credito == null) continue;
       final clienteJson = item['cliente'];
       if (clienteJson is Map) {
-        lote.insert(
-          'clientes',
-          Cliente.fromJson(clienteJson).toDb(),
-          conflictAlgorithm: ConflictAlgorithm.replace,
-        );
+        final cliente = _clienteSeguro(clienteJson);
+        if (cliente != null) {
+          lote.insert(
+            'clientes',
+            cliente.toDb(),
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+        }
       }
       lote.insert(
         'creditos',
@@ -68,24 +72,33 @@ class RutaRepository {
   /// Descarga los creditos activos de la ruta junto con sus clientes.
   ///
   /// Es la "descarga previa" que permite registrar abonos sin conexion.
+  ///
+  /// Importante: aqui NO se borran los clientes de la ruta. El endpoint de
+  /// creditos solo devuelve los que tienen saldo activo, asi que borrar la
+  /// tabla de clientes dejaba la lista reducida a esos pocos. Los clientes que
+  /// vienen embebidos en cada credito solo se insertan/actualizan (replace),
+  /// y la lista completa se baja aparte con [descargarClientes].
   Future<void> descargarCreditos(int idRuta) async {
     final respuesta = await _api.get(Endpoints.creditosDeRuta(idRuta));
     final lista = (respuesta as Map)['data'] as List;
 
     final db = await AppDatabase.instancia;
     final lote = db.batch();
-    lote.delete('clientes', where: 'id_ruta = ?', whereArgs: [idRuta]);
     lote.delete('creditos', where: 'id_ruta = ?', whereArgs: [idRuta]);
 
     for (final item in lista.whereType<Map>()) {
-      final credito = Credito.fromJson(item);
+      final credito = _creditoSeguro(item);
+      if (credito == null) continue;
       final clienteJson = item['cliente'];
       if (clienteJson is Map) {
-        lote.insert(
-          'clientes',
-          Cliente.fromJson(clienteJson).toDb(),
-          conflictAlgorithm: ConflictAlgorithm.replace,
-        );
+        final cliente = _clienteSeguro(clienteJson);
+        if (cliente != null) {
+          lote.insert(
+            'clientes',
+            cliente.toDb(),
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+        }
       }
       lote.insert(
         'creditos',
@@ -98,23 +111,35 @@ class RutaRepository {
   }
 
   /// Descarga todos los clientes de la ruta (seccion Clientes).
+  ///
+  /// Es la unica operacion que reemplaza la lista completa. Se parsea cada
+  /// cliente por separado para que un registro invalido no aborte el lote y
+  /// deje la lista a medias (que era lo que provocaba que solo se viera uno).
   Future<void> descargarClientes(int idRuta) async {
     final respuesta = await _api.get(Endpoints.clientesDeRuta(idRuta));
     final lista = (respuesta as Map)['data'] as List;
 
-    final db = await AppDatabase.instancia;
-    final lote = db.batch();
-    lote.delete('clientes', where: 'id_ruta = ?', whereArgs: [idRuta]);
-
+    final clientes = <Cliente>[];
     for (final item in lista.whereType<Map>()) {
-      lote.insert(
-        'clientes',
-        Cliente.fromJson(item).toDb(),
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
+      final cliente = _clienteSeguro(item);
+      if (cliente != null) clientes.add(cliente);
     }
 
-    await lote.commit(noResult: true);
+    final db = await AppDatabase.instancia;
+    await db.transaction((txn) async {
+      // Si el servidor no devolvio ningun cliente valido se conserva lo que ya
+      // hay: es preferible una lista algo desactualizada a una vacia por un
+      // fallo puntual de la respuesta.
+      if (clientes.isEmpty) return;
+      await txn.delete('clientes', where: 'id_ruta = ?', whereArgs: [idRuta]);
+      for (final cliente in clientes) {
+        await txn.insert(
+          'clientes',
+          cliente.toDb(),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+    });
   }
 
   /// Descarga los "yapes del día" de la ruta (seccion Movimientos).
@@ -255,6 +280,24 @@ class RutaRepository {
 
   static DateTime _soloDia(DateTime fecha) =>
       DateTime(fecha.year, fecha.month, fecha.day);
+
+  /// Parsea un cliente sin dejar que un registro invalido corte la descarga.
+  static Cliente? _clienteSeguro(Map<dynamic, dynamic> json) {
+    try {
+      return Cliente.fromJson(json);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Parsea un credito sin dejar que un registro invalido corte la descarga.
+  static Credito? _creditoSeguro(Map<dynamic, dynamic> json) {
+    try {
+      return Credito.fromJson(json);
+    } catch (_) {
+      return null;
+    }
+  }
 
   Future<Credito?> creditoPorId(int idCredito) async {
     final db = await AppDatabase.instancia;

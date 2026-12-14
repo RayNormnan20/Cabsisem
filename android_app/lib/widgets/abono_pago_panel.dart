@@ -83,6 +83,32 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
     'Abono no Registrado',
   ];
 
+  /// Tipos que exigen un cliente seleccionado (`getMobileTiposRequiereCliente()`
+  /// del web). Sin cliente se muestran deshabilitados; desde "Otros egresos"
+  /// hacia abajo, en cambio, quedan siempre disponibles porque son conceptos
+  /// de caja (no de un credito).
+  static const List<String> _tiposRequiereCliente = [
+    'Yape',
+    'Efectivo',
+    'Abono completar p.',
+    'Abono sin firma Chis',
+    'Abono no Registrado',
+  ];
+
+  /// Conceptos de caja (`getMobileConceptoAbonoTipos()` del web): se registran
+  /// SIN cliente ni credito, como un `ConceptoAbono` suelto.
+  static const List<String> _tiposConceptoCaja = [
+    'Otros egresos',
+    'Otros ingresos',
+    'Abono sobrante cob',
+    'Abono faltante cob',
+    'Sueldo cobrador',
+    'Efectivo CLi. No Regis.',
+    'Entrega caja COBRADOR',
+    'Abono de Descuento',
+    'Entrega E.',
+  ];
+
   late final TextEditingController _monto;
   late final TextEditingController _referencia;
 
@@ -121,6 +147,11 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
   /// Hay cliente elegido pero NO tiene credito activo (por eso sale en rojo en
   /// el selector). Se avisa con la franja naranja, igual que el web.
   bool get _sinCredito => widget.credito.idCliente > 0 && widget.credito.idCredito == 0;
+
+  /// El tipo elegido es un concepto de caja: se registra como `ConceptoAbono`
+  /// suelto aunque no haya cliente ni credito (igual que el web).
+  bool get _esConceptoCaja =>
+      !_esEdicion && _tiposConceptoCaja.contains(_tipoConcepto);
 
   @override
   void initState() {
@@ -383,6 +414,8 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
                   child: _MetodoSheet(
                     opciones: _opcionesMetodo,
                     actual: _tipoConcepto,
+                    requiereCliente: _tiposRequiereCliente,
+                    hayCliente: !_sinCliente,
                     onSeleccionar: (valor) => Navigator.pop(context, valor),
                     onCerrar: () => Navigator.pop(context),
                   ),
@@ -522,6 +555,48 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
   }
 
   Future<void> _guardar() async {
+    final monto = double.tryParse(_monto.text.replaceAll(',', '.')) ?? 0;
+
+    // Conceptos de caja: se registran igual que el web (otro egreso/ingreso,
+    // sueldo, entrega...) aunque no haya cliente ni credito. No dependen de un
+    // saldo, por eso solo se valida el monto.
+    if (_esConceptoCaja) {
+      if (monto <= 0) {
+        setState(() => _error = 'El monto debe ser mayor a 0.');
+        return;
+      }
+
+      setState(() {
+        _guardando = true;
+        _error = null;
+      });
+
+      final estado = AppScope.of(context);
+      final messenger = ScaffoldMessenger.of(context);
+      try {
+        await estado.crearConceptoAbono(DatosConceptoCaja(
+          idRuta: estado.ruta?.idRuta ?? widget.credito.idRuta,
+          tipoConcepto: _tipoConcepto,
+          monto: monto,
+          referencia:
+              _referencia.text.trim().isEmpty ? null : _referencia.text.trim(),
+          fechaConcepto: DateTime.now(),
+        ));
+        if (!mounted) return;
+        widget.onGuardado?.call();
+        messenger.showSnackBar(
+          SnackBar(content: Text('Abono $_tipoConcepto Creado Exitosamente')),
+        );
+      } catch (_) {
+        if (!mounted) return;
+        setState(() {
+          _error = 'No se pudo guardar el abono.';
+          _guardando = false;
+        });
+      }
+      return;
+    }
+
     // Misma validacion que el "crear abono" del web responsive: no se registra
     // sin cliente ni sin credito activo.
     if (_sinCliente) {
@@ -532,7 +607,6 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
       setState(() => _error = 'El cliente no tiene créditos activos');
       return;
     }
-    final monto = double.tryParse(_monto.text.replaceAll(',', '.')) ?? 0;
     if (monto <= 0) {
       setState(() => _error = 'El monto debe ser mayor a 0.');
       return;
@@ -1018,8 +1092,10 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
 
   Widget _botonPagar() {
     // Sin credito activo el boton PAGAR queda deshabilitado (no se puede
-    // registrar un abono), igual que exige la logica del web.
-    final habilitado = !_sinCredito && !_guardando;
+    // registrar un abono), igual que exige la logica del web. Los conceptos de
+    // caja son la excepcion: no dependen de un credito, asi que siguen activos.
+    final bloqueado = _sinCredito && !_esConceptoCaja;
+    final habilitado = !bloqueado && !_guardando;
     return Material(
       borderRadius: BorderRadius.circular(4),
       child: InkWell(
@@ -1029,7 +1105,7 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
           height: 44,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            gradient: _sinCredito
+            gradient: bloqueado
                 ? const LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
@@ -1041,7 +1117,7 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
                     colors: [Color(0xFF1DA1F2), Color(0xFF1696E8)],
                   ),
             border: Border.all(
-              color: _sinCredito ? const Color(0xFF94A3B8) : const Color(0xFF1489D4),
+              color: bloqueado ? const Color(0xFF94A3B8) : const Color(0xFF1489D4),
             ),
             borderRadius: BorderRadius.circular(4),
           ),
@@ -1560,12 +1636,21 @@ class _MetodoSheet extends StatelessWidget {
   const _MetodoSheet({
     required this.opciones,
     required this.actual,
+    required this.requiereCliente,
+    required this.hayCliente,
     required this.onSeleccionar,
     required this.onCerrar,
   });
 
   final List<String> opciones;
   final String actual;
+
+  /// Tipos que no se pueden elegir mientras no haya un cliente seleccionado.
+  final List<String> requiereCliente;
+
+  /// Hay un cliente elegido en el panel.
+  final bool hayCliente;
+
   final ValueChanged<String> onSeleccionar;
   final VoidCallback onCerrar;
 
@@ -1633,25 +1718,39 @@ class _MetodoSheet extends StatelessWidget {
 
   Widget _item(BuildContext context, bool activo, String valor) {
     final c = AppColors.of(context);
+    // Sin cliente, los metodos que dependen de un credito quedan bloqueados
+    // (igual que `is-disabled` en el web); los conceptos de caja de abajo
+    // siguen disponibles.
+    final bloqueado = !hayCliente && requiereCliente.contains(valor);
+    final resaltado = activo && !bloqueado;
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 2),
       child: Material(
-        color: activo ? const Color(0xFFE0F2FE) : c.tarjeta,
+        color: resaltado ? const Color(0xFFE0F2FE) : c.tarjeta,
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
-          onTap: () => onSeleccionar(valor),
+          onTap: bloqueado
+              ? () => ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Selecciona un cliente para usar este método'),
+                    ),
+                  )
+              : () => onSeleccionar(valor),
           child: Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             decoration: BoxDecoration(
-              border: Border.all(color: activo ? _azul : Colors.transparent),
+              border: Border.all(color: resaltado ? _azul : Colors.transparent),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Text(
               valor.toUpperCase(),
               style: TextStyle(
-                color: activo ? c.azulTexto : c.texto,
+                color: bloqueado
+                    ? c.labelTenue
+                    : (resaltado ? c.azulTexto : c.texto),
                 fontSize: 12,
                 fontWeight: FontWeight.w900,
                 letterSpacing: 1.4,

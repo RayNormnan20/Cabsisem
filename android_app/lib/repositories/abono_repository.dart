@@ -54,6 +54,27 @@ class DatosAbono {
   final String? usuarioNombre;
 }
 
+/// Datos para registrar un concepto de caja SIN cliente ni credito.
+///
+/// Son los tipos que el web guarda como `ConceptoAbono` suelto ("Otros
+/// egresos", "Otros ingresos", "Sueldo cobrador", "Entrega E.", etc.). No se
+/// asocian a un abono ni a un credito: solo a la ruta.
+class DatosConceptoCaja {
+  const DatosConceptoCaja({
+    required this.idRuta,
+    required this.tipoConcepto,
+    required this.monto,
+    this.referencia,
+    this.fechaConcepto,
+  });
+
+  final int idRuta;
+  final String tipoConcepto;
+  final double monto;
+  final String? referencia;
+  final DateTime? fechaConcepto;
+}
+
 /// Todo lo relacionado con abonos: descarga, lectura local y CRUD sin conexion.
 class AbonoRepository {
   AbonoRepository(this._api);
@@ -253,7 +274,14 @@ class AbonoRepository {
       'SELECT COUNT(*) AS total FROM abonos WHERE estado_sync IN (?, ?, ?)',
       [EstadoSync.pendiente, EstadoSync.error, EstadoSync.eliminando],
     );
-    return (resultado.first['total'] as num?)?.toInt() ?? 0;
+    // Los conceptos de caja no tienen fila en `abonos`: se cuentan por su
+    // operacion en la cola para que el aviso de pendientes sea exacto.
+    final conceptos = await db.rawQuery(
+      'SELECT COUNT(*) AS total FROM outbox WHERE tipo = ?',
+      [OutboxItem.concepto],
+    );
+    return ((resultado.first['total'] as num?)?.toInt() ?? 0) +
+        ((conceptos.first['total'] as num?)?.toInt() ?? 0);
   }
 
   /// Monto total de abonos pendientes (no devoluciones) de un credito.
@@ -327,6 +355,32 @@ class AbonoRepository {
     });
 
     return abono;
+  }
+
+  /// Registra un concepto de caja sin cliente ni credito ("Otros egresos",
+  /// sueldo, entrega...), igual que el web. No toca ningun credito: solo deja
+  /// la operacion en la cola para que el servidor cree el `ConceptoAbono`.
+  Future<String> crearConceptoOffline(DatosConceptoCaja datos) async {
+    final db = await AppDatabase.instancia;
+    final uuid = _uuid.v4();
+
+    await db.transaction((txn) async {
+      await _encolar(txn, OutboxItem(
+        clave: uuid,
+        tipo: OutboxItem.concepto,
+        payload: jsonEncode({
+          'client_uuid': uuid,
+          'id_ruta': datos.idRuta,
+          'tipo_concepto': datos.tipoConcepto,
+          'referencia': datos.referencia,
+          'monto': datos.monto,
+          'fecha_concepto':
+              (datos.fechaConcepto ?? DateTime.now()).toIso8601String(),
+        }),
+      ));
+    });
+
+    return uuid;
   }
 
   /// Edita un abono. Si aun no se ha sincronizado, se reescribe la operacion

@@ -12,10 +12,14 @@ class OutboxItem {
     this.createdAt,
   });
 
-  /// Tipo de operacion: crear | actualizar | eliminar.
+  /// Tipo de operacion: crear | actualizar | eliminar | concepto.
   static const String crear = 'crear';
   static const String actualizar = 'actualizar';
   static const String eliminar = 'eliminar';
+
+  /// Concepto de caja sin cliente ni credito (el web lo guarda como un
+  /// `ConceptoAbono` suelto): "Otros egresos", "Sueldo cobrador", etc.
+  static const String concepto = 'concepto';
 
   final int? id;
   final String clave;

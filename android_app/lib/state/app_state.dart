@@ -51,7 +51,11 @@ class AppState extends ChangeNotifier {
   /// Version del formato de los datos locales. Se sube cuando la app agrega
   /// campos nuevos (forma de pago y usuario del abono) para forzar una unica
   /// descarga completa que los traiga; el pull incremental no los refresca.
-  static const int _datosVersionActual = 2;
+  ///
+  /// v3: corrige la lista de clientes (antes solo quedaban los que tenian un
+  /// credito activo porque la descarga de creditos borraba la tabla). El salto
+  /// de version fuerza UNA descarga completa que deja la lista bien.
+  static const int _datosVersionActual = 3;
 
   bool iniciando = true;
   bool descargando = false;
@@ -72,6 +76,11 @@ class AppState extends ChangeNotifier {
   bool _resyncPendiente = false;
   bool _resyncReconciliar = false;
   bool _resyncVisible = false;
+
+  // Rutas cuya lista completa de clientes ya se bajo en esta sesion. Evita
+  // repetir la misma descarga en cada arranque, cambio de ruta o recuperacion
+  // de senal (eran consultas redundantes).
+  final Set<int> _clientesAlDia = <int>{};
 
   bool get autenticado => usuario != null;
   bool get enLinea => ConnectivityService.instancia.enLinea;
@@ -190,16 +199,18 @@ class AppState extends ChangeNotifier {
       return;
     }
 
-    // La ruta ya esta en el telefono. Si por lo que sea no tiene la lista de
-    // clientes (seccion Clientes) se baja aparte (lista pequena) sin rehacer
-    // toda la descarga ni el historial de abonos.
-    final clientes = await _rutas.clientesDeRuta(idRuta);
-    if (clientes.isEmpty) {
+    // La ruta ya esta en el telefono. La lista completa de clientes (seccion
+    // Clientes) se baja una sola vez por ruta en la sesion: es pequena y asi
+    // se asegura que aparezcan TODOS los clientes de la ruta, incluidos los que
+    // no tienen credito activo. El control evita repetir la misma consulta en
+    // cada arranque o recuperacion de senal.
+    if (_clientesAlDia.add(idRuta)) {
       try {
         await _rutas.descargarClientes(idRuta);
         _notificar();
       } catch (_) {
-        // Si falla, se continua con la sincronizacion incremental.
+        // Si falla, se reintentara en el proximo intento de sincronizar.
+        _clientesAlDia.remove(idRuta);
       }
     }
 
@@ -233,6 +244,7 @@ class AppState extends ChangeNotifier {
       await prefs.limpiarPulls();
       await prefs.setUltimaDescarga('');
       await prefs.limpiarDashboard();
+      _clientesAlDia.clear();
     }
     await prefs.setUsuarioId(sesion.usuario.id);
 
@@ -392,6 +404,7 @@ class AppState extends ChangeNotifier {
       await _rutas.descargarCreditos(actual.idRuta);
       try {
         await _rutas.descargarClientes(actual.idRuta);
+        _clientesAlDia.add(actual.idRuta);
       } catch (_) {
         // Los clientes no bloquean la descarga previa de creditos/abonos.
       }
@@ -560,6 +573,18 @@ class AppState extends ChangeNotifier {
     unawaited(sincronizar());
   }
 
+  /// Registra un concepto de caja sin cliente ni credito ("Otros egresos",
+  /// "Sueldo cobrador", "Entrega E.", etc.), igual que el panel web.
+  ///
+  /// No se asocia a un credito: queda en la cola y el servidor crea el
+  /// `ConceptoAbono` suelto al sincronizar.
+  Future<void> crearConceptoAbono(DatosConceptoCaja datos) async {
+    await _abonos.crearConceptoOffline(datos);
+    pendientes = await _abonos.contarPendientes();
+    _notificar();
+    unawaited(sincronizar());
+  }
+
   /// Activa o desactiva el segundo recorrido de un credito.
   ///
   /// Igual que el web: el cambio se guarda en el servidor al confirmar. Se
@@ -613,6 +638,7 @@ class AppState extends ChangeNotifier {
     final actual = ruta;
     if (actual == null) return;
     await _rutas.descargarClientes(actual.idRuta);
+    _clientesAlDia.add(actual.idRuta);
     _notificar();
   }
 

@@ -689,7 +689,18 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
     final c = AppColors.of(context);
     final devolucion = abono.esDevolucion;
     final credito = _creditosPorId[abono.idCredito];
-    final cantidad = abono.primerConcepto?.monto ?? abono.montoAbono;
+
+    // Igual que el listado del web: "Cantidad" es el monto total del abono
+    // (monto_abono) y "Detalle"/"Monto" listan TODOS los conceptos del abono,
+    // porque una misma fila puede tener varios metodos de pago.
+    final detalle = abono.conceptos.isEmpty
+        ? '—'
+        : abono.conceptos.map((concepto) => concepto.tipoConcepto).join(' | ');
+    final montos = abono.conceptos.isEmpty
+        ? Moneda.formatear(abono.montoAbono)
+        : abono.conceptos
+            .map((concepto) => Moneda.formatear(concepto.monto))
+            .join(' | ');
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -731,7 +742,7 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
                   children: [
                     _campo(context, 'FECHA', Fechas.fechaHora(abono.fechaPago?.toIso8601String())),
                     _campo(context, 'FORMA DE PAGO', _formaPago(credito)),
-                    _campo(context, 'DETALLE', abono.metodoPago),
+                    _campo(context, 'DETALLE', detalle),
                   ],
                 ),
               ),
@@ -741,8 +752,8 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _campo(context, 'USUARIO', _usuarioDeAbono(abono)),
-                    _campo(context, 'CANTIDAD', Moneda.formatear(cantidad)),
-                    _campo(context, 'MONTO', Moneda.formatear(abono.montoAbono)),
+                    _campo(context, 'CANTIDAD', Moneda.formatear(abono.montoAbono)),
+                    _campo(context, 'MONTO', montos),
                   ],
                 ),
               ),

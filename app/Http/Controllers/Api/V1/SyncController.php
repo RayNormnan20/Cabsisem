@@ -5,9 +5,12 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Api\V1\Concerns\ProcesaOperacionesAbono;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\AbonoResource;
+use App\Http\Resources\Api\V1\ConceptoAbonoResource;
 use App\Http\Resources\Api\V1\CreditoResource;
 use App\Models\Abonos;
+use App\Models\ConceptoAbono;
 use App\Models\Creditos;
+use App\Models\Ruta;
 use App\Services\AbonoService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -19,6 +22,24 @@ class SyncController extends Controller
     use ProcesaOperacionesAbono;
 
     /**
+     * Tipos de concepto que se registran SIN cliente ni credito (conceptos de
+     * caja). Coinciden con `getMobileConceptoAbonoTipos()` del panel web.
+     *
+     * @var array<int, string>
+     */
+    private const TIPOS_CONCEPTO_SUELTO = [
+        'Otros egresos',
+        'Otros ingresos',
+        'Abono sobrante cob',
+        'Abono faltante cob',
+        'Sueldo cobrador',
+        'Efectivo CLi. No Regis.',
+        'Entrega caja COBRADOR',
+        'Abono de Descuento',
+        'Entrega E.',
+    ];
+
+    /**
      * Recibe la cola de operaciones que el dispositivo genero sin conexion
      * y las aplica en orden. Cada operacion se procesa de forma independiente
      * para que un error no descarte el resto.
@@ -27,7 +48,7 @@ class SyncController extends Controller
     {
         $data = $request->validate([
             'operaciones' => ['required', 'array', 'min:1'],
-            'operaciones.*.tipo' => ['required', 'in:crear,actualizar,eliminar'],
+            'operaciones.*.tipo' => ['required', 'in:crear,actualizar,eliminar,concepto'],
             'operaciones.*.data' => ['required', 'array'],
         ]);
 
@@ -180,8 +201,77 @@ class SyncController extends Controller
                 $this->ejecutarEliminar($user, (int) ($datos['id_abono'] ?? 0), $service);
 
                 return null;
+
+            case 'concepto':
+                $concepto = $this->ejecutarCrearConcepto($user, $datos);
+
+                return (new ConceptoAbonoResource($concepto))->resolve();
         }
 
         return null;
+    }
+
+    /**
+     * Registra un concepto de caja SIN cliente ni credito.
+     *
+     * Son los tipos que el web crea desde `submitMobileConceptoAbono()`
+     * ("Otros egresos", "Sueldo cobrador", "Entrega E.", etc.): se guarda un
+     * [ConceptoAbono] suelto (`id_abono` nulo) asociado a la ruta, sin tocar
+     * ningun credito. Asi el dispositivo puede registrar esos movimientos sin
+     * un cliente seleccionado, igual que el panel web.
+     *
+     * @param  \App\Models\User  $user
+     * @param  array<string, mixed>  $datos
+     */
+    private function ejecutarCrearConcepto($user, array $datos): ConceptoAbono
+    {
+        $tipo = (string) ($datos['tipo_concepto'] ?? '');
+
+        if (! in_array($tipo, self::TIPOS_CONCEPTO_SUELTO, true)) {
+            throw ValidationException::withMessages([
+                'tipo_concepto' => 'El tipo de concepto no se puede registrar sin cliente.',
+            ]);
+        }
+
+        $monto = (float) ($datos['monto'] ?? 0);
+
+        if ($monto <= 0) {
+            throw ValidationException::withMessages([
+                'monto' => 'El monto debe ser mayor a 0.',
+            ]);
+        }
+
+        $idRuta = (int) ($datos['id_ruta'] ?? 0);
+
+        if ($idRuta <= 0 || ! $user->rutas()->where('ruta.id_ruta', $idRuta)->exists()) {
+            throw ValidationException::withMessages([
+                'id_ruta' => 'La ruta indicada no es valida para este usuario.',
+            ]);
+        }
+
+        $ruta = Ruta::find($idRuta);
+
+        if ($ruta && $ruta->estaCerradaParaRegistrar()) {
+            throw ValidationException::withMessages([
+                'id_ruta' => 'La ruta esta cerrada. No se pueden registrar abonos en este horario.',
+            ]);
+        }
+
+        // Igual que el web: si llega una fecha se le pone la hora actual; si no,
+        // se usa el momento del registro.
+        $fecha = $datos['fecha_concepto'] ?? null;
+        $fechaConcepto = ($fecha !== null && $fecha !== '')
+            ? Carbon::parse($fecha)->setTimeFrom(now())
+            : now();
+
+        return ConceptoAbono::create([
+            'id_usuario' => $user->id,
+            'id_ruta' => $idRuta,
+            'tipo_concepto' => $tipo,
+            'referencia' => (string) ($datos['referencia'] ?? ''),
+            'fecha_concepto' => $fechaConcepto,
+            'monto' => number_format($monto, 2, '.', ''),
+            'id_caja' => 1,
+        ]);
     }
 }
