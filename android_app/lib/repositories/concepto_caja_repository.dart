@@ -66,13 +66,15 @@ class ConceptoCajaRepository {
     final db = await AppDatabase.instancia;
     await db.transaction((txn) async {
       await txn.delete('conceptos_caja', where: 'id_ruta = ?', whereArgs: [idRuta]);
+      final lote = txn.batch();
       for (final concepto in conceptos) {
-        await txn.insert(
+        lote.insert(
           'conceptos_caja',
           {...concepto.toDb(), 'id_ruta': idRuta},
           conflictAlgorithm: ConflictAlgorithm.replace,
         );
       }
+      await lote.commit(noResult: true);
     });
 
     return conceptos;

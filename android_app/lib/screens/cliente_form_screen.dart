@@ -204,7 +204,7 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
                     child: DropdownButtonFormField<int>(
                       initialValue: _idTipoDocumento,
                       isDense: true,
-                      decoration: const InputDecoration(labelText: 'Tipo', isDense: true),
+                      decoration: const InputDecoration(labelText: '*Tipo', isDense: true),
                       items: [
                         for (final tipo in tipos)
                           DropdownMenuItem<int>(
@@ -251,8 +251,10 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
               TextFormField(
                 controller: _celular,
                 keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(labelText: '*Celular', isDense: true),
-                validator: (v) => (v == null || v.trim().isEmpty) ? 'Ingresa el celular' : null,
+                // Igual que el formulario web: el celular es opcional (solo
+                // Tipo de documento, Documento, Nombre, Apellido y Direccion
+                // son obligatorios).
+                decoration: const InputDecoration(labelText: 'Celular', isDense: true),
               ),
               TextFormField(
                 controller: _direccion,

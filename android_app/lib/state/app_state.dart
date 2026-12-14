@@ -63,7 +63,7 @@ class AppState extends ChangeNotifier {
   /// vuelve a bajar TODOS los clientes de la ruta (repara equipos que quedaron
   /// con la lista reducida) y (2) llena la tabla local `conceptos_caja` que se
   /// acaba de crear.
-  static const int _datosVersionActual = 4;
+  static const int _datosVersionActual = 5;
 
   bool iniciando = true;
   bool descargando = false;
@@ -85,6 +85,10 @@ class AppState extends ChangeNotifier {
   bool _resyncReconciliar = false;
   bool _resyncVisible = false;
 
+  // Evita que se solapen dos descargas completas (incluida la fase pesada del
+  // historial de abonos, que corre en segundo plano).
+  bool _descargaEnCurso = false;
+
   // Rutas cuya lista completa de clientes ya se bajo en esta sesion. Evita
   // repetir la misma descarga en cada arranque, cambio de ruta o recuperacion
   // de senal (eran consultas redundantes).
@@ -103,6 +107,10 @@ class AppState extends ChangeNotifier {
 
   Future<void> iniciar() async {
     prefs = await Preferences.crear();
+    // Cada usuario tiene su propia base local: se abre la del ultimo usuario
+    // que uso el equipo para arrancar al instante con sus datos, sin volver a
+    // descargar lo que ya tenia.
+    await AppDatabase.abrirPara(prefs.usuarioId ?? 0);
     api = ApiClient();
     _auth = AuthRepository(api);
     _rutas = RutaRepository(api);
@@ -259,19 +267,14 @@ class AppState extends ChangeNotifier {
   Future<void> login({required String login, required String password}) async {
     final sesion = await _auth.login(login: login, password: password);
 
-    // Si entra un usuario distinto al ultimo que uso el equipo, se limpia la
-    // base local para no mezclar informacion. Si es el mismo, se conserva y
-    // la app arranca al instante con lo ya descargado.
-    final anteriorId = prefs.usuarioId;
-    if (anteriorId != sesion.usuario.id) {
-      await AppDatabase.vaciar();
-      await prefs.limpiarPulls();
-      await prefs.setUltimaDescarga('');
-      await prefs.limpiarDashboard();
-      _clientesAlDia.clear();
-      _conceptosAlDia.clear();
-    }
+    // Cada usuario tiene sus propios datos y preferencias en el celular: al
+    // entrar otro usuario NO se borra nada. Solo se cambia a su base local y a
+    // sus claves; si ya habia entrado antes, la app arranca al instante con lo
+    // ya descargado (sin volver a bajar la ruta entera).
     await prefs.setUsuarioId(sesion.usuario.id);
+    await AppDatabase.abrirPara(sesion.usuario.id);
+    _clientesAlDia.clear();
+    _conceptosAlDia.clear();
 
     usuario = sesion.usuario;
     rutas = sesion.rutas;
@@ -408,61 +411,126 @@ class AppState extends ChangeNotifier {
     _notificar();
   }
 
-  /// Descarga previa: catalogos, creditos de la ruta y su historial de abonos.
-  /// Es lo que permite trabajar despues sin senal.
+  /// Descarga previa: catalogos, creditos de la ruta, clientes y su historial
+  /// de abonos. Es lo que permite trabajar despues sin senal.
   ///
-  /// Solo se ejecuta la primera vez que la ruta llega al dispositivo o cuando
-  /// el usuario la pide a proposito; los cambios posteriores se traen con la
-  /// sincronizacion incremental.
+  /// Se hace en DOS FASES para que la app sea usable lo antes posible (al
+  /// cambiar de usuario la base local se vacia y la descarga vuelve a correr):
+  ///
+  ///  1. Lo ligero (catalogos, rutas, creditos y clientes). Con esto el
+  ///     selector de clientes y los listados ya funcionan.
+  ///  2. El historial de abonos (pesado, miles de filas paginadas) en segundo
+  ///     plano, sin dejar la app "colgada" mientras tanto.
   Future<void> descargar() async {
     final actual = ruta;
-    if (actual == null || descargando) return;
+    if (actual == null || _descargaEnCurso) return;
 
+    _descargaEnCurso = true;
     descargando = true;
     _mostrarAviso(null);
     _notificar();
 
-    try {
-      await _catalogos.descargar();
-      catalogo = _catalogos.local();
-      rutas = await _rutas.descargarRutas();
-      await _rutas.descargarCreditos(actual.idRuta);
+    var baseOk = true;
+    ApiException? errorCritico;
+
+    // ---- Fase 1 (rapida): lo esencial para poder trabajar ya ----
+    // Estas consultas son independientes entre si: se lanzan TODAS a la vez
+    // para que la app quede usable en el tiempo de la mas lenta, en lugar de
+    // sumar una espera de red detras de otra (catalogos + rutas + creditos +
+    // clientes + yapes + conceptos). Las tres primeras son criticas: si fallan
+    // no se pasa al historial de abonos. Las demas se reintentan con la
+    // sincronizacion incremental.
+    Future<void> intentar(Future<void> Function() tarea, {bool critico = false}) async {
       try {
+        await tarea();
+      } on ApiException catch (error) {
+        if (critico) errorCritico ??= error;
+      } catch (_) {
+        // Sin conexion se conserva lo descargado previamente.
+      }
+    }
+
+    await Future.wait<void>([
+      intentar(critico: true, () async {
+        await _catalogos.descargar();
+        catalogo = _catalogos.local();
+      }),
+      intentar(critico: true, () async {
+        rutas = await _rutas.descargarRutas();
+      }),
+      intentar(critico: true, () async {
+        await _rutas.descargarCreditos(actual.idRuta);
+      }),
+      intentar(() async {
         await _rutas.descargarClientes(actual.idRuta);
         _clientesAlDia.add(actual.idRuta);
-      } catch (_) {
-        // Si falla la descarga de clientes no se aborta el resto de la ruta.
-      }
-      try {
+      }),
+      intentar(() async {
         await _rutas.descargarYapes(actual.idRuta);
-      } catch (_) {
-        // Los yapes no son criticos para el resto de la descarga.
-      }
-      try {
+      }),
+      intentar(() async {
         await _conceptosCaja.descargarDeRuta(actual.idRuta);
         _conceptosAlDia.add(actual.idRuta);
-      } catch (_) {
-        // Los conceptos de caja se reintentan con la sincronizacion incremental.
+      }),
+    ]);
+
+    if (errorCritico != null) {
+      baseOk = false;
+      if (errorCritico!.noAutorizado) {
+        descargando = false;
+        _descargaEnCurso = false;
+        await _sesionExpirada();
+        return;
       }
-      final serverTime = await _abonos.descargarDeRuta(actual.idRuta);
-      final ahora = DateTime.now().toIso8601String();
-      await prefs.setUltimaDescarga(ahora);
-      // La marca del pull incremental se toma de la hora del SERVIDOR (no del
-      // telefono): con el reloj del equipo desfasado se saltarian abonos.
-      if (serverTime != null && serverTime.isNotEmpty) {
-        await prefs.setUltimoPullDeRuta(actual.idRuta, serverTime);
-      }
-      await _reaplicarSaldoPendiente(actual.idRuta);
-      // La descarga completa ya trae los campos del formato actual.
-      await prefs.setDatosVersion(_datosVersionActual);
-    } on ApiException catch (error) {
-      _mostrarAviso(error.message);
-    } catch (_) {
-      // Sin conexion se conserva lo descargado previamente.
-    } finally {
-      descargando = false;
-      pendientes = await _abonos.contarPendientes();
+      _mostrarAviso(errorCritico!.message);
+    }
+
+    // Fase 1 terminada: se quita la barra de progreso y las pantallas recargan
+    // del almacen local. Ya se ven clientes y creditos (la app es usable)
+    // aunque el historial de abonos siga bajando.
+    descargando = false;
+    _notificar();
+
+    if (baseOk) {
+      // ---- Fase 2 (pesada): historial de abonos, en segundo plano ----
+      // Se marca como "sincronizacion" para que al terminar las pantallas
+      // vuelvan a recargar y muestren el historial completo.
+      sincronizando = true;
       _notificar();
+      try {
+        final serverTime = await _abonos.descargarDeRuta(actual.idRuta);
+        await prefs.setUltimaDescarga(DateTime.now().toIso8601String());
+        // La marca del pull incremental se toma de la hora del SERVIDOR (no del
+        // telefono): con el reloj del equipo desfasado se saltarian abonos.
+        if (serverTime != null && serverTime.isNotEmpty) {
+          await prefs.setUltimoPullDeRuta(actual.idRuta, serverTime);
+        }
+        await _reaplicarSaldoPendiente(actual.idRuta);
+        // La descarga completa ya trae los campos del formato actual.
+        await prefs.setDatosVersion(_datosVersionActual);
+      } on ApiException catch (error) {
+        if (error.noAutorizado) {
+          await _sesionExpirada();
+        } else {
+          _mostrarAviso(error.message);
+        }
+      } catch (_) {
+        // Sin conexion se conserva lo descargado previamente.
+      } finally {
+        sincronizando = false;
+        _notificar();
+      }
+    }
+
+    _descargaEnCurso = false;
+    pendientes = await _abonos.contarPendientes();
+    _notificar();
+
+    // La descarga completa no empuja la cola local: se hace una pasada rapida
+    // (incremental) para subir lo pendiente. Solo si ya hay marca de pull, para
+    // no disparar otro historial completo si la fase 2 no llego a terminar.
+    if (prefs.ultimoPullDeRuta(actual.idRuta) != null) {
+      unawaited(sincronizar(silencioso: true));
     }
   }
 
@@ -487,6 +555,16 @@ class AppState extends ChangeNotifier {
     bool reconciliar = false,
   }) async {
     if (!autenticado) return;
+
+    // Hay una descarga completa en curso (incluida su fase pesada del
+    // historial de abonos): no se solapa otra pasada. Se deja apuntada para
+    // repetirla al terminar, asi lo pedido a mano no se pierde.
+    if (_descargaEnCurso) {
+      _resyncPendiente = true;
+      _resyncReconciliar = _resyncReconciliar || reconciliar;
+      if (!silencioso) _resyncVisible = true;
+      return;
+    }
 
     // Ya hay una sincronizacion en curso: no se solapan dos pasadas. Se
     // recuerda la peticion para repetirla al terminar, asi al registrar varios

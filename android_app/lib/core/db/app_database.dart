@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
@@ -5,21 +7,64 @@ import 'package:sqflite/sqflite.dart';
 ///
 /// Es la fuente de verdad mientras el dispositivo trabaja sin senal: la app
 /// lee y escribe aqui, y luego [SyncService] reconcilia con el servidor.
+///
+/// Hay UNA base por usuario (`cabsisem_<id>.db`). Asi, al cambiar de usuario
+/// en el mismo celular no se borra nada: cada uno conserva sus datos y solo
+/// descarga los suyos la primera vez; las siguientes entra al instante.
 class AppDatabase {
   AppDatabase._();
 
-  static Database? _db;
+  static const int _version = 10;
+
+  /// Bases abiertas por usuario activo (se reutilizan entre cambios).
+  static final Map<int, Database> _bases = {};
+
+  /// Usuario cuyos datos se estan leyendo/escribiendo ahora mismo.
+  static int _usuarioActivo = 0;
+
+  static String _nombre(int usuarioId) => 'cabsisem_$usuarioId.db';
+
+  /// Fija el usuario activo y abre (o crea) su base local.
+  ///
+  /// No borra nada: cada usuario conserva lo ya descargado. Si existe la base
+  /// unica de versiones anteriores se reutiliza para no perder los datos.
+  static Future<void> abrirPara(int usuarioId) async {
+    _usuarioActivo = usuarioId;
+    await _reutilizarBaseAntigua(usuarioId);
+    await instancia;
+  }
+
+  /// Renombra la base unica de versiones anteriores a la del usuario que la
+  /// estaba usando, para conservar lo ya descargado al actualizar la app.
+  static Future<void> _reutilizarBaseAntigua(int usuarioId) async {
+    if (usuarioId <= 0) return;
+    final dir = await getDatabasesPath();
+    final destino = File(p.join(dir, _nombre(usuarioId)));
+    if (await destino.exists()) return;
+    final antigua = File(p.join(dir, 'cabsisem.db'));
+    if (!await antigua.exists()) return;
+    await antigua.rename(destino.path);
+    for (final sufijo in const ['-journal', '-wal', '-shm']) {
+      final archivo = File(p.join(dir, 'cabsisem.db$sufijo'));
+      if (await archivo.exists()) {
+        await archivo.rename('${destino.path}$sufijo');
+      }
+    }
+  }
 
   static Future<Database> get instancia async {
-    if (_db != null) return _db!;
-    final ruta = p.join(await getDatabasesPath(), 'cabsisem.db');
-    _db = await openDatabase(
+    final usuarioId = _usuarioActivo;
+    final abierta = _bases[usuarioId];
+    if (abierta != null) return abierta;
+    final ruta = p.join(await getDatabasesPath(), _nombre(usuarioId));
+    final db = await openDatabase(
       ruta,
-      version: 8,
+      version: _version,
       onCreate: _crearEsquema,
       onUpgrade: _migrar,
     );
-    return _db!;
+    _bases[usuarioId] = db;
+    return db;
   }
 
   static Future<void> _migrar(Database db, int anterior, int nueva) async {
@@ -100,6 +145,24 @@ class AppDatabase {
         )
       ''');
       await db.execute('CREATE INDEX idx_conceptos_caja_ruta ON conceptos_caja (id_ruta)');
+    }
+
+    // v9: indice por `id_abono`. La descarga compara los abonos del servidor
+    // contra los locales por `id_abono`; sin indice cada busqueda recorria toda
+    // la tabla y hacia muy lenta la primera sincronizacion.
+    if (anterior < 9) {
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_abonos_id_abono ON abonos (id_abono)',
+      );
+    }
+
+    // v10: `client_uuid` en "Conceptos de Abonos". Los conceptos de caja creados
+    // sin senal se guardan al instante en local con un id temporal; al
+    // confirmarse el push se reemplazan por el id real del servidor usando este
+    // uuid. Sin esta columna el concepto recien creado no aparecia en el
+    // listado hasta volver a descargar la ruta entera.
+    if (anterior < 10) {
+      await db.execute('ALTER TABLE conceptos_caja ADD COLUMN client_uuid TEXT');
     }
   }
 
@@ -214,6 +277,7 @@ class AppDatabase {
     await db.execute('''
       CREATE TABLE conceptos_caja (
         id_concepto_abono INTEGER PRIMARY KEY,
+        client_uuid TEXT,
         id_ruta INTEGER,
         id_usuario INTEGER,
         usuario_nombre TEXT,
@@ -249,23 +313,11 @@ class AppDatabase {
     await db.execute('CREATE INDEX idx_abonos_ruta ON abonos (id_ruta, fecha_pago)');
     await db.execute('CREATE INDEX idx_abonos_credito ON abonos (id_credito)');
     await db.execute('CREATE INDEX idx_abonos_estado ON abonos (estado_sync)');
+    await db.execute('CREATE INDEX idx_abonos_id_abono ON abonos (id_abono)');
     await db.execute('CREATE INDEX idx_creditos_ruta ON creditos (id_ruta)');
     await db.execute('CREATE INDEX idx_clientes_ruta ON clientes (id_ruta)');
     await db.execute('CREATE INDEX idx_yapes_ruta ON yape_clientes (id_ruta)');
     await db.execute('CREATE INDEX idx_conceptos_caja_ruta ON conceptos_caja (id_ruta)');
     await db.execute('CREATE INDEX idx_outbox_clave ON outbox (clave)');
-  }
-
-  /// Elimina todos los datos locales (se usa al cerrar sesion).
-  static Future<void> vaciar() async {
-    final db = await instancia;
-    await db.delete('abonos');
-    await db.delete('creditos');
-    await db.delete('yape_clientes');
-    await db.delete('conceptos_caja');
-    await db.delete('clientes');
-    await db.delete('rutas');
-    await db.delete('outbox');
-    await db.delete('app_meta');
   }
 }

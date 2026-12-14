@@ -10,6 +10,7 @@ import '../core/network/api_client.dart';
 import '../core/utils/formatters.dart';
 import '../models/abono.dart';
 import '../models/concepto_abono.dart';
+import '../models/concepto_caja.dart';
 import '../models/outbox_item.dart';
 
 /// Datos de entrada para registrar/editar un abono desde el telefono.
@@ -66,6 +67,8 @@ class DatosConceptoCaja {
     required this.monto,
     this.referencia,
     this.fechaConcepto,
+    this.idUsuario,
+    this.usuarioNombre,
   });
 
   final int idRuta;
@@ -73,6 +76,11 @@ class DatosConceptoCaja {
   final double monto;
   final String? referencia;
   final DateTime? fechaConcepto;
+  final int? idUsuario;
+
+  /// Nombre del usuario de la sesion: se guarda en el concepto local para que
+  /// el listado lo muestre al instante, sin esperar a sincronizar.
+  final String? usuarioNombre;
 }
 
 /// Todo lo relacionado con abonos: descarga, lectura local y CRUD sin conexion.
@@ -99,42 +107,66 @@ class AbonoRepository {
   /// Devuelve la hora del servidor de la ultima pagina, para fijar desde ahi
   /// el siguiente pull incremental.
   Future<String?> descargarDeRuta(int idRuta, {String? since}) async {
-    final abonos = <Abono>[];
-    var pagina = 1;
-    var ultimaPagina = 1;
-    String? serverTime;
+    final primera = await _paginaAbonos(idRuta, 1, since: since);
+    final abonos = <Abono>[...primera.abonos];
+    final ultimaPagina = primera.ultimaPagina;
+    final serverTime = primera.serverTime;
 
-    do {
-      final respuesta = await _api.get(
-        Endpoints.abonosDeRuta(idRuta),
-        query: {
-          if (since != null && since.isNotEmpty) 'since': since,
-          'page': pagina,
-          'per_page': _abonosPorPagina,
-        },
-      );
-
-      final mapa = respuesta as Map;
-      final lista = mapa['data'] as List? ?? const [];
-      abonos.addAll(lista.whereType<Map>().map(Abono.desdeApi));
-
-      serverTime = mapa['generado_en'] as String? ?? serverTime;
-      ultimaPagina = (mapa['last_page'] as num?)?.toInt() ?? 1;
-      pagina++;
-    } while (pagina <= ultimaPagina);
+    // El historial llega paginado (tope 1000 por pagina): con ~28.000 abonos
+    // son ~28 peticiones. Se piden VARIAS paginas a la vez en lugar de una
+    // detras de otra: encadenar la espera de la red era lo que hacia que la
+    // primera sincronizacion tardara decenas de segundos.
+    const enParalelo = 5;
+    for (var inicio = 2; inicio <= ultimaPagina; inicio += enParalelo) {
+      final fin = math.min(inicio + enParalelo - 1, ultimaPagina);
+      final pedidos = <Future<_PaginaAbonos>>[];
+      for (var pagina = inicio; pagina <= fin; pagina++) {
+        pedidos.add(_paginaAbonos(idRuta, pagina, since: since));
+      }
+      for (final resultado in await Future.wait(pedidos)) {
+        abonos.addAll(resultado.abonos);
+      }
+    }
 
     final db = await AppDatabase.instancia;
     await db.transaction((txn) async {
-      for (final abono in abonos) {
-        await _upsert(txn, abono);
-      }
-      if (since == null) {
-        final ids = abonos.map((e) => e.idAbono).whereType<int>().toList();
-        await _limpiarAusentes(txn, idRuta, ids);
-      }
+      await _aplicarLote(
+        txn,
+        idRuta,
+        abonos,
+        // Sin `since` es un historico completo: se pueden borrar los abonos
+        // que ya no existen en el servidor.
+        idsVigentes: since == null
+            ? abonos.map((e) => e.idAbono).whereType<int>().toList()
+            : null,
+      );
     });
 
     return serverTime;
+  }
+
+  /// Pide una pagina del historial de abonos de la ruta.
+  Future<_PaginaAbonos> _paginaAbonos(
+    int idRuta,
+    int pagina, {
+    String? since,
+  }) async {
+    final respuesta = await _api.get(
+      Endpoints.abonosDeRuta(idRuta),
+      query: {
+        if (since != null && since.isNotEmpty) 'since': since,
+        'page': pagina,
+        'per_page': _abonosPorPagina,
+      },
+    );
+
+    final mapa = respuesta as Map;
+    final lista = mapa['data'] as List? ?? const [];
+    return _PaginaAbonos(
+      abonos: lista.whereType<Map>().map(Abono.desdeApi).toList(),
+      serverTime: mapa['generado_en'] as String?,
+      ultimaPagina: (mapa['last_page'] as num?)?.toInt() ?? 1,
+    );
   }
 
   /// Guarda los abonos llegados por la sincronizacion y borra los que ya no
@@ -156,75 +188,150 @@ class AbonoRepository {
     final db = await AppDatabase.instancia;
     var nuevos = 0;
     await db.transaction((txn) async {
-      for (final abono in abonos) {
-        if (await _upsert(txn, abono)) nuevos++;
-      }
-      if (idsVigentes != null) await _limpiarAusentes(txn, idRuta, idsVigentes);
+      nuevos = await _aplicarLote(txn, idRuta, abonos, idsVigentes: idsVigentes);
     });
     return nuevos;
   }
 
-  Future<void> _limpiarAusentes(
+  /// Aplica en un solo lote los abonos descargados del servidor.
+  ///
+  /// Antes se consultaba la base por CADA abono (dos `SELECT` mas un
+  /// `INSERT`/`UPDATE`), lo que con miles de abonos volvia la primera
+  /// sincronizacion lentisima; ademas, la busqueda por `id_abono` no tenia
+  /// indice y hacia un recorrido completo de la tabla (coste cuadratico).
+  /// Ahora se averigua de una vez que abonos del lote ya existen y todo se
+  /// guarda con un unico `batch`.
+  ///
+  /// [idsVigentes] es la lista de ids que SI existen ahora en el servidor: los
+  /// abonos locales que no esten en ella (y no sean pendientes) se borran. Si
+  /// viene `null` no se borra nada.
+  Future<int> _aplicarLote(
     DatabaseExecutor txn,
     int idRuta,
-    List<int> ids,
-  ) async {
-    final base = 'id_ruta = ? AND estado_sync = ? AND id_abono IS NOT NULL';
+    List<Abono> abonos, {
+    List<int>? idsVigentes,
+  }) async {
+    final existentes = await _existentesDeLote(txn, abonos);
+    final estadoPorClave = existentes.$1;
+    final clavePorIdAbono = existentes.$2;
 
-    if (ids.isEmpty) {
-      await txn.delete('abonos', where: base, whereArgs: [idRuta, EstadoSync.sincronizado]);
-      return;
-    }
-
-    final marcadores = List.filled(ids.length, '?').join(',');
-    await txn.delete(
-      'abonos',
-      where: '$base AND id_abono NOT IN ($marcadores)',
-      whereArgs: [idRuta, EstadoSync.sincronizado, ...ids],
-    );
-  }
-
-  /// Inserta o actualiza un abono respetando el estado local pendiente.
-  ///
-  /// Devuelve `true` cuando era un abono nuevo (no existia en el telefono).
-  Future<bool> _upsert(DatabaseExecutor txn, Abono abono) async {
-    Map<String, Object?>? existente;
-
-    final porClave = await txn.query(
-      'abonos',
-      columns: ['clave', 'estado_sync'],
-      where: 'clave = ?',
-      whereArgs: [abono.clave],
-      limit: 1,
-    );
-    if (porClave.isNotEmpty) {
-      existente = porClave.first;
-    } else if (abono.idAbono != null) {
-      final porId = await txn.query(
-        'abonos',
-        columns: ['clave', 'estado_sync'],
-        where: 'id_abono = ?',
-        whereArgs: [abono.idAbono],
-        limit: 1,
+    // Si hay que borrar los ausentes, sus ids se dejan en una tabla temporal
+    // para no armar un `NOT IN (...)` con miles de valores (SQLite limita el
+    // numero de parametros).
+    if (idsVigentes != null) {
+      await txn.execute(
+        'CREATE TEMP TABLE IF NOT EXISTS tmp_abonos_vigentes (id INTEGER PRIMARY KEY)',
       );
-      if (porId.isNotEmpty) existente = porId.first;
+      await txn.delete('tmp_abonos_vigentes');
+      final temporal = txn.batch();
+      for (final id in idsVigentes) {
+        temporal.insert(
+          'tmp_abonos_vigentes',
+          {'id': id},
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+      await temporal.commit(noResult: true);
     }
 
-    if (existente != null) {
-      // Nunca resucitar un abono que el usuario elimino en el telefono.
-      if (existente['estado_sync'] == EstadoSync.eliminando) return false;
+    final lote = txn.batch();
+    var nuevos = 0;
+    for (final abono in abonos) {
+      final claveExistente = estadoPorClave.containsKey(abono.clave)
+          ? abono.clave
+          : (abono.idAbono != null ? clavePorIdAbono[abono.idAbono] : null);
 
-      await txn.update(
+      if (claveExistente == null) {
+        lote.insert(
+          'abonos',
+          abono.aDb(),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+        nuevos++;
+        continue;
+      }
+
+      // Nunca resucitar un abono que el usuario elimino en el telefono.
+      if (estadoPorClave[claveExistente] == EstadoSync.eliminando) continue;
+
+      lote.update(
         'abonos',
         abono.aDb(),
         where: 'clave = ?',
-        whereArgs: [existente['clave']],
+        whereArgs: [claveExistente],
       );
-      return false;
     }
 
-    await txn.insert('abonos', abono.aDb(), conflictAlgorithm: ConflictAlgorithm.replace);
-    return true;
+    if (idsVigentes != null) {
+      lote.delete(
+        'abonos',
+        where: 'id_ruta = ? AND estado_sync = ? AND id_abono IS NOT NULL '
+            'AND id_abono NOT IN (SELECT id FROM tmp_abonos_vigentes)',
+        whereArgs: [idRuta, EstadoSync.sincronizado],
+      );
+    }
+
+    await lote.commit(noResult: true);
+    return nuevos;
+  }
+
+  /// Averigua, en pocas consultas, que abonos del lote ya existen en local.
+  ///
+  /// Devuelve (clave -> estado_sync, id_abono -> clave). Se consulta por
+  /// trozos de claves e ids para respetar el limite de parametros de SQLite.
+  Future<(Map<String, String>, Map<int, String>)> _existentesDeLote(
+    DatabaseExecutor txn,
+    List<Abono> abonos,
+  ) async {
+    final estadoPorClave = <String, String>{};
+    final clavePorIdAbono = <int, String>{};
+    if (abonos.isEmpty) return (estadoPorClave, clavePorIdAbono);
+
+    const trozo = 400;
+    final claves = abonos.map((e) => e.clave).toSet().toList();
+    final ids = abonos.map((e) => e.idAbono).whereType<int>().toSet().toList();
+
+    for (var i = 0; i < claves.length; i += trozo) {
+      final parte = claves.sublist(i, math.min(i + trozo, claves.length));
+      final marcas = List.filled(parte.length, '?').join(',');
+      final filas = await txn.query(
+        'abonos',
+        columns: ['clave', 'id_abono', 'estado_sync'],
+        where: 'clave IN ($marcas)',
+        whereArgs: parte,
+      );
+      _absorberExistentes(filas, estadoPorClave, clavePorIdAbono);
+    }
+
+    for (var i = 0; i < ids.length; i += trozo) {
+      final parte = ids.sublist(i, math.min(i + trozo, ids.length));
+      final marcas = List.filled(parte.length, '?').join(',');
+      final filas = await txn.query(
+        'abonos',
+        columns: ['clave', 'id_abono', 'estado_sync'],
+        where: 'id_abono IN ($marcas)',
+        whereArgs: parte,
+      );
+      _absorberExistentes(filas, estadoPorClave, clavePorIdAbono);
+    }
+
+    return (estadoPorClave, clavePorIdAbono);
+  }
+
+  void _absorberExistentes(
+    List<Map<String, Object?>> filas,
+    Map<String, String> estadoPorClave,
+    Map<int, String> clavePorIdAbono,
+  ) {
+    for (final fila in filas) {
+      final clave = fila['clave'] as String;
+      estadoPorClave.putIfAbsent(
+        clave,
+        () => (fila['estado_sync'] as String?) ?? EstadoSync.sincronizado,
+      );
+      final idAbono = (fila['id_abono'] as num?)?.toInt();
+      if (idAbono != null) clavePorIdAbono[idAbono] = clave;
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -360,11 +467,35 @@ class AbonoRepository {
   /// Registra un concepto de caja sin cliente ni credito ("Otros egresos",
   /// sueldo, entrega...), igual que el web. No toca ningun credito: solo deja
   /// la operacion en la cola para que el servidor cree el `ConceptoAbono`.
+  ///
+  /// Ademas lo guarda YA en la tabla local `conceptos_caja` (con un id temporal
+  /// negativo) para que aparezca al instante en "Conceptos de Abonos". Cuando
+  /// el servidor lo confirma, [guardarConceptoConfirmado] reemplaza esa fila
+  /// temporal por el registro real.
   Future<String> crearConceptoOffline(DatosConceptoCaja datos) async {
     final db = await AppDatabase.instancia;
     final uuid = _uuid.v4();
+    final fecha = datos.fechaConcepto ?? DateTime.now();
 
     await db.transaction((txn) async {
+      await txn.insert(
+        'conceptos_caja',
+        {
+          // Id temporal negativo: nunca choca con los ids positivos del
+          // servidor. Se sustituye al confirmarse el push.
+          'id_concepto_abono': -fecha.microsecondsSinceEpoch,
+          'client_uuid': uuid,
+          'id_ruta': datos.idRuta,
+          'id_usuario': datos.idUsuario,
+          'usuario_nombre': datos.usuarioNombre,
+          'tipo_concepto': datos.tipoConcepto,
+          'monto': datos.monto,
+          'referencia': datos.referencia,
+          'fecha_concepto': fecha.toIso8601String(),
+          'foto_url': null,
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
       await _encolar(txn, OutboxItem(
         clave: uuid,
         tipo: OutboxItem.concepto,
@@ -374,13 +505,27 @@ class AbonoRepository {
           'tipo_concepto': datos.tipoConcepto,
           'referencia': datos.referencia,
           'monto': datos.monto,
-          'fecha_concepto':
-              (datos.fechaConcepto ?? DateTime.now()).toIso8601String(),
+          'fecha_concepto': fecha.toIso8601String(),
         }),
       ));
     });
 
     return uuid;
+  }
+
+  /// Guarda en local el concepto de caja que el servidor acaba de confirmar,
+  /// reemplazando la fila temporal creada al registrarlo sin conexion.
+  Future<void> guardarConceptoConfirmado(String clave, Map data) async {
+    final db = await AppDatabase.instancia;
+    final concepto = ConceptoCaja.fromJson(data);
+    await db.transaction((txn) async {
+      await txn.delete('conceptos_caja', where: 'client_uuid = ?', whereArgs: [clave]);
+      await txn.insert(
+        'conceptos_caja',
+        {...concepto.toDb(), 'client_uuid': clave},
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    });
   }
 
   /// Edita un abono. Si aun no se ha sincronizado, se reescribe la operacion
@@ -684,4 +829,17 @@ class AbonoRepository {
   }
 
   static double _round2(double valor) => double.parse(valor.toStringAsFixed(2));
+}
+
+/// Una pagina del historial de abonos devuelta por la API.
+class _PaginaAbonos {
+  const _PaginaAbonos({
+    required this.abonos,
+    required this.serverTime,
+    required this.ultimaPagina,
+  });
+
+  final List<Abono> abonos;
+  final String? serverTime;
+  final int ultimaPagina;
 }

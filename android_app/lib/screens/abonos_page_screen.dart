@@ -12,6 +12,7 @@ import '../widgets/boton_sync.dart';
 import '../widgets/chip_ruta.dart';
 import '../widgets/menu_lateral.dart';
 import 'abono_form_screen.dart';
+import 'conceptos_abonos_screen.dart';
 import 'historial_abonos_screen.dart';
 
 /// Colores de acento tomados del CSS de la vista responsive del web.
@@ -146,6 +147,18 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
       _creditoSel = null;
       _refresco++;
     });
+  }
+
+  /// Igual que el web: al registrar un concepto de caja (uno "sin cliente",
+  /// como Otros egresos, Sueldo cobrador o Entrega E.) se lleva al listado de
+  /// Conceptos de Abonos.
+  Future<void> _trasRegistrarConcepto() async {
+    await _trasRegistrar();
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const ConceptosAbonosScreen()),
+    );
+    if (mounted) await _cargar();
   }
 
   // ---------------------------------------------------------------------------
@@ -414,6 +427,8 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
               credito: _creditoSel ??
                   const Credito(idCredito: 0, idCliente: 0, idRuta: 0),
               onGuardado: _trasRegistrar,
+              // Un concepto de caja (sin cliente) lleva a Conceptos de Abonos.
+              onConceptoRegistrado: _trasRegistrarConcepto,
               // Primer boton del panel (a la izquierda de PAGAR): abre el
               // mismo "Historial de Abonos" del credito que el web.
               onVerHistorial: () => _abrirHistorialCredito(_creditoSel),
@@ -903,6 +918,18 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
   Widget _tarjetaCredito(BuildContext context, Credito credito) {
     final c = AppColors.of(context);
     final nombre = credito.clienteNombre ?? _nombreDeCliente(credito.idCliente);
+    // Igual que el web: el credito esta ACTIVO mientras tenga saldo pendiente.
+    final activo = credito.saldoActual > 0;
+    final vencido = activo && credito.vencido;
+
+    // Cuota: en los creditos adicionales el web muestra el porcentaje de
+    // interes en lugar del valor de la cuota.
+    final cuota = credito.esAdicional
+        ? Moneda.formatear(credito.porcentajeInteres)
+        : Moneda.formatear(credito.valorCuota);
+    final interes = '${_sinDecimales(credito.porcentajeInteres)} %';
+    final detalle = credito.entrega?.trim();
+
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
@@ -910,21 +937,17 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
         color: c.tarjeta,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: c.borde),
+        boxShadow: const [
+          BoxShadow(color: Color(0x0F0F172A), offset: Offset(0, 2), blurRadius: 8),
+        ],
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          CircleAvatar(
-            radius: 18,
-            backgroundColor:
-                c.esOscuro ? const Color(0xFF0C4A6E) : const Color(0xFFE0F2FE),
-            child: Icon(Icons.description_outlined, size: 18, color: c.azulTexto),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
+          Row(
+            children: [
+              Expanded(
+                child: Text(
                   nombre,
                   style: TextStyle(
                     color: c.texto,
@@ -932,34 +955,135 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  'Crédito: ${Moneda.formatear(credito.valorCredito)} · '
-                  'Cuota: ${Moneda.formatear(credito.valorCuota)}'
-                  '${credito.fechaVencimiento != null ? ' · Vence: ${Fechas.fecha(credito.fechaVencimiento)}' : ''}',
-                  style: TextStyle(color: c.label, fontSize: 11),
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 8),
+              _badgeEstado(activo),
+            ],
           ),
-          const SizedBox(width: 8),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Saldo', style: TextStyle(color: c.label, fontSize: 10)),
-              Text(
-                Moneda.formatear(credito.saldoActual),
-                style: TextStyle(
-                  color: c.texto,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w800,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _campoCredito(context, 'FECHA', Fechas.fecha(credito.fechaCredito)),
+                    _campoCredito(context, 'SALDO', Moneda.formatear(credito.saldoActual)),
+                    _campoCredito(context, 'INTERÉS', interes),
+                    _campoCredito(context, 'USUARIO', credito.usuarioCreador ?? 'Sin usuario'),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _campoCredito(context, 'VALOR', Moneda.formatear(credito.valorCredito)),
+                    _campoCredito(context, 'CUOTA', cuota),
+                    _campoCredito(context, 'TIPO', _formaPago(credito)),
+                    _campoCredito(
+                      context,
+                      'VENCIMIENTO',
+                      Fechas.fecha(credito.fechaVencimiento),
+                      color: vencido ? const Color(0xFFDC2626) : _verde,
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
+          if (detalle != null && detalle.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: c.tarjetaSuave,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                'Detalle: $detalle',
+                style: TextStyle(color: c.label, fontSize: 11.5),
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          _botonAccion(
+            texto: 'Ver Historial',
+            icono: Icons.history,
+            color: _azul,
+            onTap: () => _abrirHistorialCredito(credito),
+          ),
         ],
       ),
     );
+  }
+
+  /// Badge ACTIVO / PAGADO de la tarjeta de credito (igual que el web).
+  Widget _badgeEstado(bool activo) {
+    final fondo = activo ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E2);
+    final texto = activo ? const Color(0xFF15803D) : const Color(0xFFB91C1C);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: fondo,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        activo ? 'ACTIVO' : 'PAGADO',
+        style: TextStyle(
+          color: texto,
+          fontSize: 10,
+          fontWeight: FontWeight.w900,
+          letterSpacing: 0.6,
+        ),
+      ),
+    );
+  }
+
+  /// Campo etiqueta/valor del grid de la tarjeta de credito.
+  Widget _campoCredito(
+    BuildContext context,
+    String etiqueta,
+    String valor, {
+    Color? color,
+  }) {
+    final c = AppColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            etiqueta,
+            style: TextStyle(
+              color: c.labelTenue,
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.4,
+            ),
+          ),
+          const SizedBox(height: 1),
+          Text(
+            valor,
+            style: TextStyle(
+              color: color ?? c.texto,
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Muestra el numero sin decimales cuando son ".0" (p.ej. "10", no "10.0"),
+  /// igual que el web.
+  static String _sinDecimales(double valor) {
+    if (valor == valor.roundToDouble()) return valor.toInt().toString();
+    return valor.toString();
   }
 }
 

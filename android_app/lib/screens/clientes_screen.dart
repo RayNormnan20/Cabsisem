@@ -127,12 +127,6 @@ class _ClientesScreenState extends State<ClientesScreen> {
       appBar: AppBar(
         title: const Text('Clientes'),
         actions: [
-          if (puedeCrear)
-            IconButton(
-              tooltip: 'Crear cliente',
-              icon: const Icon(Icons.add),
-              onPressed: _crear,
-            ),
           ChipRuta(onCambio: () async {
             if (mounted) await _recargar();
           }),
@@ -154,14 +148,29 @@ class _ClientesScreenState extends State<ClientesScreen> {
             ),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-            child: TextField(
-              controller: _busqueda,
-              onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                hintText: 'Buscar',
-                prefixIcon: Icon(Icons.search),
-                isDense: true,
-              ),
+            // El boton de crear va al costado del buscador (ya no en el AppBar).
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _busqueda,
+                    onChanged: (_) => setState(() {}),
+                    decoration: const InputDecoration(
+                      hintText: 'Buscar',
+                      prefixIcon: Icon(Icons.search),
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                if (puedeCrear) ...[
+                  const SizedBox(width: 8),
+                  IconButton.filled(
+                    tooltip: 'Crear cliente',
+                    onPressed: _crear,
+                    icon: const Icon(Icons.add),
+                  ),
+                ],
+              ],
             ),
           ),
           Expanded(child: _cuerpo()),

@@ -105,11 +105,18 @@ class SyncService {
   }
 
   Future<void> _confirmar(OutboxItem item, dynamic data) async {
-    // Los conceptos de caja no tienen fila en `abonos`: basta con quitarlos de
-    // la cola (el servidor ya creo el ConceptoAbono suelto).
-    if (item.tipo == OutboxItem.concepto ||
-        item.tipo == OutboxItem.eliminar ||
-        data is! Map) {
+    // Los conceptos de caja no tienen fila en `abonos`: se guardan en
+    // `conceptos_caja` con el id del servidor (reemplazando la fila temporal
+    // creada al registrarlo) para que el listado los muestre al instante.
+    if (item.tipo == OutboxItem.concepto) {
+      if (data is Map) {
+        await _abonos.guardarConceptoConfirmado(item.clave, data);
+      }
+      await _abonos.eliminarTrasSync(item.clave);
+      return;
+    }
+
+    if (item.tipo == OutboxItem.eliminar || data is! Map) {
       await _abonos.eliminarTrasSync(item.clave);
       return;
     }

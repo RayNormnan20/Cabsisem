@@ -142,8 +142,9 @@ class RutaRepository {
         where: 'id_ruta = ? OR id_ruta IS NULL',
         whereArgs: [idRuta],
       );
+      final lote = txn.batch();
       for (final cliente in clientes) {
-        await txn.insert(
+        lote.insert(
           'clientes',
           // La ruta la manda la descarga, no el cliente: asi ningun registro
           // queda sin `id_ruta` (que lo hacia desaparecer del listado).
@@ -151,6 +152,7 @@ class RutaRepository {
           conflictAlgorithm: ConflictAlgorithm.replace,
         );
       }
+      await lote.commit(noResult: true);
     });
   }
 

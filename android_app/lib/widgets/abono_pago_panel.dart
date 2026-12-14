@@ -37,6 +37,7 @@ class PanelPagoAbono extends StatefulWidget {
     this.onGuardado,
     this.onVerHistorial,
     this.onVerCreditos,
+    this.onConceptoRegistrado,
   });
 
   final Credito credito;
@@ -52,6 +53,12 @@ class PanelPagoAbono extends StatefulWidget {
 
   /// Se llama al pulsar el boton "Créditos" (tercer boton de la fila).
   final VoidCallback? onVerCreditos;
+
+  /// Se llama tras registrar un concepto de caja (uno "sin cliente": Otros
+  /// egresos, Sueldo cobrador, Entrega E., ...). En el web ese caso lleva al
+  /// listado de "Conceptos de Abonos"; aqui se avisa al contenedor para que
+  /// navegue a esa pantalla. Si no se indica, se usa [onGuardado].
+  final VoidCallback? onConceptoRegistrado;
 
   @override
   State<PanelPagoAbono> createState() => _PanelPagoAbonoState();
@@ -581,9 +588,13 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
           referencia:
               _referencia.text.trim().isEmpty ? null : _referencia.text.trim(),
           fechaConcepto: DateTime.now(),
+          idUsuario: estado.usuario?.id,
+          usuarioNombre: estado.usuario?.nombreVisible,
         ));
         if (!mounted) return;
-        widget.onGuardado?.call();
+        // Un concepto de caja "sin cliente" lleva al listado de Conceptos de
+        // Abonos (igual que el web); el resto de casos se quedan como estaban.
+        (widget.onConceptoRegistrado ?? widget.onGuardado)?.call();
         messenger.showSnackBar(
           SnackBar(content: Text('Abono $_tipoConcepto Creado Exitosamente')),
         );

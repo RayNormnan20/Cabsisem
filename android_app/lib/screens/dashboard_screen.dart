@@ -23,11 +23,10 @@ class DashboardScreen extends StatelessWidget {
 
     final data = estado.dashboard;
     if (data == null) {
-      // Mientras se cargan los datos de la ruta (o la descarga previa) se
-      // muestra el progreso, no el estado de error.
-      if (estado.cargandoDashboard || estado.descargando) {
-        return const Center(child: CircularProgressIndicator());
-      }
+      // Mientras llegan las metricas se muestra una carga ligera, nunca un
+      // spinner que tape toda la pantalla: el menu y la navegacion siguen
+      // vivos y la app se puede usar mientras se sincroniza.
+      if (estado.cargandoDashboard) return _cargando(context);
       return _sinDatos(context);
     }
 
@@ -236,6 +235,25 @@ class DashboardScreen extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+
+  /// Carga ligera mientras llegan las metricas del escritorio.
+  Widget _cargando(BuildContext context) {
+    final c = AppColors.of(context);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(14, 18, 14, 14),
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: const LinearProgressIndicator(minHeight: 4),
+        ),
+        const SizedBox(height: 18),
+        Text(
+          'Cargando escritorio…',
+          style: TextStyle(color: c.label, fontSize: 13),
+        ),
+      ],
     );
   }
 
