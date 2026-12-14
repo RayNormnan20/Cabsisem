@@ -7,6 +7,7 @@ import '../models/cliente.dart';
 import '../models/credito.dart';
 import '../state/app_scope.dart';
 import '../widgets/abono_pago_panel.dart';
+import '../widgets/boton_modo_oscuro.dart';
 import '../widgets/boton_sync.dart';
 import '../widgets/chip_ruta.dart';
 import '../widgets/menu_lateral.dart';
@@ -50,7 +51,6 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
   /// true = mostrar todos los filtrados; false = 20 por pagina.
   bool _todos = false;
 
-  bool _cargando = true;
   bool _primero = true;
 
   /// Ruta de la que se esta listando, para recargar solo cuando cambie.
@@ -94,32 +94,40 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
   // Carga de datos
   // ---------------------------------------------------------------------------
 
+  /// Lee los creditos, clientes y abonos del almacen local.
+  ///
+  /// La lectura es local (rapida) y nunca bloquea la pantalla con un spinner:
+  /// si algo falla se conserva lo que ya estaba en memoria y la vista sigue
+  /// usable. Asi editar un abono no puede dejar "cargando" esta ni otra vista.
   Future<void> _cargar() async {
-    final estado = AppScope.of(context);
-    final creditos = await estado.creditosDeRuta();
-    final clientes = await estado.clientesDeRuta();
-    final abonos = await estado.abonos();
+    try {
+      final estado = AppScope.of(context);
+      final creditos = await estado.creditosDeRuta();
+      final clientes = await estado.clientesDeRuta();
+      final abonos = await estado.abonos();
 
-    if (!mounted) return;
+      if (!mounted) return;
 
-    _clientesPorId
-      ..clear()
-      ..addEntries(clientes.map((c) => MapEntry(c.idCliente, c)));
-    _creditosPorId
-      ..clear()
-      ..addEntries(creditos.map((c) => MapEntry(c.idCredito, c)));
+      _clientesPorId
+        ..clear()
+        ..addEntries(clientes.map((c) => MapEntry(c.idCliente, c)));
+      _creditosPorId
+        ..clear()
+        ..addEntries(creditos.map((c) => MapEntry(c.idCredito, c)));
 
-    setState(() {
-      _creditos = creditos;
-      _abonos = abonos;
-      _cargando = false;
-      // Si el cliente elegido desaparecio, se limpia la seleccion.
-      if (_creditoSel != null &&
-          _creditoSel!.idCredito != 0 &&
-          !_creditosPorId.containsKey(_creditoSel!.idCredito)) {
-        _creditoSel = null;
-      }
-    });
+      setState(() {
+        _creditos = creditos;
+        _abonos = abonos;
+        // Si el cliente elegido desaparecio, se limpia la seleccion.
+        if (_creditoSel != null &&
+            _creditoSel!.idCredito != 0 &&
+            !_creditosPorId.containsKey(_creditoSel!.idCredito)) {
+          _creditoSel = null;
+        }
+      });
+    } catch (_) {
+      // Se mantiene lo que ya estaba en memoria.
+    }
   }
 
   /// Refresca la vista manteniendo el cliente elegido (editar / eliminar).
@@ -384,40 +392,41 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
           ChipRuta(onCambio: _cargar),
           const SizedBox(width: 4),
           const BotonSync(),
+          const BotonModoOscuro(),
         ],
       ),
       drawer: const MenuLateral(activo: 'abonos'),
-      body: _cargando
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: _cargar,
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(8, 8, 8, 32),
-                children: [
-                  _selectorCliente(context),
-                  // El panel resumen + pago se muestra siempre, igual que la web.
-                  // Sin cliente queda con valores vacios ("---" / S/ 0.00) y el
-                  // boton PAGAR avisa que hay que elegir un cliente.
-                  PanelPagoAbono(
-                    key: ValueKey(
-                      'panel-$_refresco-${_creditoSel?.idCredito ?? 0}-${_creditoSel?.idCliente ?? 0}',
-                    ),
-                    credito: _creditoSel ??
-                        const Credito(idCredito: 0, idCliente: 0, idRuta: 0),
-                    onGuardado: _trasRegistrar,
-                    // Primer boton del panel (a la izquierda de PAGAR): abre el
-                    // mismo "Historial de Abonos" del credito que el web.
-                    onVerHistorial: () => _abrirHistorialCredito(_creditoSel),
-                    // Tercer boton del panel: muestra el listado de creditos.
-                    onVerCreditos: () => setState(() => _tab = 'creditos'),
-                  ),
-                  _botonFiltroFecha(context),
-                  _cabeceraListado(context),
-                  _barraListado(context),
-                  ..._contenidoListado(context),
-                ],
+      // La lectura es local y rapida: nunca se muestra un spinner de pantalla
+      // completa, (asi registrar un abono no deja la vista "cargando").
+      body: RefreshIndicator(
+        onRefresh: _cargar,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 32),
+          children: [
+            _selectorCliente(context),
+            // El panel resumen + pago se muestra siempre, igual que la web.
+            // Sin cliente queda con valores vacios ("---" / S/ 0.00) y el
+            // boton PAGAR avisa que hay que elegir un cliente.
+            PanelPagoAbono(
+              key: ValueKey(
+                'panel-$_refresco-${_creditoSel?.idCredito ?? 0}-${_creditoSel?.idCliente ?? 0}',
               ),
+              credito: _creditoSel ??
+                  const Credito(idCredito: 0, idCliente: 0, idRuta: 0),
+              onGuardado: _trasRegistrar,
+              // Primer boton del panel (a la izquierda de PAGAR): abre el
+              // mismo "Historial de Abonos" del credito que el web.
+              onVerHistorial: () => _abrirHistorialCredito(_creditoSel),
+              // Tercer boton del panel: muestra el listado de creditos.
+              onVerCreditos: () => setState(() => _tab = 'creditos'),
             ),
+            _botonFiltroFecha(context),
+            _cabeceraListado(context),
+            _barraListado(context),
+            ..._contenidoListado(context),
+          ],
+        ),
+      ),
     );
   }
 

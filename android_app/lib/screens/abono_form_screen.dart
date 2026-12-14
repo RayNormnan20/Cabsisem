@@ -4,6 +4,7 @@ import '../core/theme/app_theme.dart';
 import '../models/abono.dart';
 import '../models/credito.dart';
 import '../widgets/abono_pago_panel.dart';
+import '../widgets/boton_modo_oscuro.dart';
 import '../widgets/boton_sync.dart';
 import '../widgets/chip_ruta.dart';
 import '../widgets/menu_lateral.dart';
@@ -32,6 +33,7 @@ class AbonoFormScreen extends StatelessWidget {
           ChipRuta(),
           SizedBox(width: 4),
           BotonSync(),
+          BotonModoOscuro(),
         ],
       ),
       drawer: const MenuLateral(activo: 'abonos'),

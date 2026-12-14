@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/theme/app_theme.dart';
 import '../models/cliente.dart';
 import '../state/app_scope.dart';
+import '../widgets/boton_modo_oscuro.dart';
 import '../widgets/boton_sync.dart';
 import '../widgets/chip_ruta.dart';
 import '../widgets/menu_lateral.dart';
@@ -23,7 +24,6 @@ class _ClientesScreenState extends State<ClientesScreen> {
   final _busqueda = TextEditingController();
 
   List<Cliente> _datos = const [];
-  bool _cargando = true;
   int? _idRuta;
 
   // Para recargar la lista cuando termina una descarga o sincronizacion en
@@ -42,7 +42,6 @@ class _ClientesScreenState extends State<ClientesScreen> {
       // nueva, sin dejar los de la ruta anterior.
       _idRuta = idActual;
       _datos = const [];
-      _cargando = true;
       _cargar();
     } else if ((_descargandoPrev && !estado.descargando) ||
         (_sincronizandoPrev && !estado.sincronizando)) {
@@ -59,17 +58,22 @@ class _ClientesScreenState extends State<ClientesScreen> {
     super.dispose();
   }
 
+  /// Lee la lista de clientes del almacen local.
+  ///
+  /// La lectura es local (rapida) y nunca bloquea la pantalla con un spinner:
+  /// si falla, se conserva lo que ya estaba en memoria para no dejar la vista
+  /// colgada "cargando".
   Future<void> _cargar() async {
-    final lista = await AppScope.of(context).clientesDeRuta();
-    if (!mounted) return;
-    setState(() {
-      _datos = lista;
-      _cargando = false;
-    });
+    try {
+      final lista = await AppScope.of(context).clientesDeRuta();
+      if (!mounted) return;
+      setState(() => _datos = lista);
+    } catch (_) {
+      // Se mantiene la lista anterior.
+    }
   }
 
   Future<void> _recargar() async {
-    setState(() => _cargando = true);
     await _cargar();
   }
 
@@ -95,6 +99,7 @@ class _ClientesScreenState extends State<ClientesScreen> {
           }),
           const SizedBox(width: 4),
           const BotonSync(),
+          const BotonModoOscuro(),
         ],
       ),
       drawer: const MenuLateral(activo: 'clientes'),
@@ -127,10 +132,6 @@ class _ClientesScreenState extends State<ClientesScreen> {
   }
 
   Widget _cuerpo() {
-    if (_cargando && _datos.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
-    }
-
     final filtro = _busqueda.text.trim().toLowerCase();
     final lista = filtro.isEmpty
         ? _datos

@@ -5,6 +5,7 @@ import '../core/utils/formatters.dart';
 import '../models/abono.dart';
 import '../models/credito.dart';
 import '../state/app_scope.dart';
+import '../widgets/boton_modo_oscuro.dart';
 import '../widgets/boton_sync.dart';
 import '../widgets/chip_ruta.dart';
 import '../widgets/estado_sync_chip.dart';
@@ -24,7 +25,6 @@ class AbonosScreen extends StatefulWidget {
 class _AbonosScreenState extends State<AbonosScreen> {
   late Credito _credito = widget.credito;
   List<Abono> _abonos = const [];
-  bool _cargando = true;
 
   /// Ruta de la que se esta listando, para recargar solo cuando cambie.
   int? _idRuta;
@@ -42,15 +42,19 @@ class _AbonosScreenState extends State<AbonosScreen> {
   }
 
   Future<void> _cargar() async {
-    final estado = AppScope.of(context);
-    final credito = await estado.creditoPorId(widget.credito.idCredito);
-    final abonos = await estado.abonos(idCredito: widget.credito.idCredito);
-    if (!mounted) return;
-    setState(() {
-      _credito = credito ?? widget.credito;
-      _abonos = abonos;
-      _cargando = false;
-    });
+    try {
+      final estado = AppScope.of(context);
+      final credito = await estado.creditoPorId(widget.credito.idCredito);
+      final abonos = await estado.abonos(idCredito: widget.credito.idCredito);
+      if (!mounted) return;
+      setState(() {
+        _credito = credito ?? widget.credito;
+        _abonos = abonos;
+      });
+    } catch (_) {
+      // Se mantiene lo que ya estaba en memoria: la vista no se queda
+      // "cargando" si falla una lectura local.
+    }
   }
 
   Future<void> _nuevo() async {
@@ -105,6 +109,7 @@ class _AbonosScreenState extends State<AbonosScreen> {
           }),
           const SizedBox(width: 4),
           const BotonSync(),
+          const BotonModoOscuro(),
         ],
       ),
       drawer: const MenuLateral(activo: 'abonos'),
@@ -115,26 +120,24 @@ class _AbonosScreenState extends State<AbonosScreen> {
               label: const Text('Nuevo abono'),
             )
           : null,
-      body: _cargando
-          ? const Center(child: CircularProgressIndicator())
-          : Column(
-              children: [
-                _encabezado(context),
-                const Divider(height: 1),
-                Expanded(
-                  child: _abonos.isEmpty
-                      ? const Center(child: Text('Aun no hay abonos registrados.'))
-                      : RefreshIndicator(
-                          onRefresh: _cargar,
-                          child: ListView.builder(
-                            padding: const EdgeInsets.only(bottom: 90),
-                            itemCount: _abonos.length,
-                            itemBuilder: (context, indice) => _fila(_abonos[indice]),
-                          ),
-                        ),
-                ),
-              ],
-            ),
+      body: Column(
+        children: [
+          _encabezado(context),
+          const Divider(height: 1),
+          Expanded(
+            child: _abonos.isEmpty
+                ? const Center(child: Text('Aun no hay abonos registrados.'))
+                : RefreshIndicator(
+                    onRefresh: _cargar,
+                    child: ListView.builder(
+                      padding: const EdgeInsets.only(bottom: 90),
+                      itemCount: _abonos.length,
+                      itemBuilder: (context, indice) => _fila(_abonos[indice]),
+                    ),
+                  ),
+          ),
+        ],
+      ),
     );
   }
 

@@ -4,6 +4,7 @@ import '../core/theme/app_theme.dart';
 import '../core/utils/formatters.dart';
 import '../models/yape_cliente.dart';
 import '../state/app_scope.dart';
+import '../widgets/boton_modo_oscuro.dart';
 import '../widgets/boton_sync.dart';
 import '../widgets/chip_ruta.dart';
 import '../widgets/menu_lateral.dart';
@@ -25,7 +26,6 @@ class _YapesScreenState extends State<YapesScreen> {
   final _busqueda = TextEditingController();
 
   List<YapeCliente> _datos = const [];
-  bool _cargando = true;
   int? _idRuta;
 
   /// Filtro "Recientes" del web: solo los registrados en los últimos 7 días.
@@ -47,7 +47,6 @@ class _YapesScreenState extends State<YapesScreen> {
       // los de la ruta anterior.
       _idRuta = idActual;
       _datos = const [];
-      _cargando = true;
       _cargar();
     } else if ((_descargandoPrev && !estado.descargando) ||
         (_sincronizandoPrev && !estado.sincronizando)) {
@@ -64,17 +63,19 @@ class _YapesScreenState extends State<YapesScreen> {
     super.dispose();
   }
 
+  /// Lee los yapes del almacen local sin bloquear la pantalla con un spinner.
+  /// Si falla, se conserva lo que ya estaba en memoria.
   Future<void> _cargar() async {
-    final lista = await AppScope.of(context).yapesDeRuta();
-    if (!mounted) return;
-    setState(() {
-      _datos = lista;
-      _cargando = false;
-    });
+    try {
+      final lista = await AppScope.of(context).yapesDeRuta();
+      if (!mounted) return;
+      setState(() => _datos = lista);
+    } catch (_) {
+      // Se mantiene la lista anterior.
+    }
   }
 
   Future<void> _recargar() async {
-    setState(() => _cargando = true);
     await _cargar();
   }
 
@@ -91,6 +92,7 @@ class _YapesScreenState extends State<YapesScreen> {
           }),
           const SizedBox(width: 4),
           const BotonSync(),
+          const BotonModoOscuro(),
         ],
       ),
       drawer: const MenuLateral(activo: 'yapes'),
@@ -135,10 +137,6 @@ class _YapesScreenState extends State<YapesScreen> {
   }
 
   Widget _cuerpo(BuildContext context) {
-    if (_cargando && _datos.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
-    }
-
     final filtro = _busqueda.text.trim().toLowerCase();
     final lista = _datos.where((y) {
       if (_soloRecientes && !_esReciente(y)) return false;

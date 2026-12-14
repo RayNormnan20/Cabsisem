@@ -334,7 +334,7 @@ class AbonoRepository {
   Future<Abono> actualizarOffline(Abono original, DatosAbono datos) async {
     final db = await AppDatabase.instancia;
 
-    final saldoActual = await _saldoCredito(original.idCredito);
+    final saldoActual = await _saldoCredito(db, original.idCredito);
 
     // Misma logica que `AbonoService::actualizar`: se deshace el efecto del
     // abono original (oldImpact) y se aplica el nuevo (newImpact).
@@ -416,7 +416,7 @@ class AbonoRepository {
         // Solo existia en el telefono: se borra y se revierte el saldo.
         await txn.delete('abonos', where: 'clave = ?', whereArgs: [abono.clave]);
         if (!abono.esDevolucion) {
-          final saldo = await _saldoCredito(abono.idCredito);
+          final saldo = await _saldoCredito(txn, abono.idCredito);
           await _actualizarSaldo(txn, abono.idCredito, saldo + abono.montoAbono);
         }
         return;
@@ -430,7 +430,7 @@ class AbonoRepository {
         whereArgs: [abono.clave],
       );
       if (!abono.esDevolucion) {
-        final saldo = await _saldoCredito(abono.idCredito);
+        final saldo = await _saldoCredito(txn, abono.idCredito);
         await _actualizarSaldo(txn, abono.idCredito, saldo + abono.montoAbono);
       }
       await _encolar(txn, OutboxItem(
@@ -488,7 +488,7 @@ class AbonoRepository {
     if (pendiente == 0) return;
 
     final db = await AppDatabase.instancia;
-    final saldo = await _saldoCredito(idCredito);
+    final saldo = await _saldoCredito(db, idCredito);
     await _actualizarSaldo(db, idCredito, math.max(0, saldo - pendiente));
   }
 
@@ -572,8 +572,13 @@ class AbonoRepository {
     );
   }
 
-  Future<double> _saldoCredito(int idCredito) async {
-    final db = await AppDatabase.instancia;
+  /// Lee el saldo de un credito usando el ejecutor recibido.
+  ///
+  /// Se pasa el `txn` cuando se llama DENTRO de una transaccion: usar otra vez
+  /// `AppDatabase.instancia` alli provocaria un deadlock (la consulta espera a
+  /// que cierre la transaccion y la transaccion espera a la consulta), que
+  /// ademas bloquea toda la cola de la base de datos.
+  Future<double> _saldoCredito(DatabaseExecutor db, int idCredito) async {
     final filas = await db.query(
       'creditos',
       columns: ['saldo_actual'],

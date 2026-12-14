@@ -5,6 +5,7 @@ import '../core/theme/web_colors.dart';
 import '../models/ruta.dart';
 import '../state/app_scope.dart';
 import '../state/app_state.dart';
+import '../widgets/boton_modo_oscuro.dart';
 import '../widgets/dialogo_seleccion_ruta.dart';
 import '../widgets/menu_lateral.dart';
 import 'dashboard_screen.dart';
@@ -122,6 +123,7 @@ class _HomeShellState extends State<HomeShell> {
           onPressed: () {},
           icon: Icon(Icons.notifications_none, color: colorIcono),
         ),
+        const BotonModoOscuro(),
         if (estado.ruta != null)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 10),

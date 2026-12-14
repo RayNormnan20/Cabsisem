@@ -7,6 +7,7 @@ import '../models/abono.dart';
 import '../models/cliente.dart';
 import '../models/credito.dart';
 import '../state/app_scope.dart';
+import '../widgets/boton_modo_oscuro.dart';
 import '../widgets/boton_sync.dart';
 import '../widgets/chip_ruta.dart';
 import '../widgets/menu_lateral.dart';
@@ -33,19 +34,46 @@ class HistorialAbonosScreen extends StatefulWidget {
 
 class _HistorialAbonosScreenState extends State<HistorialAbonosScreen> {
   List<Abono> _abonos = const [];
+
+  /// Copia del credito releida del almacen local en cada carga: asi el saldo y
+  /// los importes reflejan lo que llega con la sincronizacion, sin quedarse con
+  /// el objeto que se paso al abrir la vista.
+  late Credito _credito;
+
   String _nombreCliente = '---';
-  bool _cargando = true;
   bool _primero = true;
+
+  /// Ruta de la que es el credito mostrado; si cambia se cierra la vista
+  /// (el historial es de un credito de la ruta anterior).
+  int? _idRuta;
 
   bool _descargandoPrev = false;
   bool _sincronizandoPrev = false;
 
   @override
+  void initState() {
+    super.initState();
+    _credito = widget.credito;
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final estado = AppScope.of(context);
+    final idRutaActual = estado.ruta?.idRuta;
+
     if (_primero) {
       _primero = false;
+      _idRuta = idRutaActual;
+      _cargar();
+    } else if (_idRuta != idRutaActual) {
+      // Cambio la ruta: si la nueva ruta no es la del credito mostrado, se deja
+      // la pantalla tal cual pero vacia (sin cliente, abonos ni totales) para
+      // no mostrar datos que pertenecen a otra ruta.
+      _idRuta = idRutaActual;
+      _credito = const Credito(idCredito: 0, idCliente: 0, idRuta: 0);
+      _abonos = const [];
+      _nombreCliente = '---';
       _cargar();
     } else if ((_descargandoPrev && !estado.descargando) ||
         (_sincronizandoPrev && !estado.sincronizando)) {
@@ -56,38 +84,62 @@ class _HistorialAbonosScreenState extends State<HistorialAbonosScreen> {
     _sincronizandoPrev = estado.sincronizando;
   }
 
+  /// Relee el credito, sus abonos y su cliente desde el almacen local.
+  ///
+  /// La lectura es local (rapida) y nunca bloquea la pantalla con un spinner:
+  /// si falla, se conserva lo que ya estaba en memoria para no dejar la vista
+  /// colgada "cargando".
   Future<void> _cargar() async {
-    final estado = AppScope.of(context);
-    final credito = widget.credito;
+    try {
+      final estado = AppScope.of(context);
 
-    final abonos = credito.idCredito == 0
-        ? const <Abono>[]
-        : await estado.abonos(idCredito: credito.idCredito);
-    Cliente? cliente;
-    if (credito.idCliente > 0) {
-      cliente = await estado.clientePorId(credito.idCliente);
-    }
+      // El credito mostrado pertenece a una ruta concreta. Si la ruta activa ya
+      // no es esa, la pantalla queda vacia (sin cliente, abonos ni totales) en
+      // vez de mostrar datos que corresponden a otra ruta.
+      final esDeRutaActual = widget.credito.idCredito > 0 &&
+          widget.credito.idRuta == estado.ruta?.idRuta;
 
-    // Orden cronologico ascendente (desembolso primero, luego abonos), igual
-    // que el web (`orderBy fecha_pago asc`).
-    final ordenados = [...abonos]..sort((a, b) {
-        final fa = a.fechaPago;
-        final fb = b.fechaPago;
-        if (fa == null && fb == null) return 0;
-        if (fa == null) return -1;
-        if (fb == null) return 1;
-        final cmp = fa.compareTo(fb);
-        if (cmp != 0) return cmp;
-        return (a.idAbono ?? 0).compareTo(b.idAbono ?? 0);
+      // Se relee el credito del almacen local para reflejar los cambios que
+      // llegan con la sincronizacion (por ejemplo, un abono eliminado o su
+      // saldo ya recalculado). Si no se encuentra, se usa el que se paso.
+      var credito = esDeRutaActual
+          ? widget.credito
+          : const Credito(idCredito: 0, idCliente: 0, idRuta: 0);
+      if (credito.idCredito > 0) {
+        credito = (await estado.creditoPorId(credito.idCredito)) ?? credito;
+      }
+
+      final abonos = credito.idCredito == 0
+          ? const <Abono>[]
+          : await estado.abonos(idCredito: credito.idCredito);
+      Cliente? cliente;
+      if (credito.idCliente > 0) {
+        cliente = await estado.clientePorId(credito.idCliente);
+      }
+
+      // Orden cronologico ascendente (desembolso primero, luego abonos), igual
+      // que el web (`orderBy fecha_pago asc`).
+      final ordenados = [...abonos]..sort((a, b) {
+          final fa = a.fechaPago;
+          final fb = b.fechaPago;
+          if (fa == null && fb == null) return 0;
+          if (fa == null) return -1;
+          if (fb == null) return 1;
+          final cmp = fa.compareTo(fb);
+          if (cmp != 0) return cmp;
+          return (a.idAbono ?? 0).compareTo(b.idAbono ?? 0);
+        });
+
+      if (!mounted) return;
+      setState(() {
+        _credito = credito;
+        _abonos = ordenados;
+        _nombreCliente =
+            cliente?.etiqueta ?? credito.clienteNombre ?? '---';
       });
-
-    if (!mounted) return;
-    setState(() {
-      _abonos = ordenados;
-      _nombreCliente =
-          cliente?.etiqueta ?? credito.clienteNombre ?? '---';
-      _cargando = false;
-    });
+    } catch (_) {
+      // Se mantiene lo que ya estaba en memoria.
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -104,13 +156,13 @@ class _HistorialAbonosScreenState extends State<HistorialAbonosScreen> {
 
   /// Monto total del credito con intereses: valor * (1 + %interes/100).
   double get _montoConIntereses {
-    final c = widget.credito;
+    final c = _credito;
     return c.valorCredito * (1 + (c.porcentajeInteres / 100));
   }
 
   /// Saldo del abono en la posicion [indice] de [_abonos].
   double _saldoAbono(int indice) {
-    final c = widget.credito;
+    final c = _credito;
     if (c.esAdicional) {
       // Abonos posteriores (no devolucion) se suman al saldo base.
       final posteriores = _abonos
@@ -167,26 +219,25 @@ class _HistorialAbonosScreenState extends State<HistorialAbonosScreen> {
           ChipRuta(),
           SizedBox(width: 4),
           BotonSync(),
+          BotonModoOscuro(),
         ],
       ),
       drawer: const MenuLateral(),
-      body: _cargando
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: EdgeInsets.zero,
-              children: [
-                _banner(),
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: _hayRegistros ? _contenido() : _vacio(),
-                ),
-              ],
-            ),
+      body: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          _banner(),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: _hayRegistros ? _contenido() : _vacio(),
+          ),
+        ],
+      ),
     );
   }
 
   bool get _hayRegistros =>
-      widget.credito.idCredito > 0 || _abonos.isNotEmpty;
+      _credito.idCredito > 0 || _abonos.isNotEmpty;
 
   Widget _banner() {
     return Container(
@@ -229,7 +280,7 @@ class _HistorialAbonosScreenState extends State<HistorialAbonosScreen> {
     final tarjetas = <Widget>[];
 
     // Desembolso del credito (tipo_registro = 'credito').
-    if (widget.credito.idCredito > 0) {
+    if (_credito.idCredito > 0) {
       tarjetas.add(_tarjetaDesembolso());
     }
 
@@ -247,7 +298,7 @@ class _HistorialAbonosScreenState extends State<HistorialAbonosScreen> {
         const SizedBox(height: 4),
         _total('Total Abonos ($_contadorAbonos):', Moneda.formatear(_totalAbonos),
             c.verde),
-        _total('Saldo Actual:', Moneda.formatear(widget.credito.saldoActual),
+        _total('Saldo Actual:', Moneda.formatear(_credito.saldoActual),
             c.rojo),
       ],
     );
@@ -324,7 +375,7 @@ class _HistorialAbonosScreenState extends State<HistorialAbonosScreen> {
   /// Desembolso del credito: concepto "Capital + Interes" y monto en rojo.
   Widget _tarjetaDesembolso() {
     final c = AppColors.of(context);
-    final credito = widget.credito;
+    final credito = _credito;
     final header = _headerTarjeta(
       izquierda: Text(
         'Capital + Interés',

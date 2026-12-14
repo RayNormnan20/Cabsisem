@@ -10,6 +10,7 @@ import '../screens/clientes_screen.dart';
 import '../screens/creditos_screen.dart';
 import '../screens/creditos_vencidos_screen.dart';
 import '../screens/yapes_screen.dart';
+import 'boton_modo_oscuro.dart';
 import 'boton_sync.dart';
 import 'chip_ruta.dart';
 import 'dialogo_seleccion_ruta.dart';
@@ -158,14 +159,6 @@ class MenuLateral extends StatelessWidget {
                 AppScope.of(context).descargar();
               },
             ),
-            _item(
-              icono: estado.modoOscuro
-                  ? Icons.light_mode_outlined
-                  : Icons.dark_mode_outlined,
-              titulo: estado.modoOscuro ? 'Modo claro' : 'Modo oscuro',
-              onTap: () =>
-                  AppScope.of(context).cambiarModoOscuro(!estado.modoOscuro),
-            ),
             const SizedBox(height: 16),
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 16),
@@ -269,6 +262,7 @@ class Proximamente extends StatelessWidget {
           ChipRuta(),
           SizedBox(width: 4),
           BotonSync(),
+          BotonModoOscuro(),
         ],
       ),
       drawer: const MenuLateral(),

@@ -16,7 +16,13 @@ class ApiClient {
       connectTimeout: AppConfig.timeout,
       receiveTimeout: AppConfig.timeout,
       sendTimeout: AppConfig.timeoutSubida,
-      headers: const {'Accept': 'application/json'},
+      // `X-Client-App` delata el origen movil (API/APK) para que el log de
+      // actividad de la web muestre "MOVIL APP: ..." en vez de confundirlo con
+      // una accion hecha desde el panel web.
+      headers: const {
+        'Accept': 'application/json',
+        'X-Client-App': 'movil',
+      },
       responseType: ResponseType.json,
     ),
   );

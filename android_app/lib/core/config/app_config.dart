@@ -7,11 +7,8 @@ class AppConfig {
 
   static const String appName = 'Cabsisem';
 
-  /// URL base de la API v1. Se puede cambiar desde la pantalla de Ajustes.
-  /// Nota: 10.0.2.2 equivale al localhost de la PC cuando se usa el emulador.
-  /// 
-  ///   static const String defaultBaseUrl = 'https://kassisem.tech/api/v1';
-  static const String defaultBaseUrl = 'http://10.0.2.2:8000/api/v1';
+  /// URL base de la API v1. La app trabaja solo contra produccion.
+  static const String defaultBaseUrl = 'https://kassisem.tech/api/v1';
 
   static const Duration timeout = Duration(seconds: 20);
   static const Duration timeoutSubida = Duration(seconds: 60);
@@ -38,6 +35,7 @@ class Endpoints {
 
   static String creditosDeRuta(int idRuta) => '/rutas/$idRuta/creditos';
   static String clientesDeRuta(int idRuta) => '/rutas/$idRuta/clientes';
+  static String yapesDeRuta(int idRuta) => '/rutas/$idRuta/yapes';
   static String abonosDeRuta(int idRuta) => '/rutas/$idRuta/abonos';
 
   /// Activa/desactiva el segundo recorrido del credito (modal del web).
