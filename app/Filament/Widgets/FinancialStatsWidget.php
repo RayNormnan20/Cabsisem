@@ -51,6 +51,7 @@ class FinancialStatsWidget extends Widget
         $totalPagosEfectivoHoy = 0; // Total de pagos Efectivo del día
         $countPagosYapeHoy = 0; // Cantidad de pagos Yape del día
         $countPagosEfectivoHoy = 0; // Cantidad de pagos Efectivo del día
+        $hoy = now()->toDateString(); // Fecha de hoy reutilizada en los totales del día
 
         // --- Lógica para Clientes por Ruta ---
         $clientesQuery = Clientes::query();
@@ -67,9 +68,9 @@ class FinancialStatsWidget extends Widget
                 $query->where('id_ruta', $selectedRutaId);
             });
         }
-        $totalCreditosRutaCount = $creditosQuery->count();
-        // Asume que la tabla 'creditos' tiene una columna 'monto' para la suma
-        $totalCreditosRutaSum = $creditosQuery->sum('valor_credito'); 
+        // Solo los créditos OTORGADOS HOY (totales del día).
+        $totalCreditosRutaCount = (clone $creditosQuery)->whereDate('created_at', $hoy)->count();
+        $totalCreditosRutaSum = (clone $creditosQuery)->whereDate('created_at', $hoy)->sum('valor_credito');
 
         // --- Lógica para Abonos por Ruta ---
         $abonosQuery = Abonos::query();
@@ -79,8 +80,9 @@ class FinancialStatsWidget extends Widget
                 $query->where('id_ruta', $selectedRutaId);
             });
         }
-        $totalAbonosRutaCount = $abonosQuery->count();
-        $totalAbonosRutaSum = $abonosQuery->sum('monto_abono');
+        // Solo los abonos REGISTRADOS HOY (totales del día).
+        $totalAbonosRutaCount = (clone $abonosQuery)->whereDate('created_at', $hoy)->count();
+        $totalAbonosRutaSum = (clone $abonosQuery)->whereDate('created_at', $hoy)->sum('monto_abono');
 
         $abonosHoyQuery = Abonos::query()->whereDate('created_at', now()->toDateString());
         if ($selectedRutaId) {
@@ -119,9 +121,8 @@ class FinancialStatsWidget extends Widget
         $countPagosEfectivoHoy = $pagosEfectivoHoyQuery->count();
         $totalPagosEfectivoHoy = $pagosEfectivoHoyQuery->sum('monto_abono');
 
-        // Cálculo de cuotas
+        // Cálculo de cuotas (sobre TODOS los créditos activos, sin filtrar por fecha)
         $creditos = $creditosQuery->where('saldo_actual', '>', 0)->get(); // Solo créditos activos
-        $hoy = now()->toDateString();
 
         foreach ($creditos as $credito) {
             // Cuotas pendientes totales

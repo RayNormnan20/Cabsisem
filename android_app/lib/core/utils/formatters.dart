@@ -4,14 +4,16 @@ import 'package:intl/intl.dart';
 class Moneda {
   Moneda._();
 
+  /// Formato de las vistas moviles del web (`number_format($v, 2)`): miles con
+  /// coma y decimales con punto. Ejemplo: "S/ 1,000.00".
   static final NumberFormat _formato = NumberFormat.currency(
-    locale: 'es_PE',
+    locale: 'en_US',
     symbol: 'S/ ',
     decimalDigits: 2,
   );
 
-  /// Mismo formato que la web (number_format: miles con punto, decimales con
-  /// coma). Ejemplo: "S/ 70.907,21".
+  /// Formato del dashboard del web (miles con punto, decimales con coma).
+  /// Ejemplo: "S/ 70.907,21".
   static final NumberFormat _web = NumberFormat('#,##0.00', 'de_DE');
 
   /// Formatea un numero como "S/ 1,234.50". Acepta null.

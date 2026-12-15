@@ -5,6 +5,9 @@ import '../core/theme/web_colors.dart';
 import '../core/utils/formatters.dart';
 import '../models/dashboard.dart';
 import '../state/app_scope.dart';
+import 'abonos_page_screen.dart';
+import 'clientes_screen.dart';
+import 'creditos_screen.dart';
 
 /// Escritorio: replica el widget de la web (FinancialStatsWidget) con las
 /// mismas tarjetas y colores, filtrado por la ruta seleccionada.
@@ -113,12 +116,21 @@ class DashboardScreen extends StatelessWidget {
     );
   }
 
+  /// Abre la pantalla pedida, igual que el menu lateral: deja el destino como
+  /// unica pantalla encima del escritorio (no apila vistas).
+  void _abrir(BuildContext context, Widget destino) {
+    final navigator = Navigator.of(context);
+    navigator.popUntil((ruta) => ruta.isFirst);
+    navigator.push(MaterialPageRoute(builder: (_) => destino));
+  }
+
   Widget _clientes(BuildContext context, Dashboard d) {
     return _detalle(
       context,
       borde: WebColors.primary,
       titulo: 'CLIENTES',
       lineas: ['${d.clientesRegistrados} registrados'],
+      onTap: () => _abrir(context, const ClientesScreen()),
     );
   }
 
@@ -131,6 +143,7 @@ class DashboardScreen extends StatelessWidget {
         '${d.abonosRegistrados} registrados',
         '${Moneda.web(d.abonosAbonados)} abonados',
       ],
+      onTap: () => _abrir(context, const AbonosPageScreen()),
     );
   }
 
@@ -143,6 +156,7 @@ class DashboardScreen extends StatelessWidget {
         '${d.creditosActivos} activos',
         '${Moneda.web(d.creditosOtorgados)} otorgados',
       ],
+      onTap: () => _abrir(context, const CreditosScreen()),
     );
   }
 
@@ -207,9 +221,10 @@ class DashboardScreen extends StatelessWidget {
     required Color borde,
     required String titulo,
     required List<String> lineas,
+    VoidCallback? onTap,
   }) {
     final c = AppColors.of(context);
-    return Container(
+    final tarjeta = Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: c.tarjeta,
@@ -235,6 +250,13 @@ class DashboardScreen extends StatelessWidget {
             ),
         ],
       ),
+    );
+
+    if (onTap == null) return tarjeta;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: tarjeta,
     );
   }
 

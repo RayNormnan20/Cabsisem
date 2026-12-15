@@ -42,16 +42,18 @@ class DashboardApiController extends Controller
         if ($idRuta) {
             $creditosQuery->whereHas('cliente', fn ($query) => $query->where('id_ruta', $idRuta));
         }
-        $totalCreditosCount = (clone $creditosQuery)->count();
-        $totalCreditosSum = (clone $creditosQuery)->sum('valor_credito');
+        // Solo los creditos otorgados HOY (totales del dia).
+        $totalCreditosCount = (clone $creditosQuery)->whereDate('created_at', $hoy)->count();
+        $totalCreditosSum = (clone $creditosQuery)->whereDate('created_at', $hoy)->sum('valor_credito');
 
         // --- Abonos de la ruta ---
         $abonosQuery = Abonos::query();
         if ($idRuta) {
             $abonosQuery->whereHas('credito.cliente', fn ($query) => $query->where('id_ruta', $idRuta));
         }
-        $totalAbonosCount = (clone $abonosQuery)->count();
-        $totalAbonosSum = (clone $abonosQuery)->sum('monto_abono');
+        // Solo los abonos registrados HOY (totales del dia).
+        $totalAbonosCount = (clone $abonosQuery)->whereDate('created_at', $hoy)->count();
+        $totalAbonosSum = (clone $abonosQuery)->whereDate('created_at', $hoy)->sum('monto_abono');
 
         // --- Pagos de hoy ---
         $abonosHoyQuery = Abonos::query()->whereDate('created_at', $hoy);
