@@ -370,7 +370,7 @@ class CreditoApiController extends Controller
             'fecha_credito' => ['required', 'date'],
             'valor_credito' => ['required', 'numeric', 'min:1'],
             'porcentaje_interes' => ['required', 'numeric', 'min:0', 'max:100'],
-            'forma_pago' => ['nullable', 'integer', 'exists:tipo_pago,id_forma_pago'],
+            'forma_pago' => ['nullable', 'integer', 'exists:forma_pago,id_forma_pago'],
             'dias_plazo' => ['nullable', 'integer', 'min:1'],
             'orden_cobro' => ['required', 'integer', 'exists:orden_cobro,id_orden_cobro'],
             'nombre_yape' => ['nullable', 'array'],
