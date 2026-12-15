@@ -72,7 +72,6 @@ class _LoginScreenState extends State<LoginScreen> {
         _valor += d;
       } else {
         _clave += d;
-        _etiqueta = '';
       }
       _error = '';
     });
@@ -84,7 +83,6 @@ class _LoginScreenState extends State<LoginScreen> {
         if (!_valor.endsWith('.')) _valor += '.';
       } else {
         if (!_clave.endsWith('.')) _clave += '.';
-        _etiqueta = '';
       }
       _error = '';
     });
@@ -126,7 +124,6 @@ class _LoginScreenState extends State<LoginScreen> {
         _clave = esOperadorFinal.hasMatch(_clave)
             ? '${_clave.substring(0, _clave.length - 1)}$op'
             : '$_clave$op';
-        _etiqueta = '';
       }
       _error = '';
     });
@@ -381,25 +378,22 @@ class _LoginScreenState extends State<LoginScreen> {
         ? (_valor.isEmpty ? '\u00A0' : _valor.replaceAll('*', 'x'))
         : (_clave.isEmpty ? '\u00A0' : '*' * _clave.length);
 
+    // El rotulo "Clave" se oculta en cuanto el usuario empieza a escribir la
+    // contrasena (mismo comportamiento que la web).
+    final etiqueta = _clave.isEmpty ? _etiqueta : '';
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (widget.aviso != null) ...[
-            Text(
-              widget.aviso!,
-              style: TextStyle(fontSize: 13, color: c.labelTenue),
-            ),
-            const SizedBox(height: 12),
-          ],
           const Spacer(),
           Text(
-            _etiqueta,
+            etiqueta,
             style: TextStyle(
-              fontSize: _etiqueta.isEmpty ? 15 : 24,
-              fontWeight: _etiqueta.isEmpty ? FontWeight.normal : FontWeight.w600,
-              color: _etiqueta.isEmpty ? c.labelTenue : _text,
+              fontSize: etiqueta.isEmpty ? 15 : 32,
+              fontWeight: etiqueta.isEmpty ? FontWeight.normal : FontWeight.w600,
+              color: etiqueta.isEmpty ? c.labelTenue : _text,
             ),
           ),
           const SizedBox(height: 10),
@@ -498,7 +492,7 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Text(
               texto,
               style: TextStyle(
-                fontSize: 32,
+                fontSize: 42,
                 fontWeight: igual ? FontWeight.w600 : FontWeight.normal,
                 color: operador ? c.labelTenue : _text,
               ),

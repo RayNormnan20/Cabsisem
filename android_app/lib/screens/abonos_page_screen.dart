@@ -230,10 +230,17 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
     return lista.take(20).toList();
   }
 
-  /// Creditos de la ruta (para el tab CREDITOS), filtrados por el cliente.
+  /// Creditos del CLIENTE seleccionado (tab CREDITOS), igual que el web
+  /// (`getMobileCreditosList()`): se filtra por `id_cliente` y, si no hay
+  /// cliente elegido, el listado queda vacio. Nunca se muestran los creditos
+  /// de toda la ruta.
   List<Credito> get _creditosListado {
-    if (_creditoSel == null) return _creditos;
-    return _creditos.where((c) => c.idCliente == _creditoSel!.idCliente).toList();
+    final seleccionado = _creditoSel;
+    if (seleccionado == null) return const [];
+    return _creditos
+        .where((c) => c.idCliente == seleccionado.idCliente)
+        .toList()
+      ..sort((a, b) => b.idCredito.compareTo(a.idCredito));
   }
 
   // ---------------------------------------------------------------------------
@@ -661,7 +668,9 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
     if (_tab == 'creditos') {
       final creditos = _creditosListado;
       if (creditos.isEmpty) {
-        return [_vacio(context, 'No hay créditos para el filtro seleccionado.')];
+        // Igual que el web: cuando no hay cliente (o no tiene creditos) el
+        // listado muestra "Sin créditos".
+        return [_vacio(context, 'Sin créditos')];
       }
       return creditos.map((credito) => _tarjetaCredito(context, credito)).toList();
     }
@@ -917,173 +926,256 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
 
   Widget _tarjetaCredito(BuildContext context, Credito credito) {
     final c = AppColors.of(context);
+    final oscuro = c.esOscuro;
     final nombre = credito.clienteNombre ?? _nombreDeCliente(credito.idCliente);
+
     // Igual que el web: el credito esta ACTIVO mientras tenga saldo pendiente.
     final activo = credito.saldoActual > 0;
-    final vencido = activo && credito.vencido;
+    final vencida = activo && credito.vencido;
+    final diasVencidos = vencida ? credito.diasVencidos : 0;
 
-    // Cuota: en los creditos adicionales el web muestra el porcentaje de
-    // interes en lugar del valor de la cuota.
-    final cuota = credito.esAdicional
-        ? Moneda.formatear(credito.porcentajeInteres)
-        : Moneda.formatear(credito.valorCuota);
-    final interes = '${_sinDecimales(credito.porcentajeInteres)} %';
-    final detalle = credito.entrega?.trim();
+    // Colores del CSS de `create-abonos-responsive.blade.php` (`.credito-item`).
+    final divider = oscuro ? const Color(0xFF374151) : const Color(0xFFF1F5F9);
+    final labelColor = oscuro ? const Color(0xFFCBD5E1) : const Color(0xFF64748B);
+    final valueColor = oscuro ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A);
+    final danger = oscuro ? const Color(0xFFF87171) : const Color(0xFFEF4444);
+
+    final plazo = credito.diasPlazo;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(12),
+      margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         color: c.tarjeta,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: c.borde),
+        // Franja lateral: azul si el credito esta activo, naranja si ya se pago.
+        border: Border(
+          left: BorderSide(
+            color: activo ? const Color(0xFF3B82F6) : const Color(0xFFF97316),
+            width: 4,
+          ),
+        ),
         boxShadow: const [
-          BoxShadow(color: Color(0x0F0F172A), offset: Offset(0, 2), blurRadius: 8),
+          BoxShadow(color: Color(0x14000000), offset: Offset(0, 2), blurRadius: 8),
         ],
       ),
+      clipBehavior: Clip.antiAlias,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  nombre,
-                  style: TextStyle(
-                    color: c.texto,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
+          // Cabecera: nombre del cliente + badge ACTIVO / PAGADO.
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              color: c.tarjetaSuave,
+              border: Border(bottom: BorderSide(color: c.borde)),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    nombre,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: c.texto,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              _badgeEstado(activo),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _campoCredito(context, 'FECHA', Fechas.fecha(credito.fechaCredito)),
-                    _campoCredito(context, 'SALDO', Moneda.formatear(credito.saldoActual)),
-                    _campoCredito(context, 'INTERÉS', interes),
-                    _campoCredito(context, 'USUARIO', credito.usuarioCreador ?? 'Sin usuario'),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _campoCredito(context, 'VALOR', Moneda.formatear(credito.valorCredito)),
-                    _campoCredito(context, 'CUOTA', cuota),
-                    _campoCredito(context, 'TIPO', _formaPago(credito)),
-                    _campoCredito(
-                      context,
-                      'VENCIMIENTO',
-                      Fechas.fecha(credito.fechaVencimiento),
-                      color: vencido ? const Color(0xFFDC2626) : _verde,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          if (detalle != null && detalle.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: c.tarjetaSuave,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                'Detalle: $detalle',
-                style: TextStyle(color: c.label, fontSize: 11.5),
-              ),
+                const SizedBox(width: 8),
+                _badgeEstado(context, activo),
+              ],
             ),
-          ],
-          const SizedBox(height: 10),
-          _botonAccion(
-            texto: 'Ver Historial',
-            icono: Icons.history,
-            color: _azul,
-            onTap: () => _abrirHistorialCredito(credito),
+          ),
+          // Cuerpo: las mismas 10 filas que el web, en el mismo orden.
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _filaCredito('Días Transcurridos',
+                    '${_diasTranscurridos(credito.fechaCredito)}',
+                    labelColor: labelColor, valueColor: valueColor, divider: divider),
+                _filaCredito('Días vencidos', '$diasVencidos',
+                    labelColor: labelColor,
+                    valueColor: valueColor,
+                    divider: divider,
+                    colorValor: diasVencidos > 0 ? danger : null),
+                _filaCredito('Capital', Moneda.formatear(credito.valorCredito),
+                    labelColor: labelColor, valueColor: valueColor, divider: divider),
+                _filaCredito('Abonos', Moneda.formatear(_sumaAbonos(credito.idCredito)),
+                    labelColor: labelColor, valueColor: valueColor, divider: divider),
+                _filaCredito('Saldo', Moneda.formatear(_saldoMostrar(credito)),
+                    labelColor: labelColor, valueColor: valueColor, divider: divider),
+                _filaCredito('Interes %', '${credito.porcentajeInteres.round()}%',
+                    labelColor: labelColor, valueColor: valueColor, divider: divider),
+                _filaCredito('Tipo',
+                    (plazo != null && plazo > 0) ? '$plazo días' : '---',
+                    labelColor: labelColor, valueColor: valueColor, divider: divider),
+                _filaCredito('Usuario', credito.usuarioCreador ?? '---',
+                    labelColor: labelColor, valueColor: valueColor, divider: divider),
+                _filaCredito('Fecha', Fechas.fecha(credito.fechaCredito),
+                    labelColor: labelColor, valueColor: valueColor, divider: divider),
+                _filaCredito('Entrega', _entregaDe(credito),
+                    labelColor: labelColor,
+                    valueColor: valueColor,
+                    divider: divider,
+                    ultima: true),
+                // Acciones (separadas por una linea, igual que el web).
+                Container(
+                  margin: const EdgeInsets.only(top: 12),
+                  padding: const EdgeInsets.only(top: 12),
+                  decoration: BoxDecoration(
+                    border: Border(top: BorderSide(color: c.borde)),
+                  ),
+                  child: _botonHistorialCredito(credito),
+                ),
+              ],
+            ),
           ),
         ],
       ),
     );
   }
 
-  /// Badge ACTIVO / PAGADO de la tarjeta de credito (igual que el web).
-  Widget _badgeEstado(bool activo) {
-    final fondo = activo ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E2);
-    final texto = activo ? const Color(0xFF15803D) : const Color(0xFFB91C1C);
+  /// Fila etiqueta/valor de la tarjeta de credito: etiqueta a la izquierda y
+  /// valor a la derecha, con la linea divisoria del web.
+  Widget _filaCredito(
+    String etiqueta,
+    String valor, {
+    required Color labelColor,
+    required Color valueColor,
+    required Color divider,
+    Color? colorValor,
+    bool ultima = false,
+  }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: 4),
       decoration: BoxDecoration(
-        color: fondo,
-        borderRadius: BorderRadius.circular(6),
+        border: ultima ? null : Border(bottom: BorderSide(color: divider)),
       ),
-      child: Text(
-        activo ? 'ACTIVO' : 'PAGADO',
-        style: TextStyle(
-          color: texto,
-          fontSize: 10,
-          fontWeight: FontWeight.w900,
-          letterSpacing: 0.6,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Text(
+              etiqueta,
+              style: TextStyle(
+                color: labelColor,
+                fontSize: 14,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              valor,
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                color: colorValor ?? valueColor,
+                fontSize: 18,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Suma de los abonos del credito (sin devoluciones), igual que la columna
+  /// `suma_abonos` del web.
+  double _sumaAbonos(int idCredito) {
+    var total = 0.0;
+    for (final abono in _abonos) {
+      if (abono.idCredito != idCredito || abono.esDevolucion) continue;
+      total += abono.montoAbono;
+    }
+    return total;
+  }
+
+  /// `calculateDisplayedSaldo()` del web: saldo recalculado con el monto mas
+  /// intereses, menos el descuento aplicado y los abonos (sin devoluciones).
+  double _saldoMostrar(Credito credito) {
+    if (credito.esAdicional) {
+      return double.parse(credito.saldoActual.toStringAsFixed(2));
+    }
+    final totalConIntereses =
+        credito.valorCredito * (1 + (credito.porcentajeInteres / 100));
+    final saldo =
+        totalConIntereses - credito.descuentoAplicado - _sumaAbonos(credito.idCredito);
+    return double.parse(saldo.toStringAsFixed(2));
+  }
+
+  /// Dias desde la fecha del credito hasta hoy, con la misma cuenta que el
+  /// resumen del panel (`diffInDays(now())` del web).
+  int _diasTranscurridos(String? fechaCredito) {
+    final fecha = Fechas.parsear(fechaCredito);
+    if (fecha == null) return 0;
+    final hoy = DateTime.now();
+    final dias = DateTime(hoy.year, hoy.month, hoy.day)
+        .difference(DateTime(fecha.year, fecha.month, fecha.day))
+        .inDays;
+    return dias < 0 ? 0 : dias;
+  }
+
+  /// Entrega del credito ("Yape: S/ 150,000.00", ...) o "---", igual que el web.
+  String _entregaDe(Credito credito) {
+    final entrega = credito.entrega?.trim();
+    return (entrega == null || entrega.isEmpty) ? '---' : entrega;
+  }
+
+  /// Boton "Ver Historial" de la tarjeta (btn-primary azul del web).
+  Widget _botonHistorialCredito(Credito credito) {
+    return Material(
+      color: const Color(0xFF3B82F6),
+      borderRadius: BorderRadius.circular(6),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(6),
+        onTap: () => _abrirHistorialCredito(credito),
+        child: const SizedBox(
+          height: 38,
+          child: Center(
+            child: Text(
+              'Ver Historial',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
         ),
       ),
     );
   }
 
-  /// Campo etiqueta/valor del grid de la tarjeta de credito.
-  Widget _campoCredito(
-    BuildContext context,
-    String etiqueta,
-    String valor, {
-    Color? color,
-  }) {
-    final c = AppColors.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            etiqueta,
-            style: TextStyle(
-              color: c.labelTenue,
-              fontSize: 10,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.4,
-            ),
-          ),
-          const SizedBox(height: 1),
-          Text(
-            valor,
-            style: TextStyle(
-              color: color ?? c.texto,
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ],
+  /// Badge ACTIVO / PAGADO de la tarjeta de credito (colores del web).
+  Widget _badgeEstado(BuildContext context, bool activo) {
+    final oscuro = AppColors.of(context).esOscuro;
+    final fondo = activo
+        ? (oscuro ? const Color(0xFF064E3B) : const Color(0xFFD4EDDA))
+        : (oscuro ? const Color(0xFF7F1D1D) : const Color(0xFFF8D7DA));
+    final texto = activo
+        ? (oscuro ? const Color(0xFFA7F3D0) : const Color(0xFF155724))
+        : (oscuro ? const Color(0xFFFECACA) : const Color(0xFF721C24));
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: fondo,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        activo ? 'ACTIVO' : 'PAGADO',
+        style: TextStyle(
+          color: texto,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
-  }
-
-  /// Muestra el numero sin decimales cuando son ".0" (p.ej. "10", no "10.0"),
-  /// igual que el web.
-  static String _sinDecimales(double valor) {
-    if (valor == valor.roundToDouble()) return valor.toInt().toString();
-    return valor.toString();
   }
 }
 

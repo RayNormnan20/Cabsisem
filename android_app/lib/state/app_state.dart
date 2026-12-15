@@ -63,7 +63,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   /// vuelve a bajar TODOS los clientes de la ruta (repara equipos que quedaron
   /// con la lista reducida) y (2) llena la tabla local `conceptos_caja` que se
   /// acaba de crear.
-  static const int _datosVersionActual = 5;
+  ///
+  /// v6: el listado por cliente de "Abonos" (pestana Creditos) ahora muestra
+  /// tambien los creditos CANCELADOS. Sube para forzar UNA descarga completa
+  /// que traiga esos creditos, que antes se filtraban en el endpoint.
+  static const int _datosVersionActual = 6;
 
   bool iniciando = true;
   bool descargando = false;

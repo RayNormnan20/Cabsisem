@@ -28,8 +28,12 @@ class RutaApiController extends Controller
     }
 
     /**
-     * Descarga previa: creditos activos (con su cliente) de la ruta para
-     * poder registrar abonos sin conexion.
+     * Descarga previa: creditos de la ruta (con su cliente) para poder
+     * registrar abonos sin conexion.
+     *
+     * Se devuelven TODOS los creditos, no solo los activos: el listado por
+     * cliente de la app (pestana Creditos de "Abonos") muestra sus creditos
+     * activos y cancelados, igual que el web (`getMobileCreditosList()`).
      */
     public function creditos(Request $request, int $idRuta)
     {
@@ -37,7 +41,6 @@ class RutaApiController extends Controller
 
         $creditos = Creditos::query()
             ->where('id_ruta', $idRuta)
-            ->where('saldo_actual', '>', 0)
             ->with(['cliente', 'usuarioCreador', 'conceptosCredito', 'tipoPago'])
             ->get();
 

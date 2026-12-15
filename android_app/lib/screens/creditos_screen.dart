@@ -64,7 +64,10 @@ class _CreditosScreenState extends State<CreditosScreen> {
     try {
       final lista = await AppScope.of(context).creditosDeRuta();
       if (!mounted) return;
-      setState(() => _datos = lista);
+      // Esta seccion lista solo los creditos ACTIVOS de la ruta (con saldo
+      // pendiente). Los cancelados/pagados solo aparecen en el listado por
+      // cliente de la pestana Creditos de "Abonos".
+      setState(() => _datos = lista.where((c) => c.saldoActual > 0).toList());
     } catch (_) {
       // Se mantiene la lista anterior.
     }
