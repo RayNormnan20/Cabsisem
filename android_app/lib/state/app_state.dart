@@ -26,6 +26,7 @@ import '../repositories/auth_repository.dart';
 import '../repositories/catalogo_repository.dart';
 import '../repositories/cliente_repository.dart';
 import '../repositories/concepto_caja_repository.dart';
+import '../repositories/credito_repository.dart';
 import '../repositories/dashboard_repository.dart';
 import '../repositories/ruta_repository.dart';
 
@@ -40,6 +41,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   late RutaRepository _rutas;
   late AbonoRepository _abonos;
   late ClienteRepository _clientesRepo;
+  late CreditoRepository _creditosRepo;
   late ConceptoCajaRepository _conceptosCaja;
   late CatalogoRepository _catalogos;
   late DashboardRepository _dashboard;
@@ -149,6 +151,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _rutas = RutaRepository(api);
     _abonos = AbonoRepository(api);
     _clientesRepo = ClienteRepository(api);
+    _creditosRepo = CreditoRepository(api);
     _conceptosCaja = ConceptoCajaRepository(api);
     _catalogos = CatalogoRepository(api, prefs);
     _dashboard = DashboardRepository(api);
@@ -917,6 +920,17 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     final cliente = await _clientesRepo.crear(idRuta: actual.idRuta, datos: datos);
     _notificar();
     return cliente;
+  }
+
+  /// Crea un crédito en la ruta actual (replica el formulario del web).
+  Future<Credito> crearCredito(DatosCredito datos) async {
+    final actual = ruta;
+    if (actual == null) {
+      throw ApiException('Selecciona una ruta antes de crear un crédito.');
+    }
+    final credito = await _creditosRepo.crear(datos);
+    _notificar();
+    return credito;
   }
 
   /// Actualiza los datos de un cliente existente.

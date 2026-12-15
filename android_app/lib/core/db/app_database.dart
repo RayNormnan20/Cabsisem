@@ -14,7 +14,7 @@ import 'package:sqflite/sqflite.dart';
 class AppDatabase {
   AppDatabase._();
 
-  static const int _version = 10;
+  static const int _version = 11;
 
   /// Bases abiertas por usuario activo (se reutilizan entre cambios).
   static final Map<int, Database> _bases = {};
@@ -164,6 +164,13 @@ class AppDatabase {
     if (anterior < 10) {
       await db.execute('ALTER TABLE conceptos_caja ADD COLUMN client_uuid TEXT');
     }
+
+    // v11: configuracion de credito de la ruta (si el interes es editable y el
+    // % por defecto de la oficina). Se usa en el formulario de crear credito.
+    if (anterior < 11) {
+      await db.execute('ALTER TABLE rutas ADD COLUMN editar_interes_credito INTEGER NOT NULL DEFAULT 0');
+      await db.execute('ALTER TABLE rutas ADD COLUMN porcentaje_interes_default REAL');
+    }
   }
 
   static Future<void> _crearEsquema(Database db, int version) async {
@@ -176,7 +183,9 @@ class AppDatabase {
         nombre_completo TEXT,
         activa INTEGER NOT NULL DEFAULT 1,
         cerrada INTEGER NOT NULL DEFAULT 0,
-        id_oficina INTEGER
+        id_oficina INTEGER,
+        editar_interes_credito INTEGER NOT NULL DEFAULT 0,
+        porcentaje_interes_default REAL
       )
     ''');
 

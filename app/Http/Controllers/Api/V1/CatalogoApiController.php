@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\Concepto;
+use App\Models\OrdenCobro;
 use App\Models\TipoDocumento;
 use App\Models\TipoPago;
 use App\Models\YapeCliente;
@@ -35,6 +36,21 @@ class CatalogoApiController extends Controller
     ];
 
     /**
+     * Formas de entrega del desglose del credito. Deben coincidir EXACTAMENTE
+     * con las opciones del select "Forma de entrega" de CreditosResource.
+     *
+     * @var array<int, string>
+     */
+    private const TIPOS_CONCEPTO_ENTREGA = [
+        'Efectivo',
+        'Yape',
+        'Caja',
+        'Caja Dueño',
+        'Saldo renovación',
+        'Abono para completar préstamo',
+    ];
+
+    /**
      * Catalogos que la app descarga una vez para operar sin conexion
      * (selects de la pantalla de abonos).
      *
@@ -60,6 +76,16 @@ class CatalogoApiController extends Controller
                     ->get(['id_tipo_documento', 'nombre']),
 
                 'tipos_concepto_abono' => self::TIPOS_CONCEPTO_ABONO,
+
+                // Tipos de entrega del desglose del credito (pantalla "Crear
+                // Crédito"), iguales a las del formulario web.
+                'tipos_concepto_entrega' => self::TIPOS_CONCEPTO_ENTREGA,
+
+                // Ordenes de cobro activas (select "Orden de Cobro").
+                'ordenes_cobro' => OrdenCobro::query()
+                    ->where('activo', true)
+                    ->orderBy('nombre')
+                    ->get(['id_orden_cobro', 'nombre']),
 
                 // Visibilidad de los switches/opciones, igual que el web.
                 'abono_flags' => [

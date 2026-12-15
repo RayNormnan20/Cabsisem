@@ -13,6 +13,7 @@ import '../widgets/boton_modo_oscuro.dart';
 import '../widgets/boton_sync.dart';
 import '../widgets/chip_ruta.dart';
 import '../widgets/menu_lateral.dart';
+import 'crear_credito_screen.dart';
 
 /// Formulario para crear o editar un cliente.
 ///
@@ -47,6 +48,9 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
   bool _activo = true;
   bool _guardando = false;
   bool _inicializado = false;
+
+  /// "Crear crédito después de guardar" (mismo toggle del web, solo al crear).
+  bool _crearCredito = true;
 
   /// Foto nueva elegida en este formulario (ruta local). Las existentes se
   /// conservan tal cual si no se reemplazan.
@@ -147,13 +151,26 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
         foto2Base64: await _aBase64(_foto2Path),
       );
 
+      final Cliente cliente;
       if (_esEdicion) {
-        await estado.actualizarCliente(widget.cliente!.idCliente, datos);
+        cliente = await estado.actualizarCliente(widget.cliente!.idCliente, datos);
       } else {
-        await estado.crearCliente(datos);
+        cliente = await estado.crearCliente(datos);
       }
 
       if (!mounted) return;
+
+      // Igual que el web: con el toggle "Crear crédito después de guardar"
+      // activo (solo al crear) se va directo a la pantalla de crear crédito.
+      if (!_esEdicion && _crearCredito) {
+        await Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => CrearCreditoScreen(idCliente: cliente.idCliente),
+          ),
+        );
+        if (!mounted) return;
+      }
+
       Navigator.of(context).pop(true);
     } on ApiException catch (error) {
       if (!mounted) return;
@@ -195,7 +212,7 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 28),
           children: [
-            _seccion('Información General', [
+            _seccion('Información Personal', [
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -220,14 +237,9 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
                     child: TextFormField(
                       controller: _documento,
                       keyboardType: TextInputType.number,
-                      decoration: InputDecoration(
-                        labelText: '*Documento (${_nombreTipo(tipos)})',
+                      decoration: const InputDecoration(
+                        labelText: '*No. de Documento',
                         isDense: true,
-                        suffixIcon: IconButton(
-                          tooltip: 'Tomar foto del documento',
-                          icon: const Icon(Icons.photo_camera_outlined, size: 20),
-                          onPressed: () => _tomarFoto(true),
-                        ),
                       ),
                       validator: (v) =>
                           (v == null || v.trim().isEmpty) ? 'Ingresa el documento' : null,
@@ -235,7 +247,6 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
                   ),
                 ],
               ),
-              _fotoVista(1),
               TextFormField(
                 controller: _nombre,
                 textCapitalization: TextCapitalization.words,
@@ -248,6 +259,11 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
                 decoration: const InputDecoration(labelText: '*Apellido', isDense: true),
                 validator: (v) => (v == null || v.trim().isEmpty) ? 'Ingresa el apellido' : null,
               ),
+              _fotoVista(1),
+              _fotoVista(2),
+            ]),
+            const SizedBox(height: 12),
+            _seccion('Información de Contacto', [
               TextFormField(
                 controller: _celular,
                 keyboardType: TextInputType.phone,
@@ -257,45 +273,49 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
                 decoration: const InputDecoration(labelText: 'Celular', isDense: true),
               ),
               TextFormField(
+                controller: _telefono,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'Teléfono', isDense: true),
+              ),
+              TextFormField(
                 controller: _direccion,
                 textCapitalization: TextCapitalization.sentences,
                 decoration: const InputDecoration(labelText: '*Dirección', isDense: true),
                 validator: (v) => (v == null || v.trim().isEmpty) ? 'Ingresa la dirección' : null,
               ),
               TextFormField(
-                controller: _referencias,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: 'Referencias / Alias',
-                  isDense: true,
-                ),
-              ),
-            ]),
-            const SizedBox(height: 12),
-            _seccion('Opcional', [
-              TextFormField(
-                controller: _telefono,
-                keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(labelText: 'Teléfono', isDense: true),
-              ),
-              TextFormField(
                 controller: _direccion2,
                 textCapitalization: TextCapitalization.sentences,
                 decoration: const InputDecoration(labelText: 'Dirección 2', isDense: true),
               ),
+            ]),
+            const SizedBox(height: 12),
+            _seccion('Información Adicional', [
               TextFormField(
                 controller: _ciudad,
                 textCapitalization: TextCapitalization.words,
                 decoration: const InputDecoration(labelText: 'Ciudad', isDense: true),
               ),
-              _fotoVista(2),
+              TextFormField(
+                controller: _referencias,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(labelText: 'Nombre Negocio', isDense: true),
+              ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 value: _activo,
                 activeThumbColor: c.azul,
                 onChanged: (valor) => setState(() => _activo = valor),
-                title: const Text('Cliente activo'),
+                title: const Text('Cliente Activo'),
               ),
+              if (!_esEdicion)
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _crearCredito,
+                  activeThumbColor: c.azul,
+                  onChanged: (valor) => setState(() => _crearCredito = valor),
+                  title: const Text('Crear crédito después de guardar'),
+                ),
             ]),
             const SizedBox(height: 20),
             FilledButton(
@@ -312,13 +332,6 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
         ),
       ),
     );
-  }
-
-  String _nombreTipo(List<dynamic> tipos) {
-    for (final tipo in tipos) {
-      if (tipo.id == _idTipoDocumento) return tipo.nombre.toString();
-    }
-    return 'DNI';
   }
 
   /// Tarjeta con el titulo de la seccion y sus campos separados.

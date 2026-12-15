@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../core/theme/app_theme.dart';
 import '../core/utils/formatters.dart';
@@ -10,7 +11,7 @@ import '../widgets/boton_sync.dart';
 import '../widgets/chip_ruta.dart';
 import '../widgets/menu_lateral.dart';
 import 'abono_form_screen.dart';
-import 'abonos_screen.dart';
+import 'historial_abonos_screen.dart';
 
 /// Categoría de días vencidos con su color, igual que la web.
 class _Categoria {
@@ -91,9 +92,12 @@ class _CreditosVencidosScreenState extends State<CreditosVencidosScreen> {
   /// spinner. Si falla, se conserva lo que ya estaba en memoria.
   Future<void> _cargar() async {
     try {
-      final lista = await AppScope.of(context).creditosVencidosDeRuta();
+      final estado = AppScope.of(context);
+      final lista = await estado.creditosVencidosDeRuta();
       if (!mounted) return;
-      setState(() => _datos = lista);
+      setState(() {
+        _datos = lista;
+      });
     } catch (_) {
       // Se mantiene la lista anterior.
     }
@@ -135,12 +139,13 @@ class _CreditosVencidosScreenState extends State<CreditosVencidosScreen> {
     if (mounted) await _refrescar();
   }
 
-  /// "Historial": abre el historial de abonos del crédito.
+  /// "Historial": abre el historial de abonos del crédito, igual que el botón
+  /// "Ver historial" del web.
   Future<void> _historial(CreditoVencido vencido) async {
     final credito = await _creditoDe(vencido);
     if (!mounted) return;
     await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => AbonosScreen(credito: credito)),
+      MaterialPageRoute(builder: (_) => HistorialAbonosScreen(credito: credito)),
     );
     if (mounted) await _refrescar();
   }
@@ -290,20 +295,39 @@ class _CreditosVencidosScreenState extends State<CreditosVencidosScreen> {
     );
   }
 
+  /// Tarjeta de crédito vencido con el mismo diseño del web
+  /// (`creditos-vencidos.blade.php`, clases `.cv-*`): cabecera con el cliente y
+  /// el badge VENCIDO, filas etiqueta/valor y las acciones "Pagar" /
+  /// "Ver historial".
   Widget _tarjeta(CreditoVencido vencido) {
-    final c = AppColors.of(context);
+    final oscuro = AppColors.of(context).esOscuro;
     final puedePagar = _puedeCrearAbonos() && vencido.saldoActual > 0;
 
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 6),
+    // Colores del CSS de `creditos-vencidos.blade.php`.
+    final borde = oscuro ? const Color(0xFF374151) : const Color(0xFFE9ECEF);
+    final labelColor = oscuro ? const Color(0xFF94A3B8) : const Color(0xFF6B7280);
+    final valueColor = oscuro ? const Color(0xFFF1F5F9) : const Color(0xFF111827);
+    final danger = oscuro ? const Color(0xFFF87171) : const Color(0xFFDC2626);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: oscuro ? const Color(0xFF1F2937) : Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: const [
+          BoxShadow(color: Color(0x14000000), offset: Offset(0, 2), blurRadius: 8),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // Cabecera: nombre del cliente + badge VENCIDO (`.cv-card-header`).
           Container(
-            padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             decoration: BoxDecoration(
-              color: c.tarjetaSuave,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+              color: oscuro ? const Color(0xFF111827) : const Color(0xFFF8F9FA),
+              border: Border(bottom: BorderSide(color: borde)),
             ),
             child: Row(
               children: [
@@ -313,69 +337,49 @@ class _CreditosVencidosScreenState extends State<CreditosVencidosScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: c.texto,
-                      fontSize: 15,
+                      color: valueColor,
+                      fontSize: 16,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEDE9FE),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: const Text(
-                    'VENCIDO',
-                    style: TextStyle(
-                      color: Color(0xFF5B21B6),
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
+                const SizedBox(width: 8),
+                _badgeVencido(context),
               ],
             ),
           ),
+          // Cuerpo: las filas del web, en el mismo orden.
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _detalle('Dias vencidos', '${vencido.diasAtraso}',
-                    color: vencido.diasAtraso > 0 ? const Color(0xFFDC2626) : null),
-                _detalle('Capital', Moneda.formatear(vencido.valorCredito)),
-                _detalle('Abonos', Moneda.formatear(vencido.totalAbonos)),
-                _detalle('Saldo', Moneda.formatear(vencido.saldoActual)),
-                _detalle('Interes %', '${_interes(vencido.porcentajeInteres)}%'),
-                _detalle('Dias Transcurridos', '${vencido.diasTranscurridos}'),
-                _detalle('Usuario', vencido.usuarioCreador ?? '---'),
-                _detalle('Fecha', Fechas.fecha(vencido.fechaCredito)),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
-            child: Row(
-              children: [
-                if (puedePagar) ...[
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: () => _pagar(vencido),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF16A34A),
-                      ),
-                      icon: const Icon(Icons.payments_outlined, size: 18),
-                      label: const Text('Pagar'),
-                    ),
+                _fila('Dias vencidos', '${vencido.diasAtraso}',
+                    labelColor: labelColor,
+                    valueColor: valueColor,
+                    colorValor: vencido.diasAtraso > 0 ? danger : null),
+                _fila('Capital', Moneda.formatear(vencido.valorCredito),
+                    labelColor: labelColor, valueColor: valueColor),
+                _fila('Abonos', Moneda.formatear(vencido.totalAbonos),
+                    labelColor: labelColor, valueColor: valueColor),
+                _fila('Saldo', Moneda.formatear(vencido.saldoActual),
+                    labelColor: labelColor, valueColor: valueColor),
+                _fila('Interes %', '${_interes(vencido.porcentajeInteres)}%',
+                    labelColor: labelColor, valueColor: valueColor),
+                _fila('Dias Transcurridos', '${vencido.diasTranscurridos}',
+                    labelColor: labelColor, valueColor: valueColor),
+                _fila('Usuario', vencido.usuarioCreador ?? '---',
+                    labelColor: labelColor, valueColor: valueColor),
+                _fila('Fecha', _fechaWeb(vencido.fechaCredito),
+                    labelColor: labelColor, valueColor: valueColor),
+                // Acciones separadas por una linea, igual que el web.
+                Container(
+                  margin: const EdgeInsets.only(top: 12),
+                  padding: const EdgeInsets.only(top: 12),
+                  decoration: BoxDecoration(
+                    border: Border(top: BorderSide(color: borde)),
                   ),
-                  const SizedBox(width: 8),
-                ],
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => _historial(vencido),
-                    icon: const Icon(Icons.history, size: 18),
-                    label: const Text('Historial'),
-                  ),
+                  child: _acciones(vencido, puedePagar),
                 ),
               ],
             ),
@@ -385,24 +389,36 @@ class _CreditosVencidosScreenState extends State<CreditosVencidosScreen> {
     );
   }
 
-  Widget _detalle(String etiqueta, String valor, {Color? color}) {
-    final c = AppColors.of(context);
+  /// Fila etiqueta/valor de la tarjeta (`.cv-item`): etiqueta a la izquierda en
+  /// gris y valor a la derecha en negrita.
+  Widget _fila(
+    String etiqueta,
+    String valor, {
+    required Color labelColor,
+    required Color valueColor,
+    Color? colorValor,
+  }) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             etiqueta,
-            style: TextStyle(color: c.label, fontSize: 13, fontWeight: FontWeight.w600),
+            style: TextStyle(
+              color: labelColor,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+            ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
           Expanded(
             child: Text(
               valor,
               textAlign: TextAlign.right,
               style: TextStyle(
-                color: color ?? c.texto,
-                fontSize: 13,
+                color: colorValor ?? valueColor,
+                fontSize: 14,
                 fontWeight: FontWeight.w800,
               ),
             ),
@@ -410,6 +426,108 @@ class _CreditosVencidosScreenState extends State<CreditosVencidosScreen> {
         ],
       ),
     );
+  }
+
+  /// Badge VENCIDO con los colores del web (`.cv-badge`).
+  Widget _badgeVencido(BuildContext context) {
+    final oscuro = AppColors.of(context).esOscuro;
+    final fondo = oscuro ? const Color(0xFF2E1065) : const Color(0xFFEDE9FE);
+    final texto = oscuro ? const Color(0xFFDDD6FE) : const Color(0xFF5B21B6);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: fondo,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        'VENCIDO',
+        style: TextStyle(
+          color: texto,
+          fontSize: 12,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+  }
+
+  /// Acciones de la tarjeta, igual que el web: "Pagar" (verde) y
+  /// "Ver historial" (azul). "Pagar" solo si hay saldo pendiente y el rol
+  /// tiene permiso de crear abonos.
+  Widget _acciones(CreditoVencido vencido, bool puedePagar) {
+    final botones = <Widget>[
+      if (puedePagar)
+        _botonAccion(
+          texto: 'Pagar',
+          icono: Icons.payments_outlined,
+          color: const Color(0xFF16A34A),
+          onTap: () => _pagar(vencido),
+        ),
+      _botonAccion(
+        texto: 'Ver historial',
+        icono: Icons.history,
+        color: const Color(0xFF3B82F6),
+        onTap: () => _historial(vencido),
+      ),
+    ];
+
+    return Row(
+      children: [
+        for (var i = 0; i < botones.length; i++) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(child: botones[i]),
+        ],
+      ],
+    );
+  }
+
+  /// Boton plano con fondo de color, mismo estilo que el "btn" del web.
+  Widget _botonAccion({
+    required String texto,
+    required IconData icono,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: color,
+      borderRadius: BorderRadius.circular(6),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(6),
+        onTap: onTap,
+        child: SizedBox(
+          height: 36,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icono, size: 15, color: Colors.white),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  texto,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Fecha del credito con el mismo formato del web (`d M Y`): "14 Nov 2026".
+  ///
+  /// Se usa el locale por defecto (en_US), igual que Carbon en el web. No se
+  /// pasa un locale explicito porque la app no llama a
+  /// `initializeDateFormatting` y `DateFormat` lanzaria LocaleDataException.
+  String _fechaWeb(String? iso) {
+    final d = Fechas.parsear(iso);
+    if (d == null) return '---';
+    return DateFormat('d MMM yyyy').format(d.toLocal());
   }
 
   Widget _vacio() {

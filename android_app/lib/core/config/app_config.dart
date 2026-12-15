@@ -48,6 +48,10 @@ class Endpoints {
   static const String clientes = '/clientes';
   static String cliente(int idCliente) => '/clientes/$idCliente';
 
+  /// Crear crédito (replica reglas y fórmulas del panel web).
+  static const String creditos = '/creditos';
+  static String credito(int idCredito) => '/creditos/$idCredito';
+
   /// Conceptos de abonos sin cliente ni credito (conceptos de caja).
   static const String conceptosAbonos = '/conceptos-abonos';
   static String conceptoAbono(int idConcepto) => '/conceptos-abonos/$idConcepto';

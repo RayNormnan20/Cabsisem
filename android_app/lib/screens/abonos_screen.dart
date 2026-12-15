@@ -11,6 +11,11 @@ import '../widgets/chip_ruta.dart';
 import '../widgets/estado_sync_chip.dart';
 import '../widgets/menu_lateral.dart';
 import 'abono_form_screen.dart';
+import 'historial_abonos_screen.dart';
+
+/// Colores del badge y de los botones de accion, iguales al listado "Abonos".
+const Color _verde = Color(0xFF22C55E);
+const Color _rojo = Color(0xFFF43F5E);
 
 /// Historial de abonos de un credito, con opciones de crear, editar y eliminar.
 class AbonosScreen extends StatefulWidget {
@@ -178,57 +183,280 @@ class _AbonosScreenState extends State<AbonosScreen> {
     );
   }
 
+  /// Tarjeta de abono con el mismo diseño del listado "Abonos": cabecera con
+  /// el cliente y el badge ABONO / DEVOLUCIÓN, los campos etiqueta/valor y la
+  /// fila de acciones (HISTORIAL, Editar y Eliminar segun permisos).
   Widget _fila(Abono abono) {
-    final usuario = AppScope.of(context).usuario;
-    final sinPermisos = usuario == null || usuario.permisos.isEmpty;
-    final puedeEditar = sinPermisos || usuario.puede('Actualizar Abonos');
-    final puedeEliminar = sinPermisos || usuario.puede('Eliminar Abonos');
+    final c = AppColors.of(context);
+    final devolucion = abono.esDevolucion;
 
-    return Card(
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: abono.esDevolucion
-              ? const Color(0xFF6A1B9A)
-              : const Color(0xFF0284C7),
-          child: Icon(
-            abono.esDevolucion ? Icons.undo : Icons.attach_money,
-            color: Colors.white,
-            size: 20,
-          ),
-        ),
-        title: Text(
-          Moneda.formatear(abono.montoAbono),
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('${abono.metodoPago} • ${Fechas.fechaHora(abono.fechaPago?.toIso8601String())}'),
-            if (abono.observaciones != null && abono.observaciones!.isNotEmpty)
-              Text(abono.observaciones!, maxLines: 1, overflow: TextOverflow.ellipsis),
-            if (abono.conError && abono.errorSync != null)
-              Text(
-                abono.errorSync!,
-                style: const TextStyle(color: Color(0xFFC62828), fontSize: 12),
+    // Igual que el listado del web: "Cantidad" es el monto total del abono
+    // (monto_abono) y "Detalle"/"Monto" listan TODOS los conceptos del abono,
+    // porque una misma fila puede tener varios metodos de pago.
+    final detalle = abono.conceptos.isEmpty
+        ? '—'
+        : abono.conceptos.map((concepto) => concepto.tipoConcepto).join(' | ');
+    final montos = abono.conceptos.isEmpty
+        ? Moneda.formatear(abono.montoAbono)
+        : abono.conceptos
+            .map((concepto) => Moneda.formatear(concepto.monto))
+            .join(' | ');
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: c.tarjeta,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: c.borde),
+        boxShadow: const [
+          BoxShadow(color: Color(0x0F0F172A), offset: Offset(0, 2), blurRadius: 8),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  abono.clienteNombre ?? _credito.clienteNombre ?? 'Cliente #${abono.idCliente}',
+                  style: TextStyle(
+                    color: c.texto,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
               ),
-            const SizedBox(height: 4),
-            EstadoSyncChip(abono: abono),
+              const SizedBox(width: 8),
+              _badge(devolucion),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _campo(context, 'FECHA', Fechas.fechaHora(abono.fechaPago?.toIso8601String())),
+                    _campo(context, 'FORMA DE PAGO', _formaPago(_credito)),
+                    _campo(context, 'DETALLE', detalle),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _campo(context, 'USUARIO', _usuarioDeAbono(abono)),
+                    _campo(context, 'CANTIDAD', Moneda.formatear(abono.montoAbono)),
+                    _campo(context, 'MONTO', montos),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (abono.pendiente || abono.conError) ...[
+            const SizedBox(height: 2),
+            _estadoSync(context, abono),
           ],
-        ),
-        isThreeLine: true,
-        trailing: (puedeEditar || puedeEliminar)
-            ? PopupMenuButton<String>(
-                onSelected: (valor) {
-                  if (valor == 'editar') _editar(abono);
-                  if (valor == 'eliminar') _eliminar(abono);
-                },
-                itemBuilder: (_) => [
-                  if (puedeEditar) const PopupMenuItem(value: 'editar', child: Text('Editar')),
-                  if (puedeEliminar) const PopupMenuItem(value: 'eliminar', child: Text('Eliminar')),
-                ],
-              )
-            : null,
+          const SizedBox(height: 10),
+          _accionesAbono(context, abono),
+        ],
       ),
     );
+  }
+
+  Widget _badge(bool devolucion) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: devolucion ? _rojo : _verde,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        devolucion ? 'DEVOLUCIÓN' : 'ABONO',
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 10,
+          fontWeight: FontWeight.w900,
+          letterSpacing: 0.6,
+        ),
+      ),
+    );
+  }
+
+  Widget _campo(BuildContext context, String etiqueta, String valor) {
+    final c = AppColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            etiqueta,
+            style: TextStyle(
+              color: c.labelTenue,
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.4,
+            ),
+          ),
+          const SizedBox(height: 1),
+          Text(
+            valor,
+            style: TextStyle(
+              color: c.texto,
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Solo se muestra cuando el abono aun no llego al servidor o fue rechazado.
+  Widget _estadoSync(BuildContext context, Abono abono) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (abono.conError && abono.errorSync != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Text(
+              abono.errorSync!,
+              style: const TextStyle(color: Color(0xFFC62828), fontSize: 12),
+            ),
+          ),
+        Align(alignment: Alignment.centerLeft, child: EstadoSyncChip(abono: abono)),
+      ],
+    );
+  }
+
+  Future<void> _abrirHistorial() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => HistorialAbonosScreen(credito: _credito)),
+    );
+    if (mounted) await _cargar();
+  }
+
+  /// Fila de acciones de la tarjeta, igual que el listado "Abonos": HISTORIAL
+  /// siempre, y Editar / Eliminar segun los permisos del rol del usuario.
+  Widget _accionesAbono(BuildContext context, Abono abono) {
+    final c = AppColors.of(context);
+    final botones = <Widget>[
+      _botonAccion(
+        texto: 'HISTORIAL',
+        icono: Icons.menu,
+        color: c.label,
+        onTap: _abrirHistorial,
+      ),
+      if (_puede('Actualizar Abonos'))
+        _botonAccion(
+          texto: 'Editar',
+          icono: Icons.edit_outlined,
+          color: c.azulTexto,
+          onTap: () => _editar(abono),
+        ),
+      if (_puede('Eliminar Abonos'))
+        _botonAccion(
+          texto: 'Eliminar',
+          icono: Icons.delete_outline,
+          color: _rojo,
+          onTap: () => _eliminar(abono),
+        ),
+    ];
+
+    return Row(
+      children: [
+        for (var i = 0; i < botones.length; i++) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(child: botones[i]),
+        ],
+      ],
+    );
+  }
+
+  /// Boton plano con fondo de color, mismo estilo que el "btn" del web.
+  Widget _botonAccion({
+    required String texto,
+    required IconData icono,
+    required Color color,
+    required VoidCallback? onTap,
+  }) {
+    return Material(
+      color: onTap == null ? color.withValues(alpha: 0.5) : color,
+      borderRadius: BorderRadius.circular(6),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(6),
+        onTap: onTap,
+        child: SizedBox(
+          height: 36,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icono, size: 15, color: Colors.white),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  texto,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Igual que el web: las acciones se muestran segun los permisos del rol.
+  /// Si el usuario aun no tiene cargados los permisos, no se ocultan acciones.
+  bool _puede(String permiso) {
+    final usuario = AppScope.of(context).usuario;
+    if (usuario == null || usuario.permisos.isEmpty) return true;
+    return usuario.puede(permiso);
+  }
+
+  /// Nombre de la forma de pago, igual que el web (credito.tipoPago.nombre,
+  /// con "Diario" por defecto). Si el servidor no manda el nombre, se resuelve
+  /// con el catalogo local (id -> nombre).
+  String _formaPago(Credito credito) {
+    final nombre = credito.formaPagoNombre;
+    if (nombre != null && nombre.isNotEmpty) return nombre;
+
+    final codigo = credito.formaPago;
+    if (codigo != null && codigo.isNotEmpty) {
+      final id = int.tryParse(codigo);
+      if (id != null) {
+        for (final forma in AppScope.of(context).catalogo.formasPago) {
+          if (forma.id == id) return forma.nombre;
+        }
+      }
+      return codigo;
+    }
+    return 'Diario';
+  }
+
+  /// Usuario que registro el abono: el nombre que viene del servidor o, si no
+  /// esta disponible, el de la sesion abierta.
+  String _usuarioDeAbono(Abono abono) {
+    final nombre = abono.usuarioNombre;
+    if (nombre != null && nombre.isNotEmpty) return nombre;
+    final usuario = AppScope.of(context).usuario;
+    if (abono.idUsuario != null && usuario != null && usuario.id == abono.idUsuario) {
+      return usuario.nombreVisible;
+    }
+    return '---';
   }
 }

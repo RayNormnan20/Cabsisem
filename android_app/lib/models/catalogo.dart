@@ -8,6 +8,8 @@ class Catalogo {
     this.abonoFlags = const AbonoFlags(),
     this.yapeOpciones = const [],
     this.tiposDocumento = const [],
+    this.tiposConceptoEntrega = const [],
+    this.ordenesCobro = const [],
   });
 
   /// Opciones del select "Tipo de concepto" del formulario de abonos.
@@ -24,8 +26,15 @@ class Catalogo {
   /// Tipos de documento (DNI, RUC, ...) para el formulario de clientes.
   final List<TipoDocumentoCatalogo> tiposDocumento;
 
+  /// Formas de entrega del desglose del credito (Efectivo, Yape, Caja, ...).
+  final List<String> tiposConceptoEntrega;
+
+  /// Ordenes de cobro para el formulario de creditos.
+  final List<OrdenCobroCatalogo> ordenesCobro;
+
   static const Catalogo vacio = Catalogo(
     tiposConceptoAbono: ['Efectivo', 'Yape'],
+    tiposConceptoEntrega: ['Efectivo', 'Yape'],
   );
 
   factory Catalogo.fromJson(Map<dynamic, dynamic> json) {
@@ -35,6 +44,8 @@ class Catalogo {
     final flags = json['abono_flags'];
     final yape = json['yape_opciones'];
     final tiposDoc = json['tipos_documento'];
+    final tiposEntrega = json['tipos_concepto_entrega'];
+    final ordenes = json['ordenes_cobro'];
 
     return Catalogo(
       tiposConceptoAbono: tipos is List
@@ -53,6 +64,12 @@ class Catalogo {
       tiposDocumento: tiposDoc is List
           ? tiposDoc.whereType<Map>().map((e) => TipoDocumentoCatalogo.fromJson(e)).toList()
           : const [],
+      tiposConceptoEntrega: tiposEntrega is List
+          ? tiposEntrega.map((e) => e.toString()).toList()
+          : const ['Efectivo', 'Yape'],
+      ordenesCobro: ordenes is List
+          ? ordenes.whereType<Map>().map((e) => OrdenCobroCatalogo.fromJson(e)).toList()
+          : const [],
     );
   }
 
@@ -63,7 +80,24 @@ class Catalogo {
         'abono_flags': abonoFlags.toJson(),
         'yape_opciones': yapeOpciones.map((e) => e.toJson()).toList(),
         'tipos_documento': tiposDocumento.map((e) => e.toJson()).toList(),
+        'tipos_concepto_entrega': tiposConceptoEntrega,
+        'ordenes_cobro': ordenesCobro.map((e) => e.toJson()).toList(),
       };
+}
+
+/// Orden de cobro (Diario, Semanal, ...) para el formulario de creditos.
+class OrdenCobroCatalogo {
+  const OrdenCobroCatalogo({required this.id, required this.nombre});
+
+  final int id;
+  final String nombre;
+
+  factory OrdenCobroCatalogo.fromJson(Map<dynamic, dynamic> json) => OrdenCobroCatalogo(
+        id: (json['id_orden_cobro'] as num).toInt(),
+        nombre: (json['nombre'] ?? '') as String,
+      );
+
+  Map<String, dynamic> toJson() => {'id_orden_cobro': id, 'nombre': nombre};
 }
 
 /// Tipo de documento del cliente (DNI, RUC, Carnet de extranjeria, ...).

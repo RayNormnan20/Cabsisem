@@ -4,11 +4,13 @@ import '../core/theme/app_theme.dart';
 import '../core/utils/formatters.dart';
 import '../models/credito.dart';
 import '../state/app_scope.dart';
+import '../state/app_state.dart';
 import '../widgets/boton_modo_oscuro.dart';
 import '../widgets/boton_sync.dart';
 import '../widgets/chip_ruta.dart';
 import '../widgets/menu_lateral.dart';
 import 'abonos_screen.dart';
+import 'crear_credito_screen.dart';
 
 /// Lista de creditos activos de la ruta seleccionada.
 ///
@@ -84,6 +86,21 @@ class _CreditosScreenState extends State<CreditosScreen> {
     if (mounted) await _recargar();
   }
 
+  /// Abre el formulario "Crear Crédito" (mismo del web) y recarga la lista.
+  Future<void> _crearCredito() async {
+    final creado = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const CrearCreditoScreen()),
+    );
+    if (creado == true && mounted) await _recargar();
+  }
+
+  /// Igual que el menu: sin permisos cargados se asume que si puede.
+  bool _puede(AppState estado, String permiso) {
+    final usuario = estado.usuario;
+    if (usuario == null || usuario.permisos.isEmpty) return true;
+    return usuario.puede(permiso);
+  }
+
   @override
   Widget build(BuildContext context) {
     final estado = AppScope.of(context);
@@ -92,6 +109,12 @@ class _CreditosScreenState extends State<CreditosScreen> {
       appBar: AppBar(
         title: const Text('Créditos'),
         actions: [
+          if (_puede(estado, 'Crear Creditos'))
+            IconButton(
+              icon: const Icon(Icons.add),
+              tooltip: 'Crear Crédito',
+              onPressed: _crearCredito,
+            ),
           ChipRuta(onCambio: () async {
             if (mounted) await _recargar();
           }),
