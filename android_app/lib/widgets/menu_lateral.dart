@@ -165,7 +165,10 @@ class MenuLateral extends StatelessWidget {
                 estado.logout();
               },
               icon: Icon(Icons.logout, color: tenue, size: 18),
-              label: Text('Cerrar sesion', style: TextStyle(color: tenue)),
+              label: Text(
+                'Cerrar sesion',
+                style: TextStyle(color: tenue, fontWeight: FontWeight.bold),
+              ),
             ),
           ],
         ),
@@ -182,9 +185,9 @@ class MenuLateral extends StatelessWidget {
             titulo,
             style: TextStyle(
               color: color,
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 0.5,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.6,
             ),
           ),
           const Spacer(),
@@ -219,8 +222,8 @@ class MenuLateral extends StatelessWidget {
                   titulo,
                   style: TextStyle(
                     color: activo ? Colors.white : c.texto,
-                    fontSize: 14,
-                    fontWeight: activo ? FontWeight.w600 : FontWeight.normal,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
               ],

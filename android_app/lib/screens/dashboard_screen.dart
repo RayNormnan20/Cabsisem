@@ -59,20 +59,26 @@ class DashboardScreen extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(child: _clientes(context, data)),
-              const SizedBox(width: 12),
-              Expanded(child: _abonos(context, data)),
-            ],
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: _clientes(context, data)),
+                const SizedBox(width: 12),
+                Expanded(child: _abonos(context, data)),
+              ],
+            ),
           ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(child: _creditos(context, data)),
-              const SizedBox(width: 12),
-              Expanded(child: _pagos(context, data)),
-            ],
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: _creditos(context, data)),
+                const SizedBox(width: 12),
+                Expanded(child: _pagos(context, data)),
+              ],
+            ),
           ),
         ],
       ),
@@ -99,7 +105,7 @@ class DashboardScreen extends StatelessWidget {
             style: TextStyle(
               color: c.label,
               fontSize: 13,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w800,
             ),
           ),
           const SizedBox(height: 6),
@@ -170,13 +176,14 @@ class DashboardScreen extends StatelessWidget {
         border: const Border(left: BorderSide(color: WebColors.azul, width: 4)),
       ),
       child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text(
             'PAGOS',
             style: TextStyle(
               color: c.texto,
-              fontSize: 15,
-              fontWeight: FontWeight.bold,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
             ),
           ),
           const SizedBox(height: 6),
@@ -190,7 +197,7 @@ class DashboardScreen extends StatelessWidget {
             'Total: ${Moneda.web(d.pagosTotal)}',
             style: TextStyle(
               color: c.texto,
-              fontSize: 11,
+              fontSize: 12.5,
               fontWeight: FontWeight.bold,
             ),
           ),
@@ -206,11 +213,11 @@ class DashboardScreen extends StatelessWidget {
       children: [
         Text(
           etiqueta,
-          style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w600),
+          style: TextStyle(color: color, fontSize: 11.5, fontWeight: FontWeight.w800),
         ),
         Text(
           '$cantidad (${Moneda.web(monto)})',
-          style: TextStyle(color: c.label, fontSize: 10),
+          style: TextStyle(color: c.label, fontSize: 11.5, fontWeight: FontWeight.w600),
         ),
       ],
     );
@@ -232,13 +239,14 @@ class DashboardScreen extends StatelessWidget {
         border: Border(left: BorderSide(color: borde, width: 4)),
       ),
       child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text(
             titulo,
             style: TextStyle(
               color: c.texto,
-              fontSize: 15,
-              fontWeight: FontWeight.bold,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
             ),
           ),
           const SizedBox(height: 4),
@@ -246,7 +254,12 @@ class DashboardScreen extends StatelessWidget {
             Text(
               linea,
               textAlign: TextAlign.center,
-              style: TextStyle(color: c.labelTenue, fontSize: 10, height: 1.3),
+              style: TextStyle(
+                color: c.label,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                height: 1.3,
+              ),
             ),
         ],
       ),
