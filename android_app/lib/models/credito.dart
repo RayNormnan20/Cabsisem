@@ -37,6 +37,7 @@ class Credito {
     this.diasPlazo,
     this.usuarioCreador,
     this.entrega,
+    this.tieneComprobantes,
     this.clienteNombre,
   });
 
@@ -68,6 +69,11 @@ class Credito {
 
   /// Detalle de lo entregado ("Efectivo: S/ 20,000.00", ...). Fila "Entrega".
   final String? entrega;
+
+  /// Si el credito tiene al menos un concepto con foto de comprobante. En el
+  /// web solo entonces aparece el boton "Ver Comprobantes". `null` significa que
+  /// el servidor no envio el dato (se muestra el boton por compatibilidad).
+  final bool? tieneComprobantes;
 
   /// Nombre del cliente repetido aqui para listar sin hacer join.
   final String? clienteNombre;
@@ -116,6 +122,10 @@ class Credito {
       diasPlazo: (json['dias_plazo'] as num?)?.toInt(),
       usuarioCreador: json['usuario_creador']?.toString(),
       entrega: json['entrega']?.toString(),
+      tieneComprobantes: json.containsKey('tiene_comprobantes') &&
+              json['tiene_comprobantes'] != null
+          ? (json['tiene_comprobantes'] == true || json['tiene_comprobantes'] == 1)
+          : null,
       clienteNombre: cliente?.etiqueta,
     );
   }
@@ -140,6 +150,9 @@ class Credito {
         diasPlazo: (map['dias_plazo'] as num?)?.toInt(),
         usuarioCreador: map['usuario_creador'] as String?,
         entrega: map['entrega'] as String?,
+        tieneComprobantes: map['tiene_comprobantes'] == null
+            ? null
+            : (map['tiene_comprobantes'] as num).toInt() == 1,
         clienteNombre: map['cliente_nombre'] as String?,
       );
 
@@ -163,6 +176,8 @@ class Credito {
         'dias_plazo': diasPlazo,
         'usuario_creador': usuarioCreador,
         'entrega': entrega,
+        'tiene_comprobantes':
+            tieneComprobantes == null ? null : (tieneComprobantes! ? 1 : 0),
         'cliente_nombre': clienteNombre,
       };
 }

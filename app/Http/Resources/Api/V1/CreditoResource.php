@@ -33,6 +33,10 @@ class CreditoResource extends JsonResource
             'entrega' => $this->whenLoaded('conceptosCredito', fn () => $this->conceptosCredito
                 ->map(fn ($c) => "{$c->tipo_concepto}: S/ ".number_format((float) $c->monto, 2))
                 ->join(' | ')),
+            // Igual que el web: "Ver Comprobantes" solo se muestra si el credito
+            // tiene al menos un concepto con foto de comprobante.
+            'tiene_comprobantes' => $this->whenLoaded('conceptosCredito', fn () => $this->conceptosCredito
+                ->contains(fn ($c) => ! empty($c->foto_comprobante))),
             'cliente' => new ClienteResource($this->whenLoaded('cliente')),
         ];
     }

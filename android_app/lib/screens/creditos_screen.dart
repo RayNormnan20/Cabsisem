@@ -1176,18 +1176,26 @@ class _CreditosScreenState extends State<CreditosScreen> {
           color: const Color(0xFFDC2626),
           onTap: () => _eliminarCredito(credito),
         ),
-      _botonAccion(
-        texto: 'Ver Comprobantes',
-        icono: Icons.receipt_long_outlined,
-        color: const Color(0xFF64748B),
-        onTap: () => _comprobantes(credito),
-      ),
+      // Igual que el web: solo si el credito tiene un comprobante (foto). Si el
+      // servidor no informo el dato (null) se muestra por compatibilidad.
+      if (credito.tieneComprobantes != false)
+        _botonAccion(
+          texto: 'Ver Comprobantes',
+          icono: Icons.receipt_long_outlined,
+          color: const Color(0xFF64748B),
+          onTap: () => _comprobantes(credito),
+        ),
     ];
 
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: acciones,
+    if (acciones.length == 1) return acciones.first;
+    // Los botones se reparten el ancho disponible (responsivo: todos en una fila).
+    return Row(
+      children: [
+        for (var i = 0; i < acciones.length; i++) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(child: acciones[i]),
+        ],
+      ],
     );
   }
 
@@ -1204,21 +1212,24 @@ class _CreditosScreenState extends State<CreditosScreen> {
         borderRadius: BorderRadius.circular(6),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icono, size: 15, color: Colors.white),
-              const SizedBox(width: 6),
-              Text(
-                texto,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icono, size: 15, color: Colors.white),
+                const SizedBox(width: 6),
+                Text(
+                  texto,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -1882,140 +1893,147 @@ class _FormAccionCreditoState extends State<_FormAccionCredito> {
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      widget.esRenovacion ? 'Renovación de Crédito' : 'Bajo Cuenta',
-                      style: TextStyle(
-                        color: c.texto,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: () => Navigator.pop(context),
-                    icon: Icon(Icons.close, color: c.label),
-                  ),
-                ],
-              ),
-              _dato('Cliente', widget.clienteNombre),
-              _dato('Saldo Actual', Moneda.formatear(widget.credito.saldoActual)),
-              const SizedBox(height: 8),
-              _campoNumero(etiquetaMonto, _monto),
-              _campoNumero('Descuento', _descuento),
-              _campoNumero('Nuevo Interés (%)', _interes),
-              _campoNumero('Forma de Pago (Días)', _dias),
-              const SizedBox(height: 4),
-              _dato('Nueva Cuenta', Moneda.formatear(_nuevaCuenta)),
-              const SizedBox(height: 8),
-              InkWell(
-                onTap: () async {
-                  final elegida = await showDatePicker(
-                    context: context,
-                    initialDate: _fecha,
-                    firstDate: DateTime(2015),
-                    lastDate: DateTime(2100),
-                  );
-                  if (elegida != null) setState(() => _fecha = elegida);
-                },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: c.borde),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.calendar_today_outlined, size: 16, color: c.azulTexto),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Fecha Actual: ${Fechas.fecha(_fecha.toIso8601String())}',
-                          style: TextStyle(color: c.texto, fontWeight: FontWeight.w700),
+        child: ConstrainedBox(
+          // No debe ocupar toda la pantalla: se limita la altura (igual que el
+          // modal del web, "max-h-[85vh]") y el contenido se desplaza dentro.
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.85,
+          ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        widget.esRenovacion ? 'Renovación de Crédito' : 'Bajo Cuenta',
+                        style: TextStyle(
+                          color: c.texto,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
-                    ],
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.pop(context),
+                      icon: Icon(Icons.close, color: c.label),
+                    ),
+                  ],
+                ),
+                _dato('Cliente', widget.clienteNombre),
+                _dato('Saldo Actual', Moneda.formatear(widget.credito.saldoActual)),
+                const SizedBox(height: 8),
+                _campoNumero(etiquetaMonto, _monto),
+                _campoNumero('Descuento', _descuento),
+                _campoNumero('Nuevo Interés (%)', _interes),
+                _campoNumero('Forma de Pago (Días)', _dias),
+                const SizedBox(height: 4),
+                _dato('Nueva Cuenta', Moneda.formatear(_nuevaCuenta)),
+                const SizedBox(height: 8),
+                InkWell(
+                  onTap: () async {
+                    final elegida = await showDatePicker(
+                      context: context,
+                      initialDate: _fecha,
+                      firstDate: DateTime(2015),
+                      lastDate: DateTime(2100),
+                    );
+                    if (elegida != null) setState(() => _fecha = elegida);
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: c.borde),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.calendar_today_outlined, size: 16, color: c.azulTexto),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Fecha Actual: ${Fechas.fecha(_fecha.toIso8601String())}',
+                            style: TextStyle(color: c.texto, fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 6),
-              _dato('Nueva Fecha Vencimiento',
-                  Fechas.fecha(_vencimiento.toIso8601String())),
-              const SizedBox(height: 12),
-              Text(
-                'Medios de Pago',
-                style: TextStyle(
-                  color: c.label,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 0.5,
-                ),
-              ),
-              const SizedBox(height: 8),
-              _campoNumero('Efectivo', _efectivo),
-              _campoNumero('Yape', _yape),
-              if (_num(_yape) > 0) ...[
+                const SizedBox(height: 6),
+                _dato('Nueva Fecha Vencimiento',
+                    Fechas.fecha(_vencimiento.toIso8601String())),
+                const SizedBox(height: 12),
                 Text(
-                  'Nombre Cliente Yape',
+                  'Medios de Pago',
                   style: TextStyle(
                     color: c.label,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.5,
                   ),
-                ),
-                const SizedBox(height: 4),
-                DropdownButtonFormField<String>(
-                  value: _nombreYape.isEmpty ? null : _nombreYape,
-                  isExpanded: true,
-                  items: [
-                    for (final nombre in {
-                      widget.clienteNombre,
-                      ...widget.nombresYape,
-                    })
-                      DropdownMenuItem(value: nombre, child: Text(nombre)),
-                  ],
-                  onChanged: (valor) => setState(() => _nombreYape = valor ?? ''),
-                  decoration: const InputDecoration(isDense: true),
                 ),
                 const SizedBox(height: 8),
-              ],
-              _campoNumero('Caja', _caja),
-              _campoNumero('Descuento', _descuentoPago),
-              _campoNumero('Abono para completar préstamo', _abonoCompletar),
-              _campoNumero('Otro', _otro),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: const Text('Cancelar'),
+                _campoNumero('Efectivo', _efectivo),
+                _campoNumero('Yape', _yape),
+                if (_num(_yape) > 0) ...[
+                  Text(
+                    'Nombre Cliente Yape',
+                    style: TextStyle(
+                      color: c.label,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFFDC2626),
-                      ),
-                      onPressed: _confirmar,
-                      child: Text(
-                        widget.esRenovacion
-                            ? 'Confirmar Renovación'
-                            : 'Confirmar Baja de Cuenta',
-                      ),
-                    ),
+                  const SizedBox(height: 4),
+                  DropdownButtonFormField<String>(
+                    value: _nombreYape.isEmpty ? null : _nombreYape,
+                    isExpanded: true,
+                    items: [
+                      for (final nombre in {
+                        widget.clienteNombre,
+                        ...widget.nombresYape,
+                      })
+                        DropdownMenuItem(value: nombre, child: Text(nombre)),
+                    ],
+                    onChanged: (valor) => setState(() => _nombreYape = valor ?? ''),
+                    decoration: const InputDecoration(isDense: true),
                   ),
+                  const SizedBox(height: 8),
                 ],
-              ),
-            ],
+                _campoNumero('Caja', _caja),
+                _campoNumero('Descuento', _descuentoPago),
+                _campoNumero('Abono para completar préstamo', _abonoCompletar),
+                _campoNumero('Otro', _otro),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.pop(context),
+                        child: const Text('Cancelar'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFDC2626),
+                        ),
+                        onPressed: _confirmar,
+                        child: Text(
+                          widget.esRenovacion
+                              ? 'Confirmar Renovación'
+                              : 'Confirmar Baja de Cuenta',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),

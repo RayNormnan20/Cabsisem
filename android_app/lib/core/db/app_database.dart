@@ -14,7 +14,7 @@ import 'package:sqflite/sqflite.dart';
 class AppDatabase {
   AppDatabase._();
 
-  static const int _version = 11;
+  static const int _version = 12;
 
   /// Bases abiertas por usuario activo (se reutilizan entre cambios).
   static final Map<int, Database> _bases = {};
@@ -171,6 +171,12 @@ class AppDatabase {
       await db.execute('ALTER TABLE rutas ADD COLUMN editar_interes_credito INTEGER NOT NULL DEFAULT 0');
       await db.execute('ALTER TABLE rutas ADD COLUMN porcentaje_interes_default REAL');
     }
+
+    // v12: si el credito tiene comprobantes (fotos). El boton "Ver Comprobantes"
+    // del listado solo se muestra cuando es true, igual que el web.
+    if (anterior < 12) {
+      await db.execute('ALTER TABLE creditos ADD COLUMN tiene_comprobantes INTEGER');
+    }
   }
 
   static Future<void> _crearEsquema(Database db, int version) async {
@@ -233,6 +239,7 @@ class AppDatabase {
         dias_plazo INTEGER,
         usuario_creador TEXT,
         entrega TEXT,
+        tiene_comprobantes INTEGER,
         cliente_nombre TEXT
       )
     ''');
