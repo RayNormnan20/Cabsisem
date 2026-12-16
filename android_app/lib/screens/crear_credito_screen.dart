@@ -8,6 +8,7 @@ import '../core/services/foto_service.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/formatters.dart';
 import '../models/cliente.dart';
+import '../models/credito.dart';
 import '../models/yape_cliente.dart';
 import '../repositories/credito_repository.dart';
 import '../state/app_scope.dart';
@@ -25,7 +26,12 @@ import '../widgets/menu_lateral.dart';
 /// llama al endpoint `POST /api/v1/creditos`, que valida en el servidor todas
 /// las reglas del web (suma del desglose, bloqueo por saldo pendiente, etc.).
 class CrearCreditoScreen extends StatefulWidget {
-  const CrearCreditoScreen({super.key, this.idCliente, this.esAdicional = false});
+  const CrearCreditoScreen({
+    super.key,
+    this.idCliente,
+    this.esAdicional = false,
+    this.credito,
+  });
 
   /// Cliente preseleccionado (se llega aquí desde "Crear cliente" cuando el
   /// toggle "Crear crédito después de guardar" esta activo).
@@ -34,6 +40,10 @@ class CrearCreditoScreen extends StatefulWidget {
   /// Abre el formulario directamente como "Crédito Adicional" (equivale al
   /// `?tipo=adicional` del header web).
   final bool esAdicional;
+
+  /// Si viene, el formulario trabaja en modo edicion, precargado con los datos
+  /// del credito seleccionado (equivale a "Editar Crédito" del header web).
+  final Credito? credito;
 
   @override
   State<CrearCreditoScreen> createState() => _CrearCreditoScreenState();
@@ -62,6 +72,10 @@ class _CrearCreditoScreenState extends State<CrearCreditoScreen> {
   bool _guardando = false;
   bool _inicializado = false;
 
+  /// Modo edicion: se llega con un credito existente para precargar el
+  /// formulario ("Editar Crédito").
+  bool get _esEdicion => widget.credito != null;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -88,6 +102,30 @@ class _CrearCreditoScreenState extends State<CrearCreditoScreen> {
   void _inicializarDefaults() {
     final estado = AppScope.of(context);
 
+    _idOrdenCobro = estado.catalogo.ordenesCobro.any((o) => o.id == 2)
+        ? 2
+        : (estado.catalogo.ordenesCobro.isNotEmpty
+            ? estado.catalogo.ordenesCobro.first.id
+            : null);
+
+    final credito = widget.credito;
+    if (credito != null) {
+      // Modo edicion: precarga los datos del credito seleccionado.
+      _idCliente = credito.idCliente;
+      _esAdicional = credito.esAdicional;
+      _valorCtrl.text = _textoNumero(credito.valorCredito);
+      _porcentajeCtrl.text = _textoNumero(credito.porcentajeInteres);
+      _diasCtrl.text = (credito.diasPlazo ?? 30).toString();
+      _fechaCredito =
+          DateTime.tryParse(credito.fechaCredito ?? '') ?? DateTime.now();
+      _idFormaPago = _buscarFormaPago(credito.formaPagoNombre ?? '');
+      _idFormaPago ??= estado.catalogo.formasPago.isNotEmpty
+          ? estado.catalogo.formasPago.first.id
+          : null;
+      _conceptos = [_ConceptoForm()];
+      return;
+    }
+
     _idCliente = widget.idCliente;
     _esAdicional = widget.esAdicional;
 
@@ -95,12 +133,6 @@ class _CrearCreditoScreenState extends State<CrearCreditoScreen> {
     _idFormaPago ??= estado.catalogo.formasPago.isNotEmpty
         ? estado.catalogo.formasPago.first.id
         : null;
-
-    _idOrdenCobro = estado.catalogo.ordenesCobro.any((o) => o.id == 2)
-        ? 2
-        : (estado.catalogo.ordenesCobro.isNotEmpty
-            ? estado.catalogo.ordenesCobro.first.id
-            : null);
 
     _porcentajeCtrl.text = _textoNumero(estado.ruta?.porcentajeInteresDefault ?? 20);
     _diasCtrl.text = '30';
@@ -446,7 +478,7 @@ class _CrearCreditoScreenState extends State<CrearCreditoScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Crear Crédito'),
+        title: Text(_esEdicion ? 'Editar Crédito' : 'Crear Crédito'),
         actions: const [
           ChipRuta(),
           SizedBox(width: 4),
@@ -722,7 +754,7 @@ class _CrearCreditoScreenState extends State<CrearCreditoScreen> {
                         color: Colors.white,
                       ),
                     )
-                  : const Text('Crear Crédito'),
+                  : Text(_esEdicion ? 'Guardar Cambios' : 'Crear Crédito'),
             ),
           ],
         ),

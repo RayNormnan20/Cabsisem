@@ -229,6 +229,10 @@ class _CreditosScreenState extends State<CreditosScreen> {
 
   Future<void> _abrirSelectorCliente() async {
     final c = AppColors.of(context);
+    final media = MediaQuery.of(context);
+    // La hoja arranca justo debajo del AppBar (la "linea dorada" de la
+    // referencia): la barra superior queda visible y la lista ocupa el resto.
+    final altoHoja = media.size.height - media.padding.top - kToolbarHeight;
     final activos = <int, Credito>{};
     for (final credito in _creditos) {
       if (credito.saldoActual <= 0) continue;
@@ -245,6 +249,7 @@ class _CreditosScreenState extends State<CreditosScreen> {
         clientes: _clientesOrden,
         activos: activos,
         seleccionado: _clienteSel?.idCliente,
+        altoMax: altoHoja,
       ),
     );
     if (elegido == null || !mounted) return;
@@ -313,6 +318,15 @@ class _CreditosScreenState extends State<CreditosScreen> {
       MaterialPageRoute(builder: (_) => ClienteFormScreen(cliente: cliente)),
     );
     if (guardado == true && mounted) await _recargar();
+  }
+
+  /// Abre el formulario de credito precargado con los datos del credito activo
+  /// (modo edicion). Por ahora solo muestra el formulario.
+  Future<void> _editarCredito(Credito credito) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => CrearCreditoScreen(credito: credito)),
+    );
+    if (mounted) await _recargar();
   }
 
   Future<void> _eliminarCredito(Credito credito) async {
@@ -469,12 +483,6 @@ class _CreditosScreenState extends State<CreditosScreen> {
       appBar: AppBar(
         title: const Text('Créditos'),
         actions: [
-          if (_puede(estado, 'Crear Creditos'))
-            IconButton(
-              icon: const Icon(Icons.add),
-              tooltip: 'Crear Crédito',
-              onPressed: () => _crearCredito(),
-            ),
           ChipRuta(onCambio: () async {
             if (mounted) await _recargar();
           }),
@@ -712,8 +720,24 @@ class _CreditosScreenState extends State<CreditosScreen> {
 
   Widget _cabeceraCliente() {
     final c = AppColors.of(context);
+    final estado = AppScope.of(context);
     final cliente = _clienteSel!;
     final activo = _creditoActivoCliente;
+
+    // Botones segun los permisos del rol, igual que el header web
+    // (`@can('update', $cliente)` y `@can('update', $creditoActivo)`).
+    final puedeEditarCliente = _puede(estado, 'Actualizar Clientes');
+    final puedeEditarCredito = _puede(estado, 'Actualizar Creditos');
+
+    final nombre = Text(
+      cliente.etiqueta,
+      style: TextStyle(
+        color: c.texto,
+        fontSize: 20,
+        fontWeight: FontWeight.w900,
+        height: 1.15,
+      ),
+    );
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -729,31 +753,41 @@ class _CreditosScreenState extends State<CreditosScreen> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  cliente.etiqueta,
-                  style: TextStyle(
-                    color: c.texto,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w900,
-                    height: 1.15,
+            child: activo != null
+                // Nombre + "Editar Cliente" / "Editar Crédito" / "Acciones" en
+                // la misma linea (igual que el header web).
+                ? Row(
+                    children: [
+                      Expanded(child: nombre),
+                      const SizedBox(width: 8),
+                      if (puedeEditarCliente) ...[
+                        _botonCabecera(
+                          'Editar Cliente',
+                          colorTexto: c.texto,
+                          borde: c.borde,
+                          onTap: () => _editarCliente(cliente),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      if (puedeEditarCredito) ...[
+                        _botonCabecera(
+                          'Editar Crédito',
+                          fondo: const Color(0xFF2563EB),
+                          colorTexto: Colors.white,
+                          onTap: () => _editarCredito(activo),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      _menuAcciones(activo),
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      nombre,
+                      _botonesCrear(cliente),
+                    ],
                   ),
-                ),
-                // "Acciones" solo cuando el cliente tiene un crédito activo
-                // (con saldo pendiente); si no, se muestran los botones de
-                // crear/editar para replicar el header del web.
-                if (activo != null) ...[
-                  const SizedBox(height: 8),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: _menuAcciones(activo),
-                  ),
-                ] else
-                  _botonesCrear(cliente),
-              ],
-            ),
           ),
           // Panel de informacion desplegable (cerrado por defecto).
           Padding(
@@ -790,6 +824,8 @@ class _CreditosScreenState extends State<CreditosScreen> {
   /// "Editar Cliente", "Crear Crédito" y "Adicional" (este último abre el
   /// formulario marcado como crédito adicional, igual que `?tipo=adicional`).
   Widget _botonesCrear(Cliente cliente) {
+    final estado = AppScope.of(context);
+    final puedeEditarCliente = _puede(estado, 'Actualizar Clientes');
     return Padding(
       padding: const EdgeInsets.only(top: 10),
       child: Wrap(
@@ -797,8 +833,9 @@ class _CreditosScreenState extends State<CreditosScreen> {
         spacing: 8,
         runSpacing: 8,
         children: [
-          _botonMini('Editar Cliente', const Color(0xFF6B7280),
-              () => _editarCliente(cliente)),
+          if (puedeEditarCliente)
+            _botonMini('Editar Cliente', const Color(0xFF6B7280),
+                () => _editarCliente(cliente)),
           _botonMini('Crear Crédito', const Color(0xFF2563EB),
               () => _crearCredito(idCliente: cliente.idCliente)),
           _botonMini('Adicional', const Color(0xFFCA8A04),
@@ -1270,6 +1307,40 @@ class _CreditosScreenState extends State<CreditosScreen> {
     );
   }
 
+  /// Boton compacto de la cabecera del cliente ("Editar Cliente" / "Editar
+  /// Crédito"): opcionalmente con fondo y/o borde, igual que el header web.
+  Widget _botonCabecera(
+    String texto, {
+    required VoidCallback onTap,
+    required Color colorTexto,
+    Color? fondo,
+    Color? borde,
+  }) {
+    return Material(
+      color: fondo ?? Colors.transparent,
+      borderRadius: BorderRadius.circular(8),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            border: borde == null ? null : Border.all(color: borde),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text(
+            texto,
+            style: TextStyle(
+              color: colorTexto,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _botonMini(String texto, Color color, VoidCallback onTap) {
     return Material(
       color: color,
@@ -1423,12 +1494,16 @@ class _SelectorClienteSheet extends StatefulWidget {
   const _SelectorClienteSheet({
     required this.clientes,
     required this.activos,
+    required this.altoMax,
     this.seleccionado,
   });
 
   final List<Cliente> clientes;
   final Map<int, Credito> activos;
   final int? seleccionado;
+
+  /// Alto maximo de la hoja: desde el borde inferior del AppBar hasta abajo.
+  final double altoMax;
 
   @override
   State<_SelectorClienteSheet> createState() => _SelectorClienteSheetState();
@@ -1459,11 +1534,9 @@ class _SelectorClienteSheetState extends State<_SelectorClienteSheet> {
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: ConstrainedBox(
-        // La hoja arranca mas abajo (no a pantalla completa): deja un margen
-        // superior visible con la lista al fondo, igual que el selector web.
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.7,
-        ),
+        // La hoja arranca justo debajo del AppBar (la "linea dorada" de la
+        // referencia) y la lista ocupa todo el alto disponible hacia abajo.
+        constraints: BoxConstraints(maxHeight: widget.altoMax),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
