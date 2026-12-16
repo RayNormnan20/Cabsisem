@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../core/theme/app_theme.dart';
+import '../core/theme/web_colors.dart';
 import '../models/ruta.dart';
 import '../state/app_scope.dart';
 import 'dialogo_seleccion_ruta.dart';
@@ -50,13 +50,14 @@ class _ChipRutaState extends State<ChipRuta> {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
     final etiqueta = AppScope.of(context).ruta?.etiqueta ?? 'Ruta';
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Material(
-        color: widget.fondo ?? c.tarjeta,
+        // Igual que el chip del escritorio: pildora azul de marca con texto
+        // blanco, para que la ruta se vea identica en todas las vistas.
+        color: widget.fondo ?? WebColors.seleccion,
         borderRadius: BorderRadius.circular(8),
         child: InkWell(
           borderRadius: BorderRadius.circular(8),
@@ -67,8 +68,8 @@ class _ChipRutaState extends State<ChipRuta> {
               child: Text(
                 etiqueta,
                 style: TextStyle(
-                  color: widget.colorTexto ?? const Color(0xFF0284C7),
-                  fontWeight: FontWeight.w700,
+                  color: widget.colorTexto ?? Colors.white,
+                  fontWeight: FontWeight.w600,
                   fontSize: 13,
                 ),
               ),

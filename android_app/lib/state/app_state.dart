@@ -69,7 +69,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   /// v6: el listado por cliente de "Abonos" (pestana Creditos) ahora muestra
   /// tambien los creditos CANCELADOS. Sube para forzar UNA descarga completa
   /// que traiga esos creditos, que antes se filtraban en el endpoint.
-  static const int _datosVersionActual = 6;
+  ///
+  /// v7: clientes, creditos y conceptos de caja se pueden crear/editar/eliminar
+  /// sin conexion (igual que los abonos). Sube para forzar UNA descarga
+  /// completa que deje esas tablas con sus columnas de sincronizacion
+  /// (`estado_sync`, `client_uuid`) bien llenas.
+  static const int _datosVersionActual = 7;
 
   bool iniciando = true;
   bool descargando = false;
@@ -150,12 +155,20 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _auth = AuthRepository(api);
     _rutas = RutaRepository(api);
     _abonos = AbonoRepository(api);
-    _clientesRepo = ClienteRepository(api);
+    _clientesRepo = ClienteRepository();
     _creditosRepo = CreditoRepository(api);
     _conceptosCaja = ConceptoCajaRepository(api);
     _catalogos = CatalogoRepository(api, prefs);
     _dashboard = DashboardRepository(api);
-    _sync = SyncService(api: api, abonos: _abonos, rutas: _rutas, prefs: prefs);
+    _sync = SyncService(
+      api: api,
+      abonos: _abonos,
+      clientes: _clientesRepo,
+      creditos: _creditosRepo,
+      conceptos: _conceptosCaja,
+      rutas: _rutas,
+      prefs: prefs,
+    );
 
     catalogo = _catalogos.local();
     modoOscuro = prefs.modoOscuro;
@@ -876,7 +889,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       datos: datos,
       usuarioNombre: usuario?.nombreVisible,
     );
+    pendientes = await _abonos.contarPendientes();
     _notificar();
+    unawaited(sincronizar());
     return concepto;
   }
 
@@ -894,14 +909,18 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       idRuta: actual.idRuta,
       datos: datos,
     );
+    pendientes = await _abonos.contarPendientes();
     _notificar();
+    unawaited(sincronizar());
     return concepto;
   }
 
   /// Elimina un concepto de caja.
   Future<void> eliminarConceptoCaja(int idConcepto) async {
     await _conceptosCaja.eliminar(idConcepto);
+    pendientes = await _abonos.contarPendientes();
     _notificar();
+    unawaited(sincronizar());
   }
 
   /// Estado del crédito activo (saldo y atrasadas) de cada cliente de la ruta.
@@ -918,7 +937,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       throw ApiException('Selecciona una ruta antes de crear un cliente.');
     }
     final cliente = await _clientesRepo.crear(idRuta: actual.idRuta, datos: datos);
+    pendientes = await _abonos.contarPendientes();
     _notificar();
+    unawaited(sincronizar());
     return cliente;
   }
 
@@ -928,34 +949,47 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (actual == null) {
       throw ApiException('Selecciona una ruta antes de crear un crédito.');
     }
-    final credito = await _creditosRepo.crear(datos);
+    final credito = await _creditosRepo.crear(
+      datos,
+      usuarioCreador: usuario?.nombreVisible,
+    );
+    pendientes = await _abonos.contarPendientes();
     _notificar();
+    unawaited(sincronizar());
     return credito;
   }
 
   /// Elimina un crédito (regla del web: no se puede si tiene abonos).
   Future<void> eliminarCredito(int idCredito) async {
     await _creditosRepo.eliminar(idCredito);
+    pendientes = await _abonos.contarPendientes();
     _notificar();
+    unawaited(sincronizar());
   }
 
   /// Cancela un crédito (deja el saldo en cero).
   Future<void> cancelarCredito(int idCredito) async {
     await _creditosRepo.cancelar(idCredito);
+    pendientes = await _abonos.contarPendientes();
     _notificar();
+    unawaited(sincronizar());
   }
 
   /// Renueva un crédito (paga el original y crea uno nuevo).
   Future<Credito> renovarCredito(int idCredito, Map<String, dynamic> datos) async {
     final credito = await _creditosRepo.renovar(idCredito, datos);
+    pendientes = await _abonos.contarPendientes();
     _notificar();
+    unawaited(sincronizar());
     return credito;
   }
 
   /// Bajo cuenta: paga el saldo del original y crea uno nuevo.
   Future<Credito> bajoCuentaCredito(int idCredito, Map<String, dynamic> datos) async {
     final credito = await _creditosRepo.bajoCuenta(idCredito, datos);
+    pendientes = await _abonos.contarPendientes();
     _notificar();
+    unawaited(sincronizar());
     return credito;
   }
 
@@ -966,7 +1000,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   /// Actualiza los datos de un cliente existente.
   Future<Cliente> actualizarCliente(int idCliente, DatosCliente datos) async {
     final cliente = await _clientesRepo.actualizar(idCliente, datos);
+    pendientes = await _abonos.contarPendientes();
     _notificar();
+    unawaited(sincronizar());
     return cliente;
   }
 
@@ -974,7 +1010,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   /// tiene créditos asignados) y devuelve el motivo si lo impide.
   Future<void> eliminarCliente(int idCliente) async {
     await _clientesRepo.eliminar(idCliente);
+    pendientes = await _abonos.contarPendientes();
     _notificar();
+    unawaited(sincronizar());
   }
 
   /// "Yapes del día" de la ruta actual (seccion Movimientos).

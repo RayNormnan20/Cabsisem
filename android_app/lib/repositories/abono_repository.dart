@@ -381,14 +381,15 @@ class AbonoRepository {
       'SELECT COUNT(*) AS total FROM abonos WHERE estado_sync IN (?, ?, ?)',
       [EstadoSync.pendiente, EstadoSync.error, EstadoSync.eliminando],
     );
-    // Los conceptos de caja no tienen fila en `abonos`: se cuentan por su
-    // operacion en la cola para que el aviso de pendientes sea exacto.
-    final conceptos = await db.rawQuery(
-      'SELECT COUNT(*) AS total FROM outbox WHERE tipo = ?',
-      [OutboxItem.concepto],
+    // Los conceptos de caja, clientes y creditos no tienen fila en `abonos`:
+    // se cuentan por su operacion en la cola para que el aviso de pendientes
+    // sea exacto (los abonos ya se cuentan por su `estado_sync`).
+    final otros = await db.rawQuery(
+      'SELECT COUNT(*) AS total FROM outbox WHERE tipo NOT IN (?, ?, ?)',
+      [OutboxItem.crear, OutboxItem.actualizar, OutboxItem.eliminar],
     );
     return ((resultado.first['total'] as num?)?.toInt() ?? 0) +
-        ((conceptos.first['total'] as num?)?.toInt() ?? 0);
+        ((otros.first['total'] as num?)?.toInt() ?? 0);
   }
 
   /// Monto total de abonos pendientes (no devoluciones) de un credito.
@@ -493,6 +494,7 @@ class AbonoRepository {
           'referencia': datos.referencia,
           'fecha_concepto': fecha.toIso8601String(),
           'foto_url': null,
+          'estado_sync': EstadoSync.pendiente,
         },
         conflictAlgorithm: ConflictAlgorithm.replace,
       );

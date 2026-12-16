@@ -1,3 +1,4 @@
+import 'abono.dart';
 import 'cliente.dart';
 
 /// Estado del crédito activo de un cliente para el listado de Clientes:
@@ -39,6 +40,8 @@ class Credito {
     this.entrega,
     this.tieneComprobantes,
     this.clienteNombre,
+    this.estadoSync = EstadoSync.sincronizado,
+    this.clientUuid,
   });
 
   final int idCredito;
@@ -77,6 +80,12 @@ class Credito {
 
   /// Nombre del cliente repetido aqui para listar sin hacer join.
   final String? clienteNombre;
+
+  /// Estado respecto a la sincronizacion (igual que los abonos).
+  final String estadoSync;
+
+  /// Identidad local del credito creado en el telefono.
+  final String? clientUuid;
 
   bool get activo => saldoActual > 0;
   bool get vencido {
@@ -154,6 +163,9 @@ class Credito {
             ? null
             : (map['tiene_comprobantes'] as num).toInt() == 1,
         clienteNombre: map['cliente_nombre'] as String?,
+        estadoSync:
+            (map['estado_sync'] as String?) ?? EstadoSync.sincronizado,
+        clientUuid: map['client_uuid'] as String?,
       );
 
   Map<String, Object?> toDb() => {
@@ -179,5 +191,7 @@ class Credito {
         'tiene_comprobantes':
             tieneComprobantes == null ? null : (tieneComprobantes! ? 1 : 0),
         'cliente_nombre': clienteNombre,
+        'estado_sync': estadoSync,
+        'client_uuid': clientUuid,
       };
 }

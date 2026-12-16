@@ -4,6 +4,9 @@ import 'dart:io';
 import '../../models/abono.dart';
 import '../../models/outbox_item.dart';
 import '../../repositories/abono_repository.dart';
+import '../../repositories/cliente_repository.dart';
+import '../../repositories/concepto_caja_repository.dart';
+import '../../repositories/credito_repository.dart';
 import '../../repositories/ruta_repository.dart';
 import '../config/app_config.dart';
 import '../network/api_client.dart';
@@ -33,15 +36,24 @@ class SyncService {
   SyncService({
     required ApiClient api,
     required AbonoRepository abonos,
+    required ClienteRepository clientes,
+    required CreditoRepository creditos,
+    required ConceptoCajaRepository conceptos,
     required RutaRepository rutas,
     required Preferences prefs,
   })  : _api = api,
         _abonos = abonos,
+        _clientes = clientes,
+        _creditos = creditos,
+        _conceptos = conceptos,
         _rutas = rutas,
         _prefs = prefs;
 
   final ApiClient _api;
   final AbonoRepository _abonos;
+  final ClienteRepository _clientes;
+  final CreditoRepository _creditos;
+  final ConceptoCajaRepository _conceptos;
   final RutaRepository _rutas;
   final Preferences _prefs;
 
@@ -95,8 +107,8 @@ class SyncService {
         await _confirmar(item, fila['data']);
         enviados++;
       } else {
-        final mensaje = (fila['message'] ?? 'El servidor rechazo el abono.').toString();
-        await _abonos.marcarError(item.clave, mensaje);
+        final mensaje = (fila['message'] ?? 'El servidor rechazo la operación.').toString();
+        await _marcarError(item, mensaje);
         conError++;
       }
     }
@@ -104,25 +116,115 @@ class SyncService {
     return (enviados, conError);
   }
 
+  /// Confirma en local una operacion aceptada por el servidor. Cada tipo de
+  /// operacion tiene su repositorio: el id real devuelto sustituye al temporal
+  /// que se uso al guardar sin conexion.
   Future<void> _confirmar(OutboxItem item, dynamic data) async {
-    // Los conceptos de caja no tienen fila en `abonos`: se guardan en
-    // `conceptos_caja` con el id del servidor (reemplazando la fila temporal
-    // creada al registrarlo) para que el listado los muestre al instante.
-    if (item.tipo == OutboxItem.concepto) {
-      if (data is Map) {
-        await _abonos.guardarConceptoConfirmado(item.clave, data);
-      }
-      await _abonos.eliminarTrasSync(item.clave);
-      return;
+    final tempId = (item.datos['temp_id'] as num?)?.toInt();
+
+    switch (item.tipo) {
+      // ---- Clientes ----
+      case OutboxItem.clienteCrear:
+      case OutboxItem.clienteActualizar:
+        if (data is Map) {
+          await _clientes.guardarConfirmado(item.clave, data, tempId: tempId);
+        }
+        return;
+
+      case OutboxItem.clienteEliminar:
+        await _clientes.eliminarTrasSync(item.clave);
+        return;
+
+      // ---- Creditos ----
+      case OutboxItem.creditoCrear:
+        if (data is Map) {
+          await _creditos.guardarConfirmado(item.clave, data, tempId: tempId);
+        }
+        return;
+
+      // Renovar y bajo cuenta crean un credito nuevo y dejan pagado el
+      // original: se guarda el nuevo y se marca el original como pagado.
+      case OutboxItem.creditoRenovar:
+      case OutboxItem.creditoBajoCuenta:
+        final idOriginal = (item.datos['id_credito'] as num?)?.toInt();
+        if (data is Map) {
+          final credito = (data['credito'] ?? data) as Map;
+          await _creditos.guardarConfirmado(item.clave, credito, tempId: tempId);
+        }
+        if (idOriginal != null && idOriginal > 0) {
+          await _creditos.marcarPagado(idOriginal);
+        }
+        return;
+
+      case OutboxItem.creditoCancelar:
+        final idCredito = (item.datos['id_credito'] as num?)?.toInt();
+        if (idCredito != null && idCredito > 0) {
+          await _creditos.marcarPagado(idCredito);
+        }
+        await _creditos.eliminarOutbox(item.clave);
+        return;
+
+      case OutboxItem.creditoEliminar:
+        await _creditos.eliminarTrasSync(item.clave);
+        return;
+
+      // ---- Conceptos de caja ----
+      case OutboxItem.concepto:
+        if (data is Map) {
+          await _abonos.guardarConceptoConfirmado(item.clave, data);
+        }
+        await _abonos.eliminarTrasSync(item.clave);
+        return;
+
+      case OutboxItem.conceptoActualizar:
+        if (data is Map) {
+          await _conceptos.guardarConfirmado(item.clave, data);
+        }
+        return;
+
+      case OutboxItem.conceptoEliminar:
+        await _conceptos.eliminarTrasSync(item.clave);
+        return;
+
+      // ---- Abonos ----
+      case OutboxItem.eliminar:
+        await _abonos.eliminarTrasSync(item.clave);
+        return;
     }
 
-    if (item.tipo == OutboxItem.eliminar || data is! Map) {
+    if (data is! Map) {
       await _abonos.eliminarTrasSync(item.clave);
       return;
     }
 
     final confirmado = Abono.desdeApi(data).copyWith(clave: item.clave);
     await _abonos.confirmarSync(confirmado);
+  }
+
+  /// Marca la operacion rechazada en el repositorio que le corresponde, para
+  /// que el registro afectado (cliente, credito, concepto o abono) quede en
+  /// estado de error y el aviso de pendientes sea exacto.
+  Future<void> _marcarError(OutboxItem item, String mensaje) async {
+    switch (item.tipo) {
+      case OutboxItem.clienteCrear:
+      case OutboxItem.clienteActualizar:
+      case OutboxItem.clienteEliminar:
+        await _clientes.marcarError(item.clave, mensaje);
+        return;
+      case OutboxItem.creditoCrear:
+      case OutboxItem.creditoEliminar:
+      case OutboxItem.creditoCancelar:
+      case OutboxItem.creditoRenovar:
+      case OutboxItem.creditoBajoCuenta:
+        await _creditos.marcarError(item.clave, mensaje);
+        return;
+      case OutboxItem.concepto:
+      case OutboxItem.conceptoActualizar:
+      case OutboxItem.conceptoEliminar:
+        await _conceptos.marcarError(item.clave, mensaje);
+        return;
+    }
+    await _abonos.marcarError(item.clave, mensaje);
   }
 
   /// Convierte el payload guardado en el outbox al formato que espera la API,

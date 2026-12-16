@@ -12,7 +12,7 @@ class OutboxItem {
     this.createdAt,
   });
 
-  /// Tipo de operacion: crear | actualizar | eliminar | concepto.
+  /// Operaciones de abono: crear | actualizar | eliminar.
   static const String crear = 'crear';
   static const String actualizar = 'actualizar';
   static const String eliminar = 'eliminar';
@@ -20,6 +20,22 @@ class OutboxItem {
   /// Concepto de caja sin cliente ni credito (el web lo guarda como un
   /// `ConceptoAbono` suelto): "Otros egresos", "Sueldo cobrador", etc.
   static const String concepto = 'concepto';
+
+  /// Clientes: alta, edicion y baja sin conexion.
+  static const String clienteCrear = 'cliente_crear';
+  static const String clienteActualizar = 'cliente_actualizar';
+  static const String clienteEliminar = 'cliente_eliminar';
+
+  /// Creditos: alta, baja, cancelacion, renovacion y bajo cuenta sin conexion.
+  static const String creditoCrear = 'credito_crear';
+  static const String creditoEliminar = 'credito_eliminar';
+  static const String creditoCancelar = 'credito_cancelar';
+  static const String creditoRenovar = 'credito_renovar';
+  static const String creditoBajoCuenta = 'credito_bajo_cuenta';
+
+  /// Conceptos de caja: edicion y baja sin conexion (el alta es [concepto]).
+  static const String conceptoActualizar = 'concepto_actualizar';
+  static const String conceptoEliminar = 'concepto_eliminar';
 
   final int? id;
   final String clave;

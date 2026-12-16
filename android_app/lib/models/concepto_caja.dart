@@ -1,3 +1,5 @@
+import 'abono.dart';
+
 /// Concepto de caja SIN cliente ni credito ("Otros egresos", "Sueldo
 /// cobrador", "Entrega E.", etc.), como los que el web guarda en
 /// "Conceptos de Abonos".
@@ -13,6 +15,7 @@ class ConceptoCaja {
     this.referencia,
     this.fechaConcepto,
     this.fotoUrl,
+    this.estadoSync = EstadoSync.sincronizado,
   });
 
   final int idConceptoAbono;
@@ -28,6 +31,10 @@ class ConceptoCaja {
   final String? referencia;
   final String? fechaConcepto;
   final String? fotoUrl;
+
+  /// Estado respecto a la sincronizacion (igual que los abonos). Un concepto
+  /// creado o editado sin conexion queda en `pendiente` hasta confirmarse.
+  final String estadoSync;
 
   factory ConceptoCaja.fromJson(Map<dynamic, dynamic> json) => ConceptoCaja(
         idConceptoAbono: (json['id_concepto_abono'] as num).toInt(),
@@ -53,6 +60,8 @@ class ConceptoCaja {
         referencia: map['referencia'] as String?,
         fechaConcepto: map['fecha_concepto'] as String?,
         fotoUrl: map['foto_url'] as String?,
+        estadoSync:
+            (map['estado_sync'] as String?) ?? EstadoSync.sincronizado,
       );
 
   Map<String, Object?> toDb() => {
@@ -66,5 +75,6 @@ class ConceptoCaja {
         'referencia': referencia,
         'fecha_concepto': fechaConcepto,
         'foto_url': fotoUrl,
+        'estado_sync': estadoSync,
       };
 }

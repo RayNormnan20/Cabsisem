@@ -439,6 +439,7 @@ class _CrearCreditoScreenState extends State<CrearCreditoScreen> {
         valorCredito: valorCredito,
         porcentajeInteres: porcentaje,
         formaPago: _esAdicional ? null : _idFormaPago,
+        formaPagoNombre: _esAdicional ? null : _nombreFormaPago(_idFormaPago),
         diasPlazo: _esAdicional ? null : (int.tryParse(_diasCtrl.text.trim()) ?? 0),
         ordenCobro: _idOrdenCobro!,
         nombresYape: _nombresYape,
@@ -453,9 +454,7 @@ class _CrearCreditoScreenState extends State<CrearCreditoScreen> {
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(() => _guardando = false);
-      _aviso(error.esDeRed
-          ? 'Necesitas conexión para registrar el crédito.'
-          : error.message);
+      _aviso(error.message);
     } catch (_) {
       if (!mounted) return;
       setState(() => _guardando = false);

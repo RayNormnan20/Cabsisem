@@ -13,6 +13,7 @@ use App\Models\Creditos;
 use App\Models\LogActividad;
 use App\Models\Ruta;
 use App\Services\AbonoService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
@@ -41,6 +42,33 @@ class SyncController extends Controller
     ];
 
     /**
+     * Tipos de operacion que puede traer la cola offline del dispositivo.
+     *
+     * Ademas de los abonos (`crear`/`actualizar`/`eliminar`) y los conceptos
+     * de caja (`concepto`), ahora viajan tambien clientes y creditos para que
+     * se pueda crear, editar o eliminar sin conexion y se empuje al recuperar
+     * la senal.
+     *
+     * @var array<int, string>
+     */
+    private const TIPOS_OPERACION = [
+        'crear',
+        'actualizar',
+        'eliminar',
+        'concepto',
+        'cliente_crear',
+        'cliente_actualizar',
+        'cliente_eliminar',
+        'credito_crear',
+        'credito_eliminar',
+        'credito_cancelar',
+        'credito_renovar',
+        'credito_bajo_cuenta',
+        'concepto_actualizar',
+        'concepto_eliminar',
+    ];
+
+    /**
      * Recibe la cola de operaciones que el dispositivo genero sin conexion
      * y las aplica en orden. Cada operacion se procesa de forma independiente
      * para que un error no descarte el resto.
@@ -49,22 +77,34 @@ class SyncController extends Controller
     {
         $data = $request->validate([
             'operaciones' => ['required', 'array', 'min:1'],
-            'operaciones.*.tipo' => ['required', 'in:crear,actualizar,eliminar,concepto'],
+            'operaciones.*.tipo' => ['required', 'in:' . implode(',', self::TIPOS_OPERACION)],
             'operaciones.*.data' => ['required', 'array'],
         ]);
 
         $user = $request->user();
         $resultados = [];
 
+        // Mapa de ids temporales (negativos) que el dispositivo creo sin senal
+        // -> id real asignado ahora por el servidor. Permite que las operaciones
+        // siguientes del MISMO lote (por ejemplo un credito de un cliente que
+        // se acaba de crear) apunten al registro correcto.
+        $mapaClientes = [];
+        $mapaCreditos = [];
+
         foreach ($data['operaciones'] as $indice => $operacion) {
-            $datos = $operacion['data'];
+            $tipo = $operacion['tipo'];
+            $datos = $this->remapearIds($operacion['data'], $mapaClientes, $mapaCreditos);
 
             try {
-                $resultado = $this->procesarOperacion($user, $operacion['tipo'], $datos, $service);
+                $resultado = $this->procesarOperacion($user, $tipo, $datos, $service);
+
+                // Se anota el id real de lo recien creado para remapear las
+                // operaciones que vienen despues en el mismo lote.
+                $this->registrarIdReal($tipo, $datos, $resultado, $mapaClientes, $mapaCreditos);
 
                 $resultados[] = [
                     'indice' => $indice,
-                    'tipo' => $operacion['tipo'],
+                    'tipo' => $tipo,
                     'client_uuid' => $datos['client_uuid'] ?? null,
                     'status' => 'ok',
                     'data' => $resultado,
@@ -207,9 +247,192 @@ class SyncController extends Controller
                 $concepto = $this->ejecutarCrearConcepto($user, $datos);
 
                 return (new ConceptoAbonoResource($concepto))->resolve();
+
+            // ---- Clientes: se reutiliza el controlador del CRUD directo,
+            //      asi valida permisos y reglas EXACTAMENTE igual que el web ----
+            case 'cliente_crear':
+                return $this->respuestaDe(
+                    fn () => (new ClientesApiController())->store($this->peticion($user, $datos))
+                );
+
+            case 'cliente_actualizar':
+                return $this->respuestaDe(
+                    fn () => (new ClientesApiController())->update(
+                        $this->peticion($user, $datos),
+                        (int) ($datos['id_cliente'] ?? 0)
+                    )
+                );
+
+            case 'cliente_eliminar':
+                return $this->respuestaDe(
+                    fn () => (new ClientesApiController())->destroy(
+                        $this->peticion($user, $datos),
+                        (int) ($datos['id_cliente'] ?? 0)
+                    )
+                );
+
+            // ---- Creditos ----
+            case 'credito_crear':
+                return $this->respuestaDe(
+                    fn () => (new CreditoApiController())->store($this->peticion($user, $datos))
+                );
+
+            case 'credito_eliminar':
+                return $this->respuestaDe(
+                    fn () => (new CreditoApiController())->destroy(
+                        $this->peticion($user, $datos),
+                        (int) ($datos['id_credito'] ?? 0)
+                    )
+                );
+
+            case 'credito_cancelar':
+                return $this->respuestaDe(
+                    fn () => (new CreditoApiController())->cancelar(
+                        $this->peticion($user, $datos),
+                        (int) ($datos['id_credito'] ?? 0)
+                    )
+                );
+
+            case 'credito_renovar':
+                return $this->respuestaDe(
+                    fn () => (new CreditoApiController())->renovar(
+                        $this->peticion($user, $datos),
+                        (int) ($datos['id_credito'] ?? 0)
+                    )
+                );
+
+            case 'credito_bajo_cuenta':
+                return $this->respuestaDe(
+                    fn () => (new CreditoApiController())->bajoCuenta(
+                        $this->peticion($user, $datos),
+                        (int) ($datos['id_credito'] ?? 0)
+                    )
+                );
+
+            // ---- Conceptos de caja (editar / eliminar) ----
+            case 'concepto_actualizar':
+                return $this->respuestaDe(
+                    fn () => (new ConceptoAbonoApiController())->update(
+                        $this->peticion($user, $datos),
+                        (int) ($datos['id_concepto_abono'] ?? 0)
+                    )
+                );
+
+            case 'concepto_eliminar':
+                return $this->respuestaDe(
+                    fn () => (new ConceptoAbonoApiController())->destroy(
+                        $this->peticion($user, $datos),
+                        (int) ($datos['id_concepto_abono'] ?? 0)
+                    )
+                );
         }
 
         return null;
+    }
+
+    /**
+     * Sustituye los ids temporales (negativos) que el dispositivo envio por los
+     * ids reales que el servidor asigno a los registros creados en este mismo
+     * lote. Asi un credito creado sin senal apunta al cliente que tambien se
+     * acaba de crear.
+     *
+     * @param  array<string, mixed>  $datos
+     * @param  array<int, int>  $mapaClientes
+     * @param  array<int, int>  $mapaCreditos
+     * @return array<string, mixed>
+     */
+    private function remapearIds(array $datos, array $mapaClientes, array $mapaCreditos): array
+    {
+        if (isset($datos['id_cliente'])) {
+            $id = (int) $datos['id_cliente'];
+            if ($id < 0 && isset($mapaClientes[$id])) {
+                $datos['id_cliente'] = $mapaClientes[$id];
+            }
+        }
+
+        if (isset($datos['id_credito'])) {
+            $id = (int) $datos['id_credito'];
+            if ($id < 0 && isset($mapaCreditos[$id])) {
+                $datos['id_credito'] = $mapaCreditos[$id];
+            }
+        }
+
+        return $datos;
+    }
+
+    /**
+     * Aplica el cambio de ids dentro del lote (cliente o credito recien creado)
+     * para las operaciones siguientes.
+     *
+     * @param  array<string, mixed>  $datos
+     * @param  array<string, mixed>|null  $resultado
+     * @param  array<int, int>  $mapaClientes
+     * @param  array<int, int>  $mapaCreditos
+     */
+    private function registrarIdReal(string $tipo, array $datos, ?array $resultado, array &$mapaClientes, array &$mapaCreditos): void
+    {
+        if (! is_array($resultado)) {
+            return;
+        }
+
+        $temporal = (int) ($datos['temp_id'] ?? 0);
+
+        if ($tipo === 'cliente_crear' && $temporal < 0) {
+            $real = (int) ($resultado['id_cliente'] ?? 0);
+            if ($real > 0) {
+                $mapaClientes[$temporal] = $real;
+            }
+        }
+
+        if ($tipo === 'credito_crear' && $temporal < 0) {
+            $real = (int) ($resultado['id_credito'] ?? 0);
+            if ($real > 0) {
+                $mapaCreditos[$temporal] = $real;
+            }
+        }
+    }
+
+    /**
+     * Ejecuta la accion de un controlador del CRUD directo y devuelve el bloque
+     * `data` de su respuesta. Si el controlador respondio con error (por ejemplo
+     * un permiso faltante o una regla del web incumplida) se lanza como error de
+     * la operacion para que el dispositivo lo marque.
+     *
+     * @return array<string, mixed>
+     */
+    private function respuestaDe(callable $accion): array
+    {
+        $respuesta = $accion();
+
+        if ($respuesta instanceof JsonResponse) {
+            $contenido = $respuesta->getData(true);
+
+            if ($respuesta->getStatusCode() >= 400) {
+                throw ValidationException::withMessages([
+                    'operacion' => (string) ($contenido['message'] ?? 'La operación fue rechazada.'),
+                ]);
+            }
+
+            $contenido = is_array($contenido) ? $contenido : [];
+
+            return $contenido['data'] ?? $contenido;
+        }
+
+        return is_array($respuesta) ? $respuesta : [];
+    }
+
+    /**
+     * Arma una peticion con los datos de la operacion offline y el usuario
+     * autenticado, para poder reutilizar los controladores del CRUD directo.
+     *
+     * @param  array<string, mixed>  $datos
+     */
+    private function peticion($user, array $datos): Request
+    {
+        $peticion = Request::create('/', 'POST', $datos);
+        $peticion->setUserResolver(fn () => $user);
+
+        return $peticion;
     }
 
     /**

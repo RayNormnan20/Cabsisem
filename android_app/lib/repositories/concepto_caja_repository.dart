@@ -1,9 +1,14 @@
+import 'dart:convert';
+
 import 'package:sqflite/sqflite.dart';
+import 'package:uuid/uuid.dart';
 
 import '../core/config/app_config.dart';
 import '../core/db/app_database.dart';
 import '../core/network/api_client.dart';
+import '../models/abono.dart';
 import '../models/concepto_caja.dart';
+import '../models/outbox_item.dart';
 
 /// Tipos de concepto que el web registra SIN cliente ni credito.
 ///
@@ -36,17 +41,23 @@ class DatosConceptoCajaForm {
   final DateTime? fechaConcepto;
 }
 
-/// CRUD de "Conceptos de Abonos" (conceptos de caja) contra la API v1.
+/// CRUD de "Conceptos de Abonos" (conceptos de caja) sin conexion.
 ///
-/// El servidor aplica los permisos del rol (`ConceptoAbonoPolicy`). Cada
-/// respuesta se guarda en la base local para que el listado aparezca al
-/// instante y se pueda consultar sin conexion.
+/// Igual que los abonos, clientes y creditos: el concepto se guarda al instante
+/// en local (con un id temporal negativo la primera vez) y la operacion queda
+/// en la cola. Al recuperar la senal se empuja al servidor, que aplica los
+/// permisos del rol (`ConceptoAbonoPolicy`); el id real devuelto sustituye al
+/// temporal.
 class ConceptoCajaRepository {
   ConceptoCajaRepository(this._api);
 
   final ApiClient _api;
+  static const Uuid _uuid = Uuid();
 
   /// Descarga los conceptos de la ruta (opcionalmente por rango de fechas).
+  ///
+  /// No se borran los conceptos creados/editados/eliminados en el telefono que
+  /// aun no se sincronizaron: se perderian o resucitarian.
   Future<List<ConceptoCaja>> descargarDeRuta(int idRuta) async {
     final respuesta = await _api.get(
       Endpoints.conceptosAbonos,
@@ -65,12 +76,34 @@ class ConceptoCajaRepository {
 
     final db = await AppDatabase.instancia;
     await db.transaction((txn) async {
-      await txn.delete('conceptos_caja', where: 'id_ruta = ?', whereArgs: [idRuta]);
+      // Ids/uuid locales con cambios pendientes: se conservan tal cual.
+      final pendientes = await txn.query(
+        'conceptos_caja',
+        columns: ['id_concepto_abono', 'client_uuid'],
+        where: 'id_ruta = ? AND estado_sync <> ?',
+        whereArgs: [idRuta, EstadoSync.sincronizado],
+      );
+      final idsPendientes = pendientes
+          .map((f) => (f['id_concepto_abono'] as num).toInt())
+          .toSet();
+
+      // Solo se reemplazan los conceptos ya sincronizados.
+      await txn.delete(
+        'conceptos_caja',
+        where: 'id_ruta = ? AND estado_sync = ?',
+        whereArgs: [idRuta, EstadoSync.sincronizado],
+      );
+
       final lote = txn.batch();
       for (final concepto in conceptos) {
+        if (idsPendientes.contains(concepto.idConceptoAbono)) continue;
         lote.insert(
           'conceptos_caja',
-          {...concepto.toDb(), 'id_ruta': idRuta},
+          {
+            ...concepto.toDb(),
+            'id_ruta': idRuta,
+            'estado_sync': EstadoSync.sincronizado,
+          },
           conflictAlgorithm: ConflictAlgorithm.replace,
         );
       }
@@ -81,79 +114,214 @@ class ConceptoCajaRepository {
   }
 
   /// Conceptos de la ruta guardados localmente (mas recientes primero).
+  ///
+  /// No se listan los que el usuario elimino en el telefono y aun no se han
+  /// confirmado en el servidor.
   Future<List<ConceptoCaja>> listarLocal(int idRuta) async {
     final db = await AppDatabase.instancia;
     final filas = await db.query(
       'conceptos_caja',
-      where: 'id_ruta = ?',
-      whereArgs: [idRuta],
+      where: 'id_ruta = ? AND estado_sync <> ?',
+      whereArgs: [idRuta, EstadoSync.eliminando],
       orderBy: 'datetime(fecha_concepto) DESC, id_concepto_abono DESC',
     );
     return filas.map(ConceptoCaja.fromDb).toList();
   }
 
+  /// Registra un concepto de caja en el telefono y lo deja en cola.
   Future<ConceptoCaja> crear({
     required int idRuta,
     required DatosConceptoCajaForm datos,
     String? usuarioNombre,
   }) async {
-    final respuesta = await _api.post(Endpoints.conceptosAbonos, body: {
-      'id_ruta': idRuta,
-      'tipo_concepto': datos.tipoConcepto,
-      'monto': datos.monto,
-      'referencia': datos.referencia,
-      'fecha_concepto': datos.fechaConcepto?.toIso8601String(),
+    final db = await AppDatabase.instancia;
+    final uuid = _uuid.v4();
+    final fecha = datos.fechaConcepto ?? DateTime.now();
+
+    final concepto = ConceptoCaja(
+      // Id temporal negativo: nunca choca con los ids del servidor.
+      idConceptoAbono: -fecha.microsecondsSinceEpoch,
+      clientUuid: uuid,
+      idRuta: idRuta,
+      usuarioNombre: usuarioNombre,
+      tipoConcepto: datos.tipoConcepto,
+      monto: datos.monto,
+      referencia: datos.referencia,
+      fechaConcepto: fecha.toIso8601String(),
+      estadoSync: EstadoSync.pendiente,
+    );
+
+    await db.transaction((txn) async {
+      await txn.insert('conceptos_caja', concepto.toDb(),
+          conflictAlgorithm: ConflictAlgorithm.replace);
+      await _encolar(txn, OutboxItem(
+        clave: uuid,
+        tipo: OutboxItem.concepto,
+        payload: jsonEncode({
+          'client_uuid': uuid,
+          'id_ruta': idRuta,
+          'tipo_concepto': datos.tipoConcepto,
+          'referencia': datos.referencia,
+          'monto': datos.monto,
+          'fecha_concepto': fecha.toIso8601String(),
+        }),
+      ));
     });
-    final concepto = ConceptoCaja.fromJson(
-      (respuesta as Map)['data'] as Map,
-    );
-    await _guardarLocal(
-      idRuta,
-      ConceptoCaja(
-        idConceptoAbono: concepto.idConceptoAbono,
-        idRuta: idRuta,
-        idUsuario: concepto.idUsuario,
-        usuarioNombre: concepto.usuarioNombre ?? usuarioNombre,
-        tipoConcepto: concepto.tipoConcepto,
-        monto: concepto.monto,
-        referencia: concepto.referencia,
-        fechaConcepto: concepto.fechaConcepto,
-        fotoUrl: concepto.fotoUrl,
-      ),
-    );
+
     return concepto;
   }
 
+  /// Edita un concepto de caja (en local, para sincronizar despues).
   Future<ConceptoCaja> actualizar({
     required int idConcepto,
     required int idRuta,
     required DatosConceptoCajaForm datos,
   }) async {
-    final respuesta = await _api.put(Endpoints.conceptoAbono(idConcepto), body: {
-      'tipo_concepto': datos.tipoConcepto,
-      'monto': datos.monto,
-      'referencia': datos.referencia,
-      'fecha_concepto': datos.fechaConcepto?.toIso8601String(),
-    });
-    final concepto = ConceptoCaja.fromJson(
-      (respuesta as Map)['data'] as Map,
-    );
-    await _guardarLocal(idRuta, concepto);
-    return concepto;
-  }
-
-  Future<void> eliminar(int idConcepto) async {
-    await _api.delete(Endpoints.conceptoAbono(idConcepto));
     final db = await AppDatabase.instancia;
-    await db.delete('conceptos_caja', where: 'id_concepto_abono = ?', whereArgs: [idConcepto]);
-  }
-
-  Future<void> _guardarLocal(int idRuta, ConceptoCaja concepto) async {
-    final db = await AppDatabase.instancia;
-    await db.insert(
+    final filas = await db.query(
       'conceptos_caja',
-      {...concepto.toDb(), 'id_ruta': idRuta},
-      conflictAlgorithm: ConflictAlgorithm.replace,
+      where: 'id_concepto_abono = ?',
+      whereArgs: [idConcepto],
+      limit: 1,
     );
+    final existente = filas.isEmpty ? null : filas.first;
+    final uuidExistente = existente?['client_uuid'] as String?;
+    final clave = (uuidExistente != null && uuidExistente.isNotEmpty)
+        ? uuidExistente
+        : 'srv_concepto_$idConcepto';
+
+    final fecha = datos.fechaConcepto ??
+        DateTime.tryParse((existente?['fecha_concepto'] as String?) ?? '') ??
+        DateTime.now();
+
+    final actualizado = ConceptoCaja(
+      idConceptoAbono: idConcepto,
+      clientUuid: clave,
+      idRuta: idRuta,
+      idUsuario: (existente?['id_usuario'] as num?)?.toInt(),
+      usuarioNombre: existente?['usuario_nombre'] as String?,
+      tipoConcepto: datos.tipoConcepto,
+      monto: datos.monto,
+      referencia: datos.referencia,
+      fechaConcepto: fecha.toIso8601String(),
+      fotoUrl: existente?['foto_url'] as String?,
+      estadoSync: EstadoSync.pendiente,
+    );
+
+    await db.transaction((txn) async {
+      await txn.insert('conceptos_caja', actualizado.toDb(),
+          conflictAlgorithm: ConflictAlgorithm.replace);
+      await txn.delete('outbox', where: 'clave = ?', whereArgs: [clave]);
+
+      // Si aun no llego al servidor, se sigue con una sola operacion de alta.
+      final esPrimeraVez = idConcepto < 0;
+      await _encolar(txn, OutboxItem(
+        clave: clave,
+        tipo: esPrimeraVez ? OutboxItem.concepto : OutboxItem.conceptoActualizar,
+        payload: jsonEncode({
+          'id_ruta': idRuta,
+          'tipo_concepto': datos.tipoConcepto,
+          'referencia': datos.referencia,
+          'monto': datos.monto,
+          'fecha_concepto': fecha.toIso8601String(),
+          if (esPrimeraVez) 'client_uuid': clave,
+          if (!esPrimeraVez) 'id_concepto_abono': idConcepto,
+        }),
+      ));
+    });
+
+    return actualizado;
+  }
+
+  /// Elimina un concepto de caja. Si nunca se sincronizo, se descarta.
+  Future<void> eliminar(int idConcepto) async {
+    final db = await AppDatabase.instancia;
+    final filas = await db.query(
+      'conceptos_caja',
+      where: 'id_concepto_abono = ?',
+      whereArgs: [idConcepto],
+      limit: 1,
+    );
+    final uuidExistente = filas.isEmpty ? null : filas.first['client_uuid'] as String?;
+    final clave = (uuidExistente != null && uuidExistente.isNotEmpty)
+        ? uuidExistente
+        : 'srv_concepto_$idConcepto';
+
+    await db.transaction((txn) async {
+      await txn.delete('outbox', where: 'clave = ?', whereArgs: [clave]);
+
+      if (idConcepto < 0) {
+        // Solo existia en el telefono: se borra sin tocar el servidor.
+        await txn.delete('conceptos_caja',
+            where: 'id_concepto_abono = ?', whereArgs: [idConcepto]);
+        return;
+      }
+
+      // Ya existe en el servidor: se marca para eliminar al sincronizar.
+      await txn.update(
+        'conceptos_caja',
+        {'estado_sync': EstadoSync.eliminando, 'client_uuid': clave},
+        where: 'id_concepto_abono = ?',
+        whereArgs: [idConcepto],
+      );
+      await _encolar(txn, OutboxItem(
+        clave: clave,
+        tipo: OutboxItem.conceptoEliminar,
+        payload: jsonEncode({'id_concepto_abono': idConcepto}),
+      ));
+    });
+  }
+
+  /// Guarda en local el concepto de caja que el servidor acaba de confirmar,
+  /// reemplazando la fila temporal creada al registrarlo/editarlo sin conexion.
+  Future<void> guardarConfirmado(String clave, Map data) async {
+    final db = await AppDatabase.instancia;
+    final concepto = ConceptoCaja.fromJson(data);
+    await db.transaction((txn) async {
+      await txn.delete('conceptos_caja', where: 'client_uuid = ?', whereArgs: [clave]);
+      await txn.insert(
+        'conceptos_caja',
+        {
+          ...concepto.toDb(),
+          'client_uuid': clave,
+          'estado_sync': EstadoSync.sincronizado,
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+      await txn.delete('outbox', where: 'clave = ?', whereArgs: [clave]);
+    });
+  }
+
+  /// Quita de local el concepto ya eliminado en el servidor.
+  Future<void> eliminarTrasSync(String clave) async {
+    final db = await AppDatabase.instancia;
+    await db.transaction((txn) async {
+      await txn.delete('conceptos_caja', where: 'client_uuid = ?', whereArgs: [clave]);
+      await txn.delete('outbox', where: 'clave = ?', whereArgs: [clave]);
+    });
+  }
+
+  /// Marca el concepto y su operacion como fallidos (el servidor los rechazo).
+  Future<void> marcarError(String clave, String mensaje) async {
+    final db = await AppDatabase.instancia;
+    await db.transaction((txn) async {
+      await txn.update(
+        'conceptos_caja',
+        {'estado_sync': EstadoSync.error},
+        where: 'client_uuid = ?',
+        whereArgs: [clave],
+      );
+      await txn.update(
+        'outbox',
+        {'intentos': 1, 'error_mensaje': mensaje},
+        where: 'clave = ?',
+        whereArgs: [clave],
+      );
+    });
+  }
+
+  Future<void> _encolar(DatabaseExecutor txn, OutboxItem item) async {
+    await txn.insert('outbox', item.toDb(),
+        conflictAlgorithm: ConflictAlgorithm.replace);
   }
 }

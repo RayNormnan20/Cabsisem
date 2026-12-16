@@ -1,3 +1,5 @@
+import 'abono.dart';
+
 /// Cliente de una ruta.
 class Cliente {
   const Cliente({
@@ -17,6 +19,8 @@ class Cliente {
     this.activo = true,
     this.foto1Url,
     this.foto2Url,
+    this.estadoSync = EstadoSync.sincronizado,
+    this.clientUuid,
   });
 
   final int idCliente;
@@ -39,6 +43,14 @@ class Cliente {
   /// URLs de las fotos del cliente (si las tiene).
   final String? foto1Url;
   final String? foto2Url;
+
+  /// Estado respecto a la sincronizacion (igual que los abonos). Un cliente
+  /// creado o editado sin conexion queda en `pendiente` hasta confirmarse.
+  final String estadoSync;
+
+  /// Identidad local del cliente creado en el telefono: se usa para localizar
+  /// la fila y reemplazar su id temporal por el id real al sincronizar.
+  final String? clientUuid;
 
   String get etiqueta {
     final completo = nombreCompleto?.trim();
@@ -83,6 +95,9 @@ class Cliente {
         activo: (map['activo'] as num?)?.toInt() != 0,
         foto1Url: map['foto1_url'] as String?,
         foto2Url: map['foto2_url'] as String?,
+        estadoSync:
+            (map['estado_sync'] as String?) ?? EstadoSync.sincronizado,
+        clientUuid: map['client_uuid'] as String?,
       );
 
   Map<String, Object?> toDb() => {
@@ -102,5 +117,7 @@ class Cliente {
         'activo': activo ? 1 : 0,
         'foto1_url': foto1Url,
         'foto2_url': foto2Url,
+        'estado_sync': estadoSync,
+        'client_uuid': clientUuid,
       };
 }

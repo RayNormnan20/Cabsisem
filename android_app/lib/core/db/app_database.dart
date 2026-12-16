@@ -14,7 +14,7 @@ import 'package:sqflite/sqflite.dart';
 class AppDatabase {
   AppDatabase._();
 
-  static const int _version = 12;
+  static const int _version = 14;
 
   /// Bases abiertas por usuario activo (se reutilizan entre cambios).
   static final Map<int, Database> _bases = {};
@@ -177,6 +177,29 @@ class AppDatabase {
     if (anterior < 12) {
       await db.execute('ALTER TABLE creditos ADD COLUMN tiene_comprobantes INTEGER');
     }
+
+    // v13: clientes y creditos pasan a trabajar "sin conexion" como los abonos.
+    // `estado_sync` marca los registros creados/editados/eliminados en el
+    // telefono que aun no se han sincronizado, y `client_uuid` es su identidad
+    // local para reemplazar el id temporal por el id real al confirmar el push.
+    if (anterior < 13) {
+      await db.execute("ALTER TABLE clientes ADD COLUMN estado_sync TEXT NOT NULL DEFAULT 'sincronizado'");
+      await db.execute('ALTER TABLE clientes ADD COLUMN client_uuid TEXT');
+      await db.execute("ALTER TABLE creditos ADD COLUMN estado_sync TEXT NOT NULL DEFAULT 'sincronizado'");
+      await db.execute('ALTER TABLE creditos ADD COLUMN client_uuid TEXT');
+      await db.execute('CREATE INDEX IF NOT EXISTS idx_clientes_uuid ON clientes (client_uuid)');
+      await db.execute('CREATE INDEX IF NOT EXISTS idx_creditos_uuid ON creditos (client_uuid)');
+    }
+
+    // v14: los "Conceptos de Abonos" (conceptos de caja) tambien trabajan sin
+    // conexion como los abonos, clientes y creditos. `estado_sync` marca los
+    // conceptos creados/editados/eliminados en el telefono que aun no se han
+    // sincronizado, para no perder el cambio ni resucitar los eliminados.
+    if (anterior < 14) {
+      await db.execute(
+        "ALTER TABLE conceptos_caja ADD COLUMN estado_sync TEXT NOT NULL DEFAULT 'sincronizado'",
+      );
+    }
   }
 
   static Future<void> _crearEsquema(Database db, int version) async {
@@ -213,7 +236,9 @@ class AppDatabase {
         nombre_negocio TEXT,
         activo INTEGER NOT NULL DEFAULT 1,
         foto1_url TEXT,
-        foto2_url TEXT
+        foto2_url TEXT,
+        estado_sync TEXT NOT NULL DEFAULT 'sincronizado',
+        client_uuid TEXT
       )
     ''');
 
@@ -240,7 +265,9 @@ class AppDatabase {
         usuario_creador TEXT,
         entrega TEXT,
         tiene_comprobantes INTEGER,
-        cliente_nombre TEXT
+        cliente_nombre TEXT,
+        estado_sync TEXT NOT NULL DEFAULT 'sincronizado',
+        client_uuid TEXT
       )
     ''');
 
@@ -301,7 +328,8 @@ class AppDatabase {
         monto REAL NOT NULL DEFAULT 0,
         referencia TEXT,
         fecha_concepto TEXT,
-        foto_url TEXT
+        foto_url TEXT,
+        estado_sync TEXT NOT NULL DEFAULT 'sincronizado'
       )
     ''');
 
@@ -332,6 +360,8 @@ class AppDatabase {
     await db.execute('CREATE INDEX idx_abonos_id_abono ON abonos (id_abono)');
     await db.execute('CREATE INDEX idx_creditos_ruta ON creditos (id_ruta)');
     await db.execute('CREATE INDEX idx_clientes_ruta ON clientes (id_ruta)');
+    await db.execute('CREATE INDEX idx_clientes_uuid ON clientes (client_uuid)');
+    await db.execute('CREATE INDEX idx_creditos_uuid ON creditos (client_uuid)');
     await db.execute('CREATE INDEX idx_yapes_ruta ON yape_clientes (id_ruta)');
     await db.execute('CREATE INDEX idx_conceptos_caja_ruta ON conceptos_caja (id_ruta)');
     await db.execute('CREATE INDEX idx_outbox_clave ON outbox (clave)');

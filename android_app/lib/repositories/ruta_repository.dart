@@ -40,6 +40,11 @@ class RutaRepository {
   /// Devuelve los ids afectados para recalcular su saldo con los pendientes.
   Future<List<int>> guardarDesdePull(List<dynamic> creditosJson) async {
     final db = await AppDatabase.instancia;
+    // Registros con cambios locales sin sincronizar (creados/editados sin
+    // conexion): no se pisan con la version del servidor hasta que se empujen.
+    final creditosPendientes = await _idsPendientes(db, 'creditos', 'id_credito');
+    final clientesPendientes = await _idsPendientes(db, 'clientes', 'id_cliente');
+
     final afectados = <int>[];
     final lote = db.batch();
 
@@ -49,7 +54,7 @@ class RutaRepository {
       final clienteJson = item['cliente'];
       if (clienteJson is Map) {
         final cliente = _clienteSeguro(clienteJson);
-        if (cliente != null) {
+        if (cliente != null && !clientesPendientes.contains(cliente.idCliente)) {
           lote.insert(
             'clientes',
             // La ruta la manda el credito: asi el cliente nunca se guarda sin
@@ -59,6 +64,7 @@ class RutaRepository {
           );
         }
       }
+      if (creditosPendientes.contains(credito.idCredito)) continue;
       lote.insert(
         'creditos',
         credito.toDb(),
@@ -85,8 +91,16 @@ class RutaRepository {
     final lista = (respuesta as Map)['data'] as List;
 
     final db = await AppDatabase.instancia;
+    // Los creditos con cambios locales sin sincronizar se conservan: no se
+    // borran ni se pisan hasta que se empujen al servidor.
+    final pendientes = await _idsPendientes(db, 'creditos', 'id_credito');
+
     final lote = db.batch();
-    lote.delete('creditos', where: 'id_ruta = ?', whereArgs: [idRuta]);
+    lote.delete(
+      'creditos',
+      where: 'id_ruta = ? AND estado_sync = ?',
+      whereArgs: [idRuta, EstadoSync.sincronizado],
+    );
 
     for (final item in lista.whereType<Map>()) {
       final credito = _creditoSeguro(item);
@@ -104,6 +118,7 @@ class RutaRepository {
           );
         }
       }
+      if (pendientes.contains(credito.idCredito)) continue;
       lote.insert(
         'creditos',
         credito.toDb(),
@@ -130,20 +145,25 @@ class RutaRepository {
     }
 
     final db = await AppDatabase.instancia;
+    // Los clientes con cambios locales sin sincronizar se conservan: no se
+    // borran ni se pisan hasta que se empujen al servidor.
+    final pendientes = await _idsPendientes(db, 'clientes', 'id_cliente');
     await db.transaction((txn) async {
       // Si el servidor no devolvio ningun cliente valido se conserva lo que ya
       // hay: es preferible una lista algo desactualizada a una vacia por un
       // fallo puntual de la respuesta.
       if (clientes.isEmpty) return;
       // Se reemplaza la lista de la ruta y se limpian ademas los registros
-      // huerfanos (sin `id_ruta`), que quedaban invisibles en el listado.
+      // huerfanos (sin `id_ruta`), que quedaban invisibles en el listado. Los
+      // que tienen cambios pendientes se respetan.
       await txn.delete(
         'clientes',
-        where: 'id_ruta = ? OR id_ruta IS NULL',
-        whereArgs: [idRuta],
+        where: '(id_ruta = ? OR id_ruta IS NULL) AND estado_sync = ?',
+        whereArgs: [idRuta, EstadoSync.sincronizado],
       );
       final lote = txn.batch();
       for (final cliente in clientes) {
+        if (pendientes.contains(cliente.idCliente)) continue;
         lote.insert(
           'clientes',
           // La ruta la manda la descarga, no el cliente: asi ningun registro
@@ -294,6 +314,23 @@ class RutaRepository {
 
   static DateTime _soloDia(DateTime fecha) =>
       DateTime(fecha.year, fecha.month, fecha.day);
+
+  /// Ids de los registros locales con cambios que aun no se sincronizaron
+  /// (creados, editados o eliminados sin conexion). La descarga no debe
+  /// borrarlos ni pisarlos antes de que se empujen al servidor.
+  static Future<Set<int>> _idsPendientes(
+    DatabaseExecutor db,
+    String tabla,
+    String columna,
+  ) async {
+    final filas = await db.query(
+      tabla,
+      columns: [columna],
+      where: 'estado_sync <> ?',
+      whereArgs: [EstadoSync.sincronizado],
+    );
+    return filas.map((fila) => (fila[columna] as num).toInt()).toSet();
+  }
 
   /// Parsea un cliente sin dejar que un registro invalido corte la descarga.
   static Cliente? _clienteSeguro(Map<dynamic, dynamic> json) {
