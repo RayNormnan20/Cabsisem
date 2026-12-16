@@ -12,6 +12,7 @@ import '../widgets/boton_modo_oscuro.dart';
 import '../widgets/boton_sync.dart';
 import '../widgets/chip_ruta.dart';
 import '../widgets/menu_lateral.dart';
+import 'cliente_form_screen.dart';
 import 'crear_credito_screen.dart';
 import 'historial_abonos_screen.dart';
 
@@ -295,11 +296,23 @@ class _CreditosScreenState extends State<CreditosScreen> {
     if (mounted) await _recargar();
   }
 
-  Future<void> _crearCredito({int? idCliente}) async {
+  Future<void> _crearCredito({int? idCliente, bool esAdicional = false}) async {
     final creado = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => CrearCreditoScreen(idCliente: idCliente)),
+      MaterialPageRoute(
+        builder: (_) => CrearCreditoScreen(
+          idCliente: idCliente,
+          esAdicional: esAdicional,
+        ),
+      ),
     );
     if (creado == true && mounted) await _recargar();
+  }
+
+  Future<void> _editarCliente(Cliente cliente) async {
+    final guardado = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => ClienteFormScreen(cliente: cliente)),
+    );
+    if (guardado == true && mounted) await _recargar();
   }
 
   Future<void> _eliminarCredito(Credito credito) async {
@@ -395,6 +408,11 @@ class _CreditosScreenState extends State<CreditosScreen> {
         .toSet()
         .toList();
 
+    // Total de abonos del crédito (fila "Abonos" del modal web).
+    final abonosTotal = _abonos
+        .where((a) => a.idCredito == credito.idCredito)
+        .fold<double>(0, (suma, a) => suma + a.montoAbono);
+
     final payload = await showModalBottomSheet<Map<String, dynamic>>(
       context: context,
       isScrollControlled: true,
@@ -407,6 +425,7 @@ class _CreditosScreenState extends State<CreditosScreen> {
         clienteNombre: _nombreDeCliente(credito.idCliente, credito.clienteNombre),
         esRenovacion: esRenovacion,
         nombresYape: nombresYape,
+        abonosTotal: abonosTotal,
       ),
     );
     if (payload == null || !mounted) return;
@@ -695,7 +714,6 @@ class _CreditosScreenState extends State<CreditosScreen> {
     final c = AppColors.of(context);
     final cliente = _clienteSel!;
     final activo = _creditoActivoCliente;
-    final tieneCreditos = _creditos.any((x) => x.idCliente == cliente.idCliente);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -711,24 +729,28 @@ class _CreditosScreenState extends State<CreditosScreen> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-            child: Row(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Text(
-                    cliente.etiqueta,
-                    style: TextStyle(
-                      color: c.texto,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w900,
-                      height: 1.15,
-                    ),
+                Text(
+                  cliente.etiqueta,
+                  style: TextStyle(
+                    color: c.texto,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w900,
+                    height: 1.15,
                   ),
                 ),
-                const SizedBox(width: 8),
-                if (activo != null)
-                  _menuAcciones(activo)
-                else if (tieneCreditos || true)
+                // "Acciones" solo cuando el cliente tiene un crédito activo
+                // (con saldo pendiente); si no, se muestran los botones de
+                // crear/editar para replicar el header del web.
+                if (activo != null) ...[
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: _menuAcciones(activo),
+                  ),
+                ] else
                   _botonesCrear(cliente),
               ],
             ),
@@ -764,13 +786,25 @@ class _CreditosScreenState extends State<CreditosScreen> {
     );
   }
 
+  /// Botones del header web cuando el cliente no tiene crédito activo:
+  /// "Editar Cliente", "Crear Crédito" y "Adicional" (este último abre el
+  /// formulario marcado como crédito adicional, igual que `?tipo=adicional`).
   Widget _botonesCrear(Cliente cliente) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _botonMini('Crear Crédito', const Color(0xFF2563EB),
-            () => _crearCredito(idCliente: cliente.idCliente)),
-      ],
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Wrap(
+        alignment: WrapAlignment.end,
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          _botonMini('Editar Cliente', const Color(0xFF6B7280),
+              () => _editarCliente(cliente)),
+          _botonMini('Crear Crédito', const Color(0xFF2563EB),
+              () => _crearCredito(idCliente: cliente.idCliente)),
+          _botonMini('Adicional', const Color(0xFFCA8A04),
+              () => _crearCredito(idCliente: cliente.idCliente, esAdicional: true)),
+        ],
+      ),
     );
   }
 
@@ -1424,9 +1458,15 @@ class _SelectorClienteSheetState extends State<_SelectorClienteSheet> {
     final lista = _visibles;
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
+      child: ConstrainedBox(
+        // La hoja arranca mas abajo (no a pantalla completa): deja un margen
+        // superior visible con la lista al fondo, igual que el selector web.
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(context).size.height * 0.7,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
             child: Row(
@@ -1518,6 +1558,7 @@ class _SelectorClienteSheetState extends State<_SelectorClienteSheet> {
                   ),
           ),
         ],
+        ),
       ),
     );
   }
@@ -1733,6 +1774,7 @@ class _FormAccionCredito extends StatefulWidget {
     required this.clienteNombre,
     required this.esRenovacion,
     required this.nombresYape,
+    required this.abonosTotal,
   });
 
   final Credito credito;
@@ -1740,15 +1782,25 @@ class _FormAccionCredito extends StatefulWidget {
   final bool esRenovacion;
   final List<String> nombresYape;
 
+  /// Total de abonos del crédito (fila "Abonos" del modal web).
+  final double abonosTotal;
+
   @override
   State<_FormAccionCredito> createState() => _FormAccionCreditoState();
 }
 
+/// Modal "Bajo Cuenta" / "Renovación" con la MISMA estructura del modal del web
+/// (`header.blade.php`): un asistente de 2 pasos.
+///   Paso 1: "Datos Actuales" + "Nuevo Cálculo" (interés, días, descuento...).
+///   Paso 2: "Medios de Pago" para repartir el monto y confirmar.
 class _FormAccionCreditoState extends State<_FormAccionCredito> {
-  late final TextEditingController _monto;
+  /// 0 = cálculo (datos actuales / nuevo cálculo), 1 = medios de pago.
+  int _paso = 0;
+
   late final TextEditingController _descuento;
   late final TextEditingController _interes;
   late final TextEditingController _dias;
+  late final TextEditingController _renovacion;
   late final TextEditingController _efectivo;
   late final TextEditingController _yape;
   late final TextEditingController _caja;
@@ -1759,20 +1811,30 @@ class _FormAccionCreditoState extends State<_FormAccionCredito> {
   late DateTime _fecha;
   String _nombreYape = '';
 
+  List<TextEditingController> get _controladores => [
+        _descuento,
+        _interes,
+        _dias,
+        _renovacion,
+        _efectivo,
+        _yape,
+        _caja,
+        _descuentoPago,
+        _abonoCompletar,
+        _otro,
+      ];
+
   @override
   void initState() {
     super.initState();
     final credito = widget.credito;
-    _monto = TextEditingController(
-      text: credito.saldoActual.toStringAsFixed(2),
-    );
     _descuento = TextEditingController(text: '0');
     _interes = TextEditingController(
       text: credito.porcentajeInteres.toStringAsFixed(2),
     );
-    _dias = TextEditingController(
-      text: (credito.diasPlazo ?? 30).toString(),
-    );
+    // El web inicia "Forma de Pago (Días)" vacío (obliga a ingresarlo).
+    _dias = TextEditingController();
+    _renovacion = TextEditingController(text: '0');
     _efectivo = TextEditingController(text: '0');
     _yape = TextEditingController(text: '0');
     _caja = TextEditingController(text: '0');
@@ -1783,40 +1845,83 @@ class _FormAccionCreditoState extends State<_FormAccionCredito> {
     _nombreYape = widget.nombresYape.isNotEmpty
         ? widget.nombresYape.first
         : widget.clienteNombre;
-    for (final controlador in [
-      _monto, _descuento, _interes, _dias,
-      _efectivo, _yape, _caja, _descuentoPago, _abonoCompletar, _otro,
-    ]) {
+    for (final controlador in _controladores) {
       controlador.addListener(() => setState(() {}));
     }
   }
 
   @override
   void dispose() {
-    for (final controlador in [
-      _monto, _descuento, _interes, _dias,
-      _efectivo, _yape, _caja, _descuentoPago, _abonoCompletar, _otro,
-    ]) {
+    for (final controlador in _controladores) {
       controlador.dispose();
     }
     super.dispose();
   }
 
-  double _num(TextEditingController c) =>
-      double.tryParse(c.text.replaceAll(',', '.')) ?? 0;
+  double _num(TextEditingController controller) =>
+      double.tryParse(controller.text.replaceAll(',', '.')) ?? 0;
 
-  double get _montoBase => _num(_monto);
-  double get _interesVal => _num(_interes);
+  // --- Datos del crédito (columna "Datos Actuales") --------------------------
+  double get _capital => widget.credito.valorCredito;
+  double get _saldoActual => widget.credito.saldoActual;
+  double get _interesMensual =>
+      _capital * (widget.credito.porcentajeInteres / 100);
+  double get _saldoTeorico => _capital + _interesMensual;
+
+  // --- "Nuevo Cálculo" -------------------------------------------------------
+  double get _interesNuevo => _num(_interes);
   int get _diasVal => int.tryParse(_dias.text) ?? 0;
+  double get _descuentoVal => _num(_descuento);
 
-  /// Nueva cuenta = monto + interés (%) - descuento (igual que el web).
+  /// Igual que `calcularFormaPagoYVencimiento()` del web: el interés se calcula
+  /// sobre el capital original por los meses ingresados (días / 30).
+  double get _interesCalculado =>
+      _capital * (_interesNuevo / 100) * (_diasVal / 30);
+
+  /// Nueva cuenta = saldo actual + interés - descuento (igual que el web).
   double get _nuevaCuenta {
-    final total = _montoBase + (_montoBase * _interesVal / 100);
-    final conDescuento = total - _num(_descuento);
-    return conDescuento < 0 ? 0 : conDescuento;
+    final total = _saldoActual + _interesCalculado - _descuentoVal;
+    return total < 0 ? 0 : total;
   }
 
-  DateTime get _vencimiento => _fecha.add(Duration(days: _diasVal == 0 ? 0 : _diasVal));
+  double get _valorCuota => _diasVal == 0 ? 0 : _nuevaCuenta / _diasVal;
+
+  /// El web siempre calcula el vencimiento sumando 30 días a la fecha actual.
+  DateTime get _vencimiento => _fecha.add(const Duration(days: 30));
+
+  DateTime get _fechaInicio =>
+      DateTime.tryParse(widget.credito.fechaCredito ?? '')?.toLocal() ?? _fecha;
+
+  /// Días transcurridos desde la fecha de inicio del crédito.
+  int get _diasTranscurridos {
+    final actual = DateTime(_fecha.year, _fecha.month, _fecha.day);
+    final desde =
+        DateTime(_fechaInicio.year, _fechaInicio.month, _fechaInicio.day);
+    final dias = actual.difference(desde).inDays;
+    return dias < 0 ? 0 : dias;
+  }
+
+  /// En renovación el web muestra `saldoActual` = nueva cuenta (se actualiza al
+  /// recalcular); en bajo cuenta muestra el saldo real del crédito.
+  double get _saldoActualMostrado =>
+      widget.esRenovacion ? _nuevaCuenta : _saldoActual;
+
+  /// Monto que deben sumar los medios de pago: la nueva cuenta (bajo cuenta) o
+  /// lo que se entrega al cliente (renovación, `aEntregar` = renovación - nueva
+  /// cuenta, igual que el web).
+  double get _montoObjetivo {
+    if (!widget.esRenovacion) return _nuevaCuenta;
+    final diferencia = _num(_renovacion) - _nuevaCuenta;
+    return diferencia < 0 ? 0 : diferencia;
+  }
+
+  double get _totalMediosPago =>
+      _num(_efectivo) +
+      _num(_yape) +
+      _num(_caja) +
+      _num(_descuentoPago) +
+      _num(_abonoCompletar) +
+      _num(_otro);
 
   List<Map<String, dynamic>> _mediosPago() {
     final lista = <Map<String, dynamic>>[];
@@ -1837,7 +1942,10 @@ class _FormAccionCreditoState extends State<_FormAccionCredito> {
       lista.add({'tipo': 'Descuento', 'monto': _num(_descuentoPago)});
     }
     if (_num(_abonoCompletar) > 0) {
-      lista.add({'tipo': 'Abono para completar préstamo', 'monto': _num(_abonoCompletar)});
+      lista.add({
+        'tipo': 'Abono para completar préstamo',
+        'monto': _num(_abonoCompletar),
+      });
     }
     if (_num(_otro) > 0) {
       lista.add({'tipo': 'Otro', 'monto': _num(_otro)});
@@ -1845,11 +1953,16 @@ class _FormAccionCreditoState extends State<_FormAccionCredito> {
     return lista;
   }
 
-  void _confirmar() {
-    if (_montoBase <= 0) {
-      _error('El monto debe ser mayor a cero.');
+  /// Paso 1 -> Paso 2 (el mismo paso para renovación y bajo cuenta).
+  void _siguiente() {
+    if (_diasVal <= 0) {
+      _error('Los días de pago deben ser mayor a cero.');
       return;
     }
+    setState(() => _paso = 1);
+  }
+
+  void _confirmar() {
     if (_diasVal <= 0) {
       _error('Los días de pago deben ser mayor a cero.');
       return;
@@ -1858,23 +1971,33 @@ class _FormAccionCreditoState extends State<_FormAccionCredito> {
       _error('El nombre del cliente Yape es requerido.');
       return;
     }
-    final valorCuota = _nuevaCuenta / _diasVal;
+    // Igual que el web: la suma de los medios de pago debe cuadrar exacto.
+    if ((_totalMediosPago - _montoObjetivo).abs() > 0.01) {
+      final destino =
+          widget.esRenovacion ? 'el monto a entregar' : 'la nueva cuenta';
+      _error(
+        'La suma de los medios de pago (${Moneda.formatear(_totalMediosPago)}) '
+        'debe ser igual a $destino (${Moneda.formatear(_montoObjetivo)}).',
+      );
+      return;
+    }
+
     final payload = <String, dynamic>{
       'fecha_credito': Fechas.paraApiFecha(_fecha),
       'fecha_vencimiento': Fechas.paraApiFecha(_vencimiento),
-      'descuento': _num(_descuento),
-      'valor_cuota': double.parse(valorCuota.toStringAsFixed(2)),
+      'descuento': _descuentoVal,
+      'valor_cuota': double.parse(_valorCuota.toStringAsFixed(2)),
       'medios_pago': _mediosPago(),
     };
     if (widget.esRenovacion) {
-      payload['valor_credito'] = _montoBase;
-      payload['porcentaje_interes'] = _interesVal;
+      payload['valor_credito'] = _num(_renovacion);
+      payload['porcentaje_interes'] = _interesNuevo;
       payload['dias_plazo'] = _diasVal;
       payload['numero_cuotas'] = _diasVal;
     } else {
-      payload['nuevo_interes'] = _interesVal;
+      payload['nuevo_interes'] = _interesNuevo;
       payload['forma_pago'] = _diasVal;
-      payload['nueva_cuenta'] = _montoBase;
+      payload['nueva_cuenta'] = double.parse(_nuevaCuenta.toStringAsFixed(2));
     }
     Navigator.pop(context, payload);
   }
@@ -1888,180 +2011,90 @@ class _FormAccionCreditoState extends State<_FormAccionCredito> {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final etiquetaMonto = widget.esRenovacion ? 'Valor Crédito' : 'Nueva Cuenta';
 
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: SafeArea(
         child: ConstrainedBox(
-          // No debe ocupar toda la pantalla: se limita la altura (igual que el
-          // modal del web, "max-h-[85vh]") y el contenido se desplaza dentro.
+          // Alto maximo igual al del modal del web ("max-h-[85vh]").
           constraints: BoxConstraints(
             maxHeight: MediaQuery.of(context).size.height * 0.85,
           ),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Encabezado + recuadro de fechas (el "sticky top-0" del web).
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 8, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Text(
-                        widget.esRenovacion ? 'Renovación de Crédito' : 'Bajo Cuenta',
-                        style: TextStyle(
-                          color: c.texto,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: () => Navigator.pop(context),
-                      icon: Icon(Icons.close, color: c.label),
-                    ),
-                  ],
-                ),
-                _dato('Cliente', widget.clienteNombre),
-                _dato('Saldo Actual', Moneda.formatear(widget.credito.saldoActual)),
-                const SizedBox(height: 8),
-                _campoNumero(etiquetaMonto, _monto),
-                _campoNumero('Descuento', _descuento),
-                _campoNumero('Nuevo Interés (%)', _interes),
-                _campoNumero('Forma de Pago (Días)', _dias),
-                const SizedBox(height: 4),
-                _dato('Nueva Cuenta', Moneda.formatear(_nuevaCuenta)),
-                const SizedBox(height: 8),
-                InkWell(
-                  onTap: () async {
-                    final elegida = await showDatePicker(
-                      context: context,
-                      initialDate: _fecha,
-                      firstDate: DateTime(2015),
-                      lastDate: DateTime(2100),
-                    );
-                    if (elegida != null) setState(() => _fecha = elegida);
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: c.borde),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Row(
+                    Row(
                       children: [
-                        Icon(Icons.calendar_today_outlined, size: 16, color: c.azulTexto),
-                        const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'Fecha Actual: ${Fechas.fecha(_fecha.toIso8601String())}',
-                            style: TextStyle(color: c.texto, fontWeight: FontWeight.w700),
+                            widget.esRenovacion
+                                ? 'Renovación de Crédito'
+                                : 'Bajo Cuenta',
+                            style: TextStyle(
+                              color: c.texto,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w900,
+                            ),
                           ),
+                        ),
+                        IconButton(
+                          onPressed: () => Navigator.pop(context),
+                          icon: Icon(Icons.close, color: c.label),
                         ),
                       ],
                     ),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                _dato('Nueva Fecha Vencimiento',
-                    Fechas.fecha(_vencimiento.toIso8601String())),
-                const SizedBox(height: 12),
-                Text(
-                  'Medios de Pago',
-                  style: TextStyle(
-                    color: c.label,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                _campoNumero('Efectivo', _efectivo),
-                _campoNumero('Yape', _yape),
-                if (_num(_yape) > 0) ...[
-                  Text(
-                    'Nombre Cliente Yape',
-                    style: TextStyle(
-                      color: c.label,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  DropdownButtonFormField<String>(
-                    value: _nombreYape.isEmpty ? null : _nombreYape,
-                    isExpanded: true,
-                    items: [
-                      for (final nombre in {
-                        widget.clienteNombre,
-                        ...widget.nombresYape,
-                      })
-                        DropdownMenuItem(value: nombre, child: Text(nombre)),
-                    ],
-                    onChanged: (valor) => setState(() => _nombreYape = valor ?? ''),
-                    decoration: const InputDecoration(isDense: true),
-                  ),
-                  const SizedBox(height: 8),
-                ],
-                _campoNumero('Caja', _caja),
-                _campoNumero('Descuento', _descuentoPago),
-                _campoNumero('Abono para completar préstamo', _abonoCompletar),
-                _campoNumero('Otro', _otro),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => Navigator.pop(context),
-                        child: const Text('Cancelar'),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFFDC2626),
-                        ),
-                        onPressed: _confirmar,
-                        child: Text(
-                          widget.esRenovacion
-                              ? 'Confirmar Renovación'
-                              : 'Confirmar Baja de Cuenta',
-                        ),
-                      ),
-                    ),
+                    const SizedBox(height: 2),
+                    _recuadroFechas(c),
                   ],
                 ),
-              ],
-            ),
+              ),
+              // Contenido desplazable (paso 1 o paso 2).
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                  child: _paso == 0 ? _pasoCalculo(c) : _pasoMediosPago(c),
+                ),
+              ),
+              // Pie de botones (fijo, como el footer del modal del web).
+              _pieBotones(c),
+            ],
           ),
         ),
       ),
     );
   }
 
-  Widget _dato(String etiqueta, String valor) {
-    final c = AppColors.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+  // --- Encabezado: Fecha de Inicio / Fecha Actual / Días Transcurridos --------
+
+  Widget _recuadroFechas(AppColors c) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      decoration: BoxDecoration(
+        color: c.esOscuro ? const Color(0x331E3A8A) : const Color(0xFFEFF6FF),
+        border: Border.all(color: c.bordeFuerte),
+        borderRadius: BorderRadius.circular(10),
+      ),
       child: Row(
         children: [
           Expanded(
-            child: Text(
-              etiqueta,
-              style: TextStyle(
-                color: c.label,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
+            child: _datoFecha(c, 'Fecha de Inicio', Fechas.fechaDe(_fechaInicio)),
           ),
-          Text(
-            valor,
-            style: TextStyle(
-              color: c.texto,
-              fontSize: 14,
-              fontWeight: FontWeight.w900,
+          Expanded(
+            child: _datoFecha(c, 'Fecha Actual', Fechas.fechaDe(_fecha)),
+          ),
+          Expanded(
+            child: _datoFecha(
+              c,
+              'Días Transcurridos',
+              '$_diasTranscurridos',
+              acento: true,
             ),
           ),
         ],
@@ -2069,17 +2102,494 @@ class _FormAccionCreditoState extends State<_FormAccionCredito> {
     );
   }
 
-  Widget _campoNumero(String etiqueta, TextEditingController controlador) {
+  Widget _datoFecha(
+    AppColors c,
+    String etiqueta,
+    String valor, {
+    bool acento = false,
+  }) {
+    final colorValor = acento
+        ? (c.esOscuro ? const Color(0xFFA5B4FC) : const Color(0xFF4338CA))
+        : c.texto;
+    return Column(
+      children: [
+        Text(
+          etiqueta,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: c.label,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          valor,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: colorValor,
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ],
+    );
+  }
+
+  // --- Paso 1: "Datos Actuales" + "Nuevo Cálculo" ----------------------------
+
+  Widget _pasoCalculo(AppColors c) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: _columnaActuales(c)),
+        const SizedBox(width: 12),
+        Expanded(child: _columnaNuevoCalculo(c)),
+      ],
+    );
+  }
+
+  Widget _columnaActuales(AppColors c) {
+    final abonosTexto = widget.abonosTotal > 0
+        ? Moneda.formatear(widget.abonosTotal)
+        : 'No hay abonos por el momento';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _tituloSeccion(c, 'Datos Actuales'),
+        const SizedBox(height: 8),
+        _campoFijo(c, 'Cliente', widget.clienteNombre),
+        _campoFijo(c, 'Capital', Moneda.formatear(_capital)),
+        _campoFijo(c, 'Interés', Moneda.formatear(_interesMensual)),
+        _campoFijo(c, 'Saldo', Moneda.formatear(_saldoTeorico)),
+        _campoFijo(c, 'Abonos', abonosTexto),
+        _campoFijo(c, 'Saldo Actual', Moneda.formatear(_saldoActualMostrado)),
+      ],
+    );
+  }
+
+  Widget _columnaNuevoCalculo(AppColors c) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _tituloSeccion(c, 'Nuevo Cálculo'),
+        const SizedBox(height: 8),
+        _campoFijo(c, 'Valor Crédito', Moneda.formatear(_capital)),
+        _campoEditable(c, 'Descuento', _descuento),
+        _campoEditable(c, 'Nuevo Interés', _interes),
+        _campoEditable(c, 'Forma de Pago (Días)', _dias, acento: true),
+        _campoFijo(c, 'Nueva Cuenta', Moneda.formatear(_nuevaCuenta)),
+        _campoFechaActual(c),
+        _campoFijo(
+          c,
+          'Nueva Fecha de Vencimiento',
+          Fechas.fechaDe(_vencimiento),
+        ),
+      ],
+    );
+  }
+
+  Widget _campoFechaActual(AppColors c) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: TextField(
-        controller: controlador,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        decoration: InputDecoration(
-          labelText: etiqueta,
-          isDense: true,
-          border: const OutlineInputBorder(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _etiqueta(c, 'Fecha Actual'),
+          const SizedBox(height: 4),
+          InkWell(
+            onTap: () async {
+              final elegida = await showDatePicker(
+                context: context,
+                initialDate: _fecha,
+                firstDate: DateTime(2015),
+                lastDate: DateTime(2100),
+              );
+              if (elegida != null) setState(() => _fecha = elegida);
+            },
+            borderRadius: BorderRadius.circular(8),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+              decoration: BoxDecoration(
+                color: c.inputFondo,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: c.borde),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      Fechas.fechaDe(_fecha),
+                      style: TextStyle(
+                        color: c.texto,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  Icon(
+                    Icons.calendar_today_outlined,
+                    size: 14,
+                    color: c.azulTexto,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // --- Paso 2: medios de pago -------------------------------------------------
+
+  Widget _pasoMediosPago(AppColors c) =>
+      widget.esRenovacion ? _pasoRenovacion(c) : _pasoBajoCuenta(c);
+
+  Widget _pasoBajoCuenta(AppColors c) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _tituloSeccion(c, 'Métodos de Pago - Bajo Cuenta', fontSize: 16),
+        const SizedBox(height: 10),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: c.esOscuro ? const Color(0x331E3A8A) : const Color(0xFFEFF6FF),
+            border: Border.all(
+              color:
+                  c.esOscuro ? const Color(0x551E40AF) : const Color(0xFFBFDBFE),
+            ),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Nueva Cuenta:',
+                      style: TextStyle(
+                        color: c.esOscuro
+                            ? const Color(0xFF93C5FD)
+                            : const Color(0xFF1D4ED8),
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    Moneda.formatear(_nuevaCuenta),
+                    style: TextStyle(
+                      color: c.esOscuro
+                          ? const Color(0xFFBFDBFE)
+                          : const Color(0xFF1E3A8A),
+                      fontSize: 16,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 3),
+              Text(
+                'La suma de los medios de pago debe ser igual a este monto',
+                style: TextStyle(
+                  color: c.esOscuro
+                      ? const Color(0xFF93C5FD)
+                      : const Color(0xFF2563EB),
+                  fontSize: 11,
+                ),
+              ),
+            ],
+          ),
         ),
+        const SizedBox(height: 14),
+        _bloqueMediosPago(c),
+        if (_num(_yape) > 0) ...[
+          const SizedBox(height: 4),
+          _desplegableYape(c),
+        ],
+      ],
+    );
+  }
+
+  Widget _pasoRenovacion(AppColors c) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _tituloSeccion(c, 'Datos de Renovación', fontSize: 16),
+        const SizedBox(height: 10),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child:
+                  _campoFijo(c, 'Saldo Actual', Moneda.formatear(_saldoActualMostrado)),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _campoEditable(c, 'Renovación', _renovacion, acento: true),
+            ),
+          ],
+        ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: _campoFijo(c, 'A entregar', Moneda.formatear(_montoObjetivo)),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _num(_yape) > 0
+                  ? _desplegableYape(c)
+                  : const SizedBox.shrink(),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        _bloqueMediosPago(c),
+      ],
+    );
+  }
+
+  Widget _bloqueMediosPago(AppColors c) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _etiqueta(c, 'Medios de Pago'),
+        const SizedBox(height: 8),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: _campoEditable(c, 'Efectivo', _efectivo)),
+            const SizedBox(width: 12),
+            Expanded(child: _campoEditable(c, 'Yape', _yape)),
+          ],
+        ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: _campoEditable(c, 'Caja', _caja)),
+            const SizedBox(width: 12),
+            Expanded(child: _campoEditable(c, 'Descuento', _descuentoPago)),
+          ],
+        ),
+        _campoEditable(c, 'Abono para completar préstamo', _abonoCompletar),
+        _campoEditable(c, 'Otro', _otro),
+        _campoFijo(c, 'Total Medios de Pago', Moneda.formatear(_totalMediosPago)),
+      ],
+    );
+  }
+
+  Widget _desplegableYape(AppColors c) {
+    final opciones = <String>{widget.clienteNombre, ...widget.nombresYape}.toList();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: 'Nombre Cliente Yape ',
+                  style: TextStyle(
+                    color: c.label,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                TextSpan(
+                  text: '*',
+                  style: TextStyle(
+                    color: c.rojo,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 4),
+          DropdownButtonFormField<String>(
+            value: opciones.contains(_nombreYape) ? _nombreYape : null,
+            isExpanded: true,
+            hint: const Text('Seleccione un nombre Yape'),
+            items: [
+              for (final nombre in opciones)
+                DropdownMenuItem(
+                  value: nombre,
+                  child: Text(nombre, overflow: TextOverflow.ellipsis),
+                ),
+            ],
+            onChanged: (valor) => setState(() => _nombreYape = valor ?? ''),
+            decoration: InputDecoration(
+              isDense: true,
+              filled: true,
+              fillColor: c.inputFondo,
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(8),
+                borderSide: BorderSide(color: c.azul),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // --- Pie de botones ---------------------------------------------------------
+
+  Widget _pieBotones(AppColors c) {
+    final confirmarTexto =
+        widget.esRenovacion ? 'Confirmar Renovación' : 'Confirmar Baja de Cuenta';
+    // En el web los botones van alineados a la derecha con ancho segun su
+    // contenido ("sm:w-auto"). Se anula el ancho minimo global del tema (que
+    // los haria ocupar todo el ancho y desbordar la fila) para replicar ese
+    // mismo pie en ambos pasos: "Cancelar"/"Volver" junto al boton principal.
+    const minimo = Size(0, 48);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+      decoration: BoxDecoration(
+        color: c.tarjetaSuave,
+        border: Border(top: BorderSide(color: c.borde)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          TextButton(
+            onPressed: _paso == 0
+                ? () => Navigator.pop(context)
+                : () => setState(() => _paso = 0),
+            child: Text(
+              _paso == 0 ? 'Cancelar' : 'Volver',
+              style: TextStyle(color: c.label, fontWeight: FontWeight.w700),
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: _paso == 0 ? c.azul : const Color(0xFFDC2626),
+              minimumSize: minimo,
+            ),
+            onPressed: _paso == 0 ? _siguiente : _confirmar,
+            child: Text(_paso == 0 ? 'Siguiente' : confirmarTexto),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // --- Componentes reutilizables ---------------------------------------------
+
+  Widget _tituloSeccion(AppColors c, String texto, {double fontSize = 13}) => Text(
+        texto,
+        style: TextStyle(
+          color: c.texto,
+          fontSize: fontSize,
+          fontWeight: FontWeight.w800,
+        ),
+      );
+
+  Widget _etiqueta(AppColors c, String texto) => Text(
+        texto,
+        style: TextStyle(
+          color: c.label,
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+        ),
+      );
+
+  Widget _campoFijo(AppColors c, String etiqueta, String valor) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _etiqueta(c, etiqueta),
+          const SizedBox(height: 4),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+            decoration: BoxDecoration(
+              color: c.tarjetaSuave,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: c.borde),
+            ),
+            child: Text(
+              valor,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: c.texto,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _campoEditable(
+    AppColors c,
+    String etiqueta,
+    TextEditingController controlador, {
+    bool acento = false,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            etiqueta,
+            style: TextStyle(
+              color: acento
+                  ? (c.esOscuro
+                      ? const Color(0xFF7DD3FC)
+                      : const Color(0xFF1D4ED8))
+                  : c.label,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 4),
+          TextField(
+            controller: controlador,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            style: TextStyle(
+              color: c.texto,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+            decoration: InputDecoration(
+              isDense: true,
+              filled: true,
+              fillColor: c.inputFondo,
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(8),
+                borderSide: BorderSide(color: c.azul),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(8),
+                borderSide: BorderSide(color: c.azul),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(8),
+                borderSide: BorderSide(color: c.azul, width: 1.6),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

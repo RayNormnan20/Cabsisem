@@ -25,11 +25,15 @@ import '../widgets/menu_lateral.dart';
 /// llama al endpoint `POST /api/v1/creditos`, que valida en el servidor todas
 /// las reglas del web (suma del desglose, bloqueo por saldo pendiente, etc.).
 class CrearCreditoScreen extends StatefulWidget {
-  const CrearCreditoScreen({super.key, this.idCliente});
+  const CrearCreditoScreen({super.key, this.idCliente, this.esAdicional = false});
 
   /// Cliente preseleccionado (se llega aquí desde "Crear cliente" cuando el
   /// toggle "Crear crédito después de guardar" esta activo).
   final int? idCliente;
+
+  /// Abre el formulario directamente como "Crédito Adicional" (equivale al
+  /// `?tipo=adicional` del header web).
+  final bool esAdicional;
 
   @override
   State<CrearCreditoScreen> createState() => _CrearCreditoScreenState();
@@ -85,6 +89,7 @@ class _CrearCreditoScreenState extends State<CrearCreditoScreen> {
     final estado = AppScope.of(context);
 
     _idCliente = widget.idCliente;
+    _esAdicional = widget.esAdicional;
 
     _idFormaPago = _buscarFormaPago('Diario');
     _idFormaPago ??= estado.catalogo.formasPago.isNotEmpty

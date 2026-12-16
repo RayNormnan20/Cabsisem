@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../core/theme/web_colors.dart';
+ import '../core/config/app_config.dart';
+import '../core/theme/app_theme.dart';
 import '../state/app_scope.dart';
 import '../state/app_state.dart';
 import '../screens/abonos_page_screen.dart';
@@ -14,10 +15,10 @@ import 'boton_sync.dart';
 /// Menu lateral (drawer) compartido por todas las pantallas.
 ///
 /// Es el mismo menu del escritorio: agrupa Clientes, Creditos, Abonos y las
-/// demas secciones, ademas de las acciones de descarga y cierre de sesion. El
-/// cambio de ruta se hace desde el selector de la barra superior (no se repite
-/// aqui). Al definir un `drawer` en cualquier `Scaffold`, Flutter muestra solo
-/// el boton "espagueti" (☰) en la barra superior.
+/// demas secciones, ademas del cierre de sesion. El cambio de ruta se hace
+/// desde el selector de la barra superior (no se repite aqui). Al definir un
+/// `drawer` en cualquier `Scaffold`, Flutter muestra solo el boton "espagueti"
+/// (☰) en la barra superior.
 class MenuLateral extends StatelessWidget {
   const MenuLateral({super.key, this.activo});
 
@@ -51,19 +52,22 @@ class MenuLateral extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final estado = AppScope.of(context);
+    final c = AppColors.of(context);
+    final tenue = c.labelTenue;
 
     return Drawer(
-      backgroundColor: WebColors.fondo,
+      // El menu sigue el tema: claro en modo claro y oscuro en modo oscuro.
+      backgroundColor: c.tarjeta,
       child: SafeArea(
         child: ListView(
           padding: const EdgeInsets.symmetric(vertical: 12),
           children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 12, 20, 20),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
               child: Text(
                 'KASSISEM',
                 style: TextStyle(
-                  color: WebColors.texto,
+                  color: c.texto,
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
                   letterSpacing: 1,
@@ -71,6 +75,7 @@ class MenuLateral extends StatelessWidget {
               ),
             ),
             _item(
+              c,
               icono: Icons.home_outlined,
               titulo: 'Escritorio',
               activo: activo == 'escritorio',
@@ -78,6 +83,7 @@ class MenuLateral extends StatelessWidget {
             ),
             if (_puede(estado, 'Listar Concepto Abonos'))
               _item(
+                c,
                 icono: Icons.inventory_2_outlined,
                 titulo: 'Conceptos de Abonos',
                 activo: activo == 'conceptos',
@@ -85,9 +91,10 @@ class MenuLateral extends StatelessWidget {
               ),
             const SizedBox(height: 8),
             if (_puede(estado, 'Listar Clientes') || _puede(estado, 'Listar Creditos'))
-              _grupo('CRÉDITOS'),
+              _grupo(tenue, 'CRÉDITOS'),
             if (_puede(estado, 'Listar Clientes'))
               _item(
+                c,
                 icono: Icons.people_outline,
                 titulo: 'Clientes',
                 activo: activo == 'clientes',
@@ -95,6 +102,7 @@ class MenuLateral extends StatelessWidget {
               ),
             if (_puede(estado, 'Listar Creditos'))
               _item(
+                c,
                 icono: Icons.description_outlined,
                 titulo: 'Listar Créditos',
                 activo: activo == 'creditos',
@@ -104,9 +112,10 @@ class MenuLateral extends StatelessWidget {
             if (_puede(estado, 'Listar Abonos') ||
                 _puede(estado, 'Ver Creditos Vencidos') ||
                 _puede(estado, 'Listar YapeClientes'))
-              _grupo('MOVIMIENTOS'),
+              _grupo(tenue, 'MOVIMIENTOS'),
             if (_puede(estado, 'Listar Abonos'))
               _item(
+                c,
                 icono: Icons.payments_outlined,
                 titulo: 'Abonos',
                 activo: activo == 'abonos',
@@ -114,6 +123,7 @@ class MenuLateral extends StatelessWidget {
               ),
             if (_puede(estado, 'Ver Creditos Vencidos'))
               _item(
+                c,
                 icono: Icons.error_outline,
                 titulo: 'Créditos vencidos',
                 activo: activo == 'vencidos',
@@ -121,35 +131,26 @@ class MenuLateral extends StatelessWidget {
               ),
             if (_puede(estado, 'Listar YapeClientes'))
               _item(
+                c,
                 icono: Icons.account_balance_wallet_outlined,
                 titulo: 'Yapes del día',
                 activo: activo == 'yapes',
                 onTap: () => _ir(context, const YapesScreen()),
               ),
-            const SizedBox(height: 8),
-            _grupo('ACCIONES'),
-            _item(
-              icono: Icons.download_outlined,
-              titulo: 'Descargar datos de la ruta',
-              onTap: () {
-                _cerrar(context);
-                AppScope.of(context).descargar();
-              },
-            ),
             const SizedBox(height: 16),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               child: IconTheme(
-                data: IconThemeData(color: WebColors.textoSuave),
-                child: BotonSync(),
+                data: IconThemeData(color: c.label),
+                child: const BotonSync(),
               ),
             ),
             const SizedBox(height: 12),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Text(
-                estado.usuario?.nombreVisible ?? '',
-                style: const TextStyle(color: WebColors.textoTenue, fontSize: 12),
+                'v${AppConfig.appVersion}',
+                style: TextStyle(color: tenue, fontSize: 12),
               ),
             ),
             TextButton.icon(
@@ -163,8 +164,8 @@ class MenuLateral extends StatelessWidget {
                 navigator.popUntil((ruta) => ruta.isFirst);
                 estado.logout();
               },
-              icon: const Icon(Icons.logout, color: WebColors.textoTenue, size: 18),
-              label: const Text('Cerrar sesion', style: TextStyle(color: WebColors.textoTenue)),
+              icon: Icon(Icons.logout, color: tenue, size: 18),
+              label: Text('Cerrar sesion', style: TextStyle(color: tenue)),
             ),
           ],
         ),
@@ -172,28 +173,29 @@ class MenuLateral extends StatelessWidget {
     );
   }
 
-  Widget _grupo(String titulo) {
+  Widget _grupo(Color color, String titulo) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
       child: Row(
         children: [
           Text(
             titulo,
-            style: const TextStyle(
-              color: WebColors.textoTenue,
+            style: TextStyle(
+              color: color,
               fontSize: 12,
               fontWeight: FontWeight.bold,
               letterSpacing: 0.5,
             ),
           ),
           const Spacer(),
-          const Icon(Icons.keyboard_arrow_up, color: WebColors.textoTenue, size: 18),
+          Icon(Icons.keyboard_arrow_up, color: color, size: 18),
         ],
       ),
     );
   }
 
-  Widget _item({
+  Widget _item(
+    AppColors c, {
     required IconData icono,
     required String titulo,
     required VoidCallback onTap,
@@ -202,7 +204,7 @@ class MenuLateral extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
       child: Material(
-        color: activo ? WebColors.seleccion : Colors.transparent,
+        color: activo ? c.azulTexto : Colors.transparent,
         borderRadius: BorderRadius.circular(10),
         child: InkWell(
           borderRadius: BorderRadius.circular(10),
@@ -211,12 +213,12 @@ class MenuLateral extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             child: Row(
               children: [
-                Icon(icono, size: 20, color: activo ? Colors.white : WebColors.textoSuave),
+                Icon(icono, size: 20, color: activo ? Colors.white : c.texto),
                 const SizedBox(width: 14),
                 Text(
                   titulo,
                   style: TextStyle(
-                    color: activo ? Colors.white : WebColors.textoSuave,
+                    color: activo ? Colors.white : c.texto,
                     fontSize: 14,
                     fontWeight: activo ? FontWeight.w600 : FontWeight.normal,
                   ),
