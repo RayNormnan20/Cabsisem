@@ -79,6 +79,28 @@ class DatosCredito {
       };
 }
 
+/// Comprobante (foto) de un concepto del crédito ("Ver Comprobantes").
+class ComprobanteCredito {
+  const ComprobanteCredito({
+    required this.id,
+    required this.tipoConcepto,
+    required this.monto,
+    required this.fotoUrl,
+  });
+
+  final int id;
+  final String tipoConcepto;
+  final double monto;
+  final String fotoUrl;
+
+  factory ComprobanteCredito.fromJson(Map<dynamic, dynamic> json) => ComprobanteCredito(
+        id: (json['id'] as num?)?.toInt() ?? 0,
+        tipoConcepto: (json['tipo_concepto'] ?? '') as String,
+        monto: (json['monto'] as num?)?.toDouble() ?? 0,
+        fotoUrl: (json['foto_url'] ?? '') as String,
+      );
+}
+
 /// Registro de créditos contra la API v1.
 ///
 /// El servidor aplica los permisos del rol, las validaciones del web (suma del
@@ -95,6 +117,67 @@ class CreditoRepository {
     final respuesta = await _api.post(Endpoints.creditos, body: datos.toJson());
     final credito = Credito.fromJson((respuesta as Map)['data'] as Map);
     await _guardarLocal(credito);
+    return credito;
+  }
+
+  /// Elimina el crédito (regla del web: no se puede si tiene abonos). El
+  /// servidor valida; en local se quita para que desaparezca del listado.
+  Future<void> eliminar(int idCredito) async {
+    await _api.delete(Endpoints.eliminarCredito(idCredito));
+    final db = await AppDatabase.instancia;
+    await db.delete('creditos', where: 'id_credito = ?', whereArgs: [idCredito]);
+  }
+
+  /// Cancela el crédito (crea el abono "Cancelado" y deja el saldo en cero).
+  Future<void> cancelar(int idCredito) async {
+    await _api.post(Endpoints.cancelarCredito(idCredito));
+    final db = await AppDatabase.instancia;
+    await db.update(
+      'creditos',
+      {'saldo_actual': 0},
+      where: 'id_credito = ?',
+      whereArgs: [idCredito],
+    );
+  }
+
+  /// Renueva el crédito: paga el saldo del original y crea uno nuevo. Se
+  /// devuelve el crédito nuevo y se deja el original en cero en local.
+  Future<Credito> renovar(int idCredito, Map<String, dynamic> datos) async =>
+      _accionCredito(Endpoints.renovarCredito(idCredito), idCredito, datos);
+
+  /// Bajo cuenta: paga el saldo del original y crea uno nuevo.
+  Future<Credito> bajoCuenta(int idCredito, Map<String, dynamic> datos) async =>
+      _accionCredito(Endpoints.bajoCuentaCredito(idCredito), idCredito, datos);
+
+  /// Comprobantes (fotos) del crédito, igual que el modal del web.
+  Future<List<ComprobanteCredito>> comprobantes(int idCredito) async {
+    final respuesta = await _api.get(Endpoints.comprobantesCredito(idCredito));
+    final lista = (respuesta as Map)['data'] as List;
+    return lista
+        .whereType<Map>()
+        .map((e) => ComprobanteCredito.fromJson(e))
+        .toList();
+  }
+
+  /// Renovar y bajo cuenta comparten forma de respuesta (crédito nuevo +
+  /// original pagado).
+  Future<Credito> _accionCredito(
+    String endpoint,
+    int idCreditoOriginal,
+    Map<String, dynamic> datos,
+  ) async {
+    final respuesta = await _api.post(endpoint, body: datos);
+    final data = (respuesta as Map)['data'] as Map;
+    final credito = Credito.fromJson(data['credito'] as Map);
+    await _guardarLocal(credito);
+
+    final db = await AppDatabase.instancia;
+    await db.update(
+      'creditos',
+      {'saldo_actual': 0},
+      where: 'id_credito = ?',
+      whereArgs: [idCreditoOriginal],
+    );
     return credito;
   }
 

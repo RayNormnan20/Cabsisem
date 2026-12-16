@@ -52,6 +52,14 @@ class Endpoints {
   static const String creditos = '/creditos';
   static String credito(int idCredito) => '/creditos/$idCredito';
 
+  /// Acciones sobre un crédito (replican el listado del panel web):
+  /// eliminar, cancelar, renovar, bajo cuenta y ver comprobantes.
+  static String eliminarCredito(int idCredito) => '/creditos/$idCredito';
+  static String cancelarCredito(int idCredito) => '/creditos/$idCredito/cancelar';
+  static String renovarCredito(int idCredito) => '/creditos/$idCredito/renovar';
+  static String bajoCuentaCredito(int idCredito) => '/creditos/$idCredito/bajo-cuenta';
+  static String comprobantesCredito(int idCredito) => '/creditos/$idCredito/comprobantes';
+
   /// Conceptos de abonos sin cliente ni credito (conceptos de caja).
   static const String conceptosAbonos = '/conceptos-abonos';
   static String conceptoAbono(int idConcepto) => '/conceptos-abonos/$idConcepto';

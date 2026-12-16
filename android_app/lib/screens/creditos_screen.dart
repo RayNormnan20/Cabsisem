@@ -5,6 +5,7 @@ import '../core/utils/formatters.dart';
 import '../models/abono.dart';
 import '../models/cliente.dart';
 import '../models/credito.dart';
+import '../models/yape_cliente.dart';
 import '../state/app_scope.dart';
 import '../state/app_state.dart';
 import '../widgets/boton_modo_oscuro.dart';
@@ -14,13 +15,13 @@ import '../widgets/menu_lateral.dart';
 import 'crear_credito_screen.dart';
 import 'historial_abonos_screen.dart';
 
-/// Lista de creditos activos de la ruta seleccionada.
+/// Lista de creditos de la ruta seleccionada.
 ///
-/// Es el port fiel de la vista movil del web
-/// (`list-creditos-responsive.blade.php`): una tarjeta por credito con la
-/// franja lateral azul (activo) o naranja (pagado), la cabecera con el nombre
-/// del cliente y su direccion mas el badge ACTIVO/PAGADO, las mismas 10 filas
-/// y el boton "Ver Historial".
+/// Es el port fiel de la cabecera + listado movil del web
+/// (`header.blade.php` + `list-creditos-responsive.blade.php`): selector de
+/// cliente con navegacion, filtro de fecha, panel de informacion del cliente
+/// desplegable (cerrado por defecto), pestañas Créditos / Cancelados y las
+/// acciones del credito segun los permisos del rol.
 class CreditosScreen extends StatefulWidget {
   const CreditosScreen({super.key});
 
@@ -29,15 +30,30 @@ class CreditosScreen extends StatefulWidget {
 }
 
 class _CreditosScreenState extends State<CreditosScreen> {
-  final _busqueda = TextEditingController();
+  /// Todos los creditos de la ruta (activos y cancelados).
+  List<Credito> _creditos = const [];
 
-  /// Creditos activos (con saldo pendiente) de la ruta.
-  List<Credito> _datos = const [];
-
-  /// Todos los abonos de la ruta (para la fila "Abonos" de cada tarjeta).
+  /// Todos los abonos de la ruta (para la fila "Abonos" y la pestaña Cancelados).
   List<Abono> _abonos = const [];
 
+  /// "Yapes del día" de la ruta (para el selector de nombre Yape en las acciones).
+  List<YapeCliente> _yapes = const [];
+
   final Map<int, Cliente> _clientesPorId = {};
+
+  /// Cliente elegido en el selector. `null` = todos los clientes de la ruta.
+  Cliente? _clienteSel;
+
+  /// Panel de informacion del cliente (cerrado por defecto, como el web).
+  bool _infoAbierta = false;
+
+  /// 'creditos' o 'cancelados'.
+  String _tab = 'creditos';
+
+  // Filtro de fecha (aplica cuando NO hay cliente elegido).
+  DateTime _desde = DateTime.now();
+  DateTime _hasta = DateTime.now();
+  String _periodo = 'hoy';
 
   int? _idRuta;
 
@@ -53,12 +69,13 @@ class _CreditosScreenState extends State<CreditosScreen> {
     final idActual = estado.ruta?.idRuta;
 
     if (_idRuta != idActual) {
-      // Cambio de ruta: se recarga con los creditos de la ruta nueva, sin
-      // dejar los de la ruta anterior.
+      // Cambio de ruta: se recarga con los creditos de la ruta nueva.
       _idRuta = idActual;
-      _datos = const [];
+      _creditos = const [];
       _abonos = const [];
+      _yapes = const [];
       _clientesPorId.clear();
+      _clienteSel = null;
       _cargar();
     } else if ((_descargandoPrev && !estado.descargando) ||
         (_sincronizandoPrev && !estado.sincronizando)) {
@@ -69,20 +86,15 @@ class _CreditosScreenState extends State<CreditosScreen> {
     _sincronizandoPrev = estado.sincronizando;
   }
 
-  @override
-  void dispose() {
-    _busqueda.dispose();
-    super.dispose();
-  }
-
-  /// Lee los creditos, clientes y abonos del almacen local sin bloquear la
-  /// pantalla con un spinner. Si falla, se conserva lo que ya estaba en memoria.
+  /// Lee los creditos, clientes, abonos y yapes del almacen local sin bloquear
+  /// la pantalla con un spinner. Si falla, se conserva lo que ya estaba.
   Future<void> _cargar() async {
     try {
       final estado = AppScope.of(context);
       final creditos = await estado.creditosDeRuta();
       final clientes = await estado.clientesDeRuta();
       final abonos = await estado.abonos();
+      final yapes = await estado.yapesDeRuta();
       if (!mounted) return;
 
       _clientesPorId
@@ -90,10 +102,13 @@ class _CreditosScreenState extends State<CreditosScreen> {
         ..addEntries(clientes.map((c) => MapEntry(c.idCliente, c)));
 
       setState(() {
+        _creditos = creditos;
         _abonos = abonos;
-        // Esta seccion lista solo los creditos ACTIVOS de la ruta (con saldo
-        // pendiente), igual que la pestana "Créditos" del web.
-        _datos = creditos.where((c) => c.saldoActual > 0).toList();
+        _yapes = yapes;
+        if (_clienteSel != null &&
+            !_clientesPorId.containsKey(_clienteSel!.idCliente)) {
+          _clienteSel = null;
+        }
       });
     } catch (_) {
       // Se mantiene la lista anterior.
@@ -104,8 +119,175 @@ class _CreditosScreenState extends State<CreditosScreen> {
     await _cargar();
   }
 
-  /// Abre el "Historial de Abonos" del credito, igual que el boton
-  /// "Ver Historial" de la tarjeta del web.
+  /// Igual que el menu: sin permisos cargados se asume que si puede.
+  bool _puede(AppState estado, String permiso) {
+    final usuario = estado.usuario;
+    if (usuario == null || usuario.permisos.isEmpty) return true;
+    return usuario.puede(permiso);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Datos derivados
+  // ---------------------------------------------------------------------------
+
+  /// Clientes de la ruta ordenados por `id_cliente`, igual que el header web.
+  List<Cliente> get _clientesOrden => _clientesPorId.values.toList()
+    ..sort((a, b) => a.idCliente.compareTo(b.idCliente));
+
+  /// Credito activo (con saldo pendiente) de un cliente, o `null`.
+  Credito? _creditoActivoDe(int idCliente) {
+    for (final credito in _creditos) {
+      if (credito.idCliente == idCliente && credito.saldoActual > 0) {
+        return credito;
+      }
+    }
+    return null;
+  }
+
+  Credito? get _creditoActivoCliente {
+    final cliente = _clienteSel;
+    if (cliente == null) return null;
+    return _creditoActivoDe(cliente.idCliente);
+  }
+
+  bool _enRangoFecha(String? fecha) {
+    final f = Fechas.parsear(fecha);
+    if (f == null) return false;
+    final dia = DateTime(f.year, f.month, f.day);
+    final d = DateTime(_desde.year, _desde.month, _desde.day);
+    final h = DateTime(_hasta.year, _hasta.month, _hasta.day);
+    return !dia.isBefore(d) && !dia.isAfter(h);
+  }
+
+  /// Un credito esta "cancelado en el rango" cuando su saldo llego a cero por
+  /// un abono del rango (misma regla que la vista `cancelados_hoy` del web).
+  bool _canceladoEnRango(Credito credito) {
+    if (credito.saldoActual > 0) return false;
+    for (final abono in _abonos) {
+      if (abono.idCredito != credito.idCredito || abono.esDevolucion) continue;
+      if (abono.saldoAnterior <= 0 || abono.saldoPosterior > 0) continue;
+      final fecha = abono.fechaPago;
+      if (fecha == null) continue;
+      final dia = DateTime(fecha.year, fecha.month, fecha.day);
+      final d = DateTime(_desde.year, _desde.month, _desde.day);
+      final h = DateTime(_hasta.year, _hasta.month, _hasta.day);
+      if (!dia.isBefore(d) && !dia.isAfter(h)) return true;
+    }
+    return false;
+  }
+
+  /// Lista mostrada: si hay cliente elegido se muestran SOLO sus creditos (sin
+  /// filtro de fecha, igual que el web); si no, todos los de la ruta dentro del
+  /// rango de fechas. Luego se filtra por la pestaña activa.
+  List<Credito> get _listado {
+    final cliente = _clienteSel;
+    Iterable<Credito> base;
+    if (cliente != null) {
+      base = _creditos.where((c) => c.idCliente == cliente.idCliente);
+    } else {
+      base = _creditos.where((c) => _enRangoFecha(c.fechaCredito));
+    }
+    if (_tab == 'cancelados') {
+      base = base.where(_canceladoEnRango);
+    } else {
+      base = base.where((c) => c.saldoActual > 0);
+    }
+    final lista = base.toList()
+      ..sort((a, b) => b.idCredito.compareTo(a.idCredito));
+    return lista;
+  }
+
+  int get _totalCancelados {
+    final cliente = _clienteSel;
+    final base = cliente != null
+        ? _creditos.where((c) => c.idCliente == cliente.idCliente)
+        : _creditos.where((c) => _enRangoFecha(c.fechaCredito));
+    return base.where(_canceladoEnRango).length;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Selector de cliente
+  // ---------------------------------------------------------------------------
+
+  void _navegarCliente(int paso) {
+    final lista = _clientesOrden;
+    if (lista.isEmpty) return;
+    final actual = _clienteSel;
+    if (actual == null) {
+      setState(() => _clienteSel = paso > 0 ? lista.first : lista.last);
+      return;
+    }
+    final indice = lista.indexWhere((c) => c.idCliente == actual.idCliente);
+    final nuevo = indice + paso;
+    if (nuevo < 0 || nuevo >= lista.length) return;
+    setState(() {
+      _clienteSel = lista[nuevo];
+      _infoAbierta = false;
+    });
+  }
+
+  Future<void> _abrirSelectorCliente() async {
+    final c = AppColors.of(context);
+    final activos = <int, Credito>{};
+    for (final credito in _creditos) {
+      if (credito.saldoActual <= 0) continue;
+      activos.putIfAbsent(credito.idCliente, () => credito);
+    }
+    final elegido = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: c.tarjeta,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (_) => _SelectorClienteSheet(
+        clientes: _clientesOrden,
+        activos: activos,
+        seleccionado: _clienteSel?.idCliente,
+      ),
+    );
+    if (elegido == null || !mounted) return;
+    setState(() {
+      _clienteSel =
+          elegido == 0 ? null : _clientesPorId[elegido];
+      _infoAbierta = false;
+    });
+  }
+
+  Future<void> _abrirFiltroFecha() async {
+    final c = AppColors.of(context);
+    final resultado = await showModalBottomSheet<_FiltroFechaResult>(
+      context: context,
+      backgroundColor: c.tarjeta,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (_) =>
+          _FiltroFechaSheet(periodo: _periodo, desde: _desde, hasta: _hasta),
+    );
+    if (resultado == null || !mounted) return;
+    setState(() {
+      _periodo = resultado.periodo;
+      _desde = resultado.desde;
+      _hasta = resultado.hasta;
+    });
+  }
+
+  void _limpiar() {
+    setState(() {
+      _clienteSel = null;
+      _infoAbierta = false;
+      _periodo = 'hoy';
+      final hoy = DateTime.now();
+      _desde = DateTime(hoy.year, hoy.month, hoy.day);
+      _hasta = _desde;
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Acciones
+  // ---------------------------------------------------------------------------
+
   Future<void> _abrirHistorial(Credito credito) async {
     await Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => HistorialAbonosScreen(credito: credito)),
@@ -113,20 +295,152 @@ class _CreditosScreenState extends State<CreditosScreen> {
     if (mounted) await _recargar();
   }
 
-  /// Abre el formulario "Crear Crédito" (mismo del web) y recarga la lista.
-  Future<void> _crearCredito() async {
+  Future<void> _crearCredito({int? idCliente}) async {
     final creado = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => const CrearCreditoScreen()),
+      MaterialPageRoute(builder: (_) => CrearCreditoScreen(idCliente: idCliente)),
     );
     if (creado == true && mounted) await _recargar();
   }
 
-  /// Igual que el menu: sin permisos cargados se asume que si puede.
-  bool _puede(AppState estado, String permiso) {
-    final usuario = estado.usuario;
-    if (usuario == null || usuario.permisos.isEmpty) return true;
-    return usuario.puede(permiso);
+  Future<void> _eliminarCredito(Credito credito) async {
+    final c = AppColors.of(context);
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Eliminar Crédito'),
+        content: Text(
+          '¿Eliminar el crédito #${credito.idCredito} de '
+          '${_nombreDeCliente(credito.idCliente, credito.clienteNombre)}?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: c.rojo),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmar != true || !mounted) return;
+    final estado = AppScope.of(context);
+    try {
+      await estado.eliminarCredito(credito.idCredito);
+      if (!mounted) return;
+      _avisar('Crédito eliminado correctamente.');
+      await _recargar();
+    } catch (e) {
+      if (mounted) _avisar('No se pudo eliminar: $e', error: true);
+    }
   }
+
+  Future<void> _cancelarCredito(Credito credito) async {
+    final c = AppColors.of(context);
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Cancelar Crédito'),
+        content: Text(
+          'Se cancelará el crédito #${credito.idCredito} dejando el saldo en '
+          'cero (registra el abono "Cancelado"). ¿Continuar?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('No'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: c.rojo),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Sí, cancelar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmar != true || !mounted) return;
+    final estado = AppScope.of(context);
+    try {
+      await estado.cancelarCredito(credito.idCredito);
+      if (!mounted) return;
+      _avisar('Crédito cancelado correctamente.');
+      await _recargar();
+    } catch (e) {
+      if (mounted) _avisar('No se pudo cancelar: $e', error: true);
+    }
+  }
+
+  Future<void> _comprobantes(Credito credito) async {
+    final c = AppColors.of(context);
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: c.tarjeta,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (_) => _ComprobantesSheet(estado: AppScope.of(context), idCredito: credito.idCredito),
+    );
+  }
+
+  /// Bajo Cuenta / Renovación: formulario con los mismos datos del modal web
+  /// (nuevo monto, descuento, interés, días, fechas y medios de pago).
+  Future<void> _bajoCuentaORenovar(Credito credito, {required bool esRenovacion}) async {
+    final c = AppColors.of(context);
+    final nombresYape = _yapes
+        .where((y) => y.idCliente == credito.idCliente && (y.nombre ?? '').isNotEmpty)
+        .map((y) => y.nombre!)
+        .toSet()
+        .toList();
+
+    final payload = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: c.tarjeta,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (_) => _FormAccionCredito(
+        credito: credito,
+        clienteNombre: _nombreDeCliente(credito.idCliente, credito.clienteNombre),
+        esRenovacion: esRenovacion,
+        nombresYape: nombresYape,
+      ),
+    );
+    if (payload == null || !mounted) return;
+
+    final estado = AppScope.of(context);
+    try {
+      if (esRenovacion) {
+        await estado.renovarCredito(credito.idCredito, payload);
+      } else {
+        await estado.bajoCuentaCredito(credito.idCredito, payload);
+      }
+      if (!mounted) return;
+      _avisar(esRenovacion
+          ? 'Crédito renovado correctamente.'
+          : 'Bajo cuenta procesado correctamente.');
+      await _recargar();
+    } catch (e) {
+      if (mounted) _avisar('No se pudo procesar: $e', error: true);
+    }
+  }
+
+  void _avisar(String mensaje, {bool error = false}) {
+    final c = AppColors.of(context);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(mensaje),
+        backgroundColor: error ? c.rojo : null,
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Build
+  // ---------------------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
@@ -140,7 +454,7 @@ class _CreditosScreenState extends State<CreditosScreen> {
             IconButton(
               icon: const Icon(Icons.add),
               tooltip: 'Crear Crédito',
-              onPressed: _crearCredito,
+              onPressed: () => _crearCredito(),
             ),
           ChipRuta(onCambio: () async {
             if (mounted) await _recargar();
@@ -159,49 +473,542 @@ class _CreditosScreenState extends State<CreditosScreen> {
               width: double.infinity,
               color: const Color(0xFFFFF3E0),
               padding: const EdgeInsets.all(12),
-              child: Text(estado.avisoSync!, style: const TextStyle(color: Color(0xFF8D4E00))),
+              child: Text(estado.avisoSync!,
+                  style: const TextStyle(color: Color(0xFF8D4E00))),
             ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-            child: TextField(
-              controller: _busqueda,
-              onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                hintText: 'Buscar cliente por nombre o documento',
-                prefixIcon: Icon(Icons.search),
-                isDense: true,
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: () async {
+                await AppScope.of(context).descargar();
+                if (mounted) await _recargar();
+              },
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+                children: [
+                  _selectorCliente(),
+                  _filtroFecha(),
+                  if (_clienteSel != null) _cabeceraCliente(),
+                  _tabs(),
+                  ..._cuerpo(),
+                ],
               ),
             ),
           ),
-          Expanded(child: _cuerpo()),
         ],
       ),
     );
   }
 
-  Widget _cuerpo() {
-    final filtro = _busqueda.text.trim().toLowerCase();
-    final lista = filtro.isEmpty
-        ? _datos
-        : _datos.where((c) {
-            final nombre = (c.clienteNombre ?? _nombreDeCliente(c.idCliente)).toLowerCase();
-            final documento = (_clientesPorId[c.idCliente]?.numeroDocumento ?? '').toLowerCase();
-            return nombre.contains(filtro) || documento.contains(filtro);
-          }).toList();
+  // ---------------------------------------------------------------------------
+  // Selector de cliente (◀ ▶ + desplegable)
+  // ---------------------------------------------------------------------------
 
-    if (lista.isEmpty) {
-      return _vacio(_datos.isEmpty);
+  Widget _selectorCliente() {
+    final c = AppColors.of(context);
+    final seleccionado = _clienteSel;
+    final sinCredito = seleccionado != null &&
+        _creditoActivoDe(seleccionado.idCliente) == null;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: c.tarjeta,
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: const [
+          BoxShadow(color: Color(0x141F2937), offset: Offset(0, 3), blurRadius: 10),
+        ],
+      ),
+      child: Column(
+        children: [
+          Text(
+            'Seleccionar Cliente',
+            style: TextStyle(
+              color: c.label,
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              _flechaNav(Icons.chevron_left, () => _navegarCliente(-1)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Material(
+                  color: c.tarjeta,
+                  borderRadius: BorderRadius.circular(10),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: _abrirSelectorCliente,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                      decoration: BoxDecoration(
+                        border: Border.all(color: c.borde),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              seleccionado == null
+                                  ? '-- Seleccionar --'
+                                  : seleccionado.etiqueta,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: seleccionado == null
+                                    ? c.label
+                                    : (sinCredito
+                                        ? const Color(0xFFB91C1C)
+                                        : c.texto),
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          Icon(Icons.keyboard_arrow_down, size: 18, color: c.label),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              _flechaNav(Icons.chevron_right, () => _navegarCliente(1)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _flechaNav(IconData icono, VoidCallback onTap) {
+    final c = AppColors.of(context);
+    return Material(
+      color: c.tarjetaSuave,
+      borderRadius: BorderRadius.circular(8),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: onTap,
+        child: SizedBox(
+          width: 42,
+          height: 42,
+          child: Icon(icono, color: c.texto),
+        ),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Filtro de fecha
+  // ---------------------------------------------------------------------------
+
+  Widget _filtroFecha() {
+    final c = AppColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: Material(
+              color: c.tarjeta,
+              borderRadius: BorderRadius.circular(12),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: _abrirFiltroFecha,
+                child: Container(
+                  height: 44,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: c.borde),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.calendar_today_outlined, size: 16, color: c.azulTexto),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _etiquetaFiltro,
+                          style: TextStyle(
+                            color: c.texto,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      Icon(Icons.keyboard_arrow_down, size: 18, color: c.label),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (_clienteSel != null) ...[
+            const SizedBox(width: 8),
+            Material(
+              color: const Color(0xFF6B7280),
+              borderRadius: BorderRadius.circular(8),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: _limpiar,
+                child: const SizedBox(
+                  height: 44,
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 14),
+                    child: Center(
+                      child: Text(
+                        'Limpiar',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  static const List<String> _mesesCortos = [
+    'Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun',
+    'Jul', 'Ago', 'Set', 'Oct', 'Nov', 'Dic',
+  ];
+
+  static String _etiquetaDia(DateTime fecha) =>
+      '${fecha.day} ${_mesesCortos[fecha.month - 1]} ${fecha.year}';
+
+  String get _etiquetaFiltro =>
+      '${_etiquetaDia(_desde)} - ${_etiquetaDia(_hasta)}';
+
+  // ---------------------------------------------------------------------------
+  // Cabecera del cliente (nombre + Acciones + información desplegable)
+  // ---------------------------------------------------------------------------
+
+  Widget _cabeceraCliente() {
+    final c = AppColors.of(context);
+    final cliente = _clienteSel!;
+    final activo = _creditoActivoCliente;
+    final tieneCreditos = _creditos.any((x) => x.idCliente == cliente.idCliente);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: c.tarjeta,
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: const [
+          BoxShadow(color: Color(0x141F2937), offset: Offset(0, 3), blurRadius: 10),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(
+                    cliente.etiqueta,
+                    style: TextStyle(
+                      color: c.texto,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w900,
+                      height: 1.15,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                if (activo != null)
+                  _menuAcciones(activo)
+                else if (tieneCreditos || true)
+                  _botonesCrear(cliente),
+              ],
+            ),
+          ),
+          // Panel de informacion desplegable (cerrado por defecto).
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                InkWell(
+                  onTap: () => setState(() => _infoAbierta = !_infoAbierta),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Text(
+                      _infoAbierta
+                          ? '▲ Ocultar información'
+                          : '▼ Ver información del cliente',
+                      style: TextStyle(
+                        color: c.azulTexto,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+                if (_infoAbierta) _infoCliente(cliente),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _botonesCrear(Cliente cliente) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _botonMini('Crear Crédito', const Color(0xFF2563EB),
+            () => _crearCredito(idCliente: cliente.idCliente)),
+      ],
+    );
+  }
+
+  Widget _menuAcciones(Credito activo) {
+    final c = AppColors.of(context);
+    return PopupMenuButton<String>(
+      onSelected: (valor) {
+        switch (valor) {
+          case 'nuevo':
+            _crearCredito(idCliente: activo.idCliente);
+            break;
+          case 'bajo':
+            _bajoCuentaORenovar(activo, esRenovacion: false);
+            break;
+          case 'cancelar':
+            _cancelarCredito(activo);
+            break;
+          case 'renovar':
+            _bajoCuentaORenovar(activo, esRenovacion: true);
+            break;
+        }
+      },
+      itemBuilder: (_) => const [
+        PopupMenuItem(value: 'bajo', child: Text('Bajo Cuenta')),
+        PopupMenuItem(value: 'cancelar', child: Text('Cancelado')),
+        PopupMenuItem(value: 'renovar', child: Text('Renovación')),
+      ],
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          border: Border.all(color: c.borde),
+          borderRadius: BorderRadius.circular(8),
+          color: c.tarjeta,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Acciones',
+              style: TextStyle(
+                color: c.texto,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            Icon(Icons.keyboard_arrow_down, size: 18, color: c.label),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _infoCliente(Cliente cliente) {
+    final c = AppColors.of(context);
+    final oscuro = c.esOscuro;
+    final labelColor = oscuro ? const Color(0xFFCBD5E1) : const Color(0xFF374151);
+    final valueColor = oscuro ? const Color(0xFFF1F5F9) : const Color(0xFF111827);
+
+    Widget campo(String etiqueta, String? valor, {Widget? valorWidget}) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: RichText(
+          text: TextSpan(
+            style: TextStyle(fontSize: 13, color: valueColor),
+            children: [
+              TextSpan(
+                text: '$etiqueta: ',
+                style: TextStyle(color: labelColor, fontWeight: FontWeight.w700),
+              ),
+              if (valorWidget == null)
+                TextSpan(text: (valor == null || valor.isEmpty) ? '—' : valor),
+            ],
+          ),
+        ),
+      );
     }
 
-    return RefreshIndicator(
-      onRefresh: () async {
-        await AppScope.of(context).descargar();
-        if (mounted) await _recargar();
-      },
-      child: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 20),
-        itemCount: lista.length,
-        itemBuilder: (context, indice) => _tarjeta(lista[indice]),
+    return Container(
+      margin: const EdgeInsets.only(top: 6),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: c.tarjeta,
+        border: Border.all(color: c.bordeFuerte),
+        borderRadius: BorderRadius.circular(10),
+        boxShadow: const [
+          BoxShadow(color: Color(0x14000000), offset: Offset(0, 2), blurRadius: 8),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: campo('Documento', cliente.numeroDocumento)),
+              const SizedBox(width: 10),
+              Expanded(child: campo('Celular', cliente.celular)),
+            ],
+          ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: campo('Teléfono', cliente.telefono)),
+              const SizedBox(width: 10),
+              Expanded(child: campo('Dirección', cliente.direccion)),
+            ],
+          ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: campo('Ciudad', cliente.ciudad)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: RichText(
+                    text: TextSpan(
+                      style: TextStyle(fontSize: 13, color: valueColor),
+                      children: [
+                        TextSpan(
+                          text: 'Status: ',
+                          style: TextStyle(
+                              color: labelColor, fontWeight: FontWeight.w700),
+                        ),
+                        TextSpan(
+                          text: cliente.activo ? 'Activo' : 'Inactivo',
+                          style: TextStyle(
+                            color: cliente.activo
+                                ? const Color(0xFF16A34A)
+                                : const Color(0xFFDC2626),
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Pestañas Créditos / Cancelados
+  // ---------------------------------------------------------------------------
+
+  Widget _tabs() {
+    final c = AppColors.of(context);
+    final estado = AppScope.of(context);
+    final puedeCancelados = _puede(estado, 'Ver Creditos Cancelados');
+
+    Widget tab(String valor, String texto) {
+      final activo = _tab == valor;
+      return Expanded(
+        child: Material(
+          color: activo ? const Color(0xFF2563EB) : c.tarjeta,
+          borderRadius: BorderRadius.circular(10),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: () => setState(() => _tab = valor),
+            child: Container(
+              height: 42,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                border: Border.all(
+                  color: activo ? const Color(0xFF2563EB) : c.borde,
+                ),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                texto,
+                style: TextStyle(
+                  color: activo ? Colors.white : c.texto,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        children: [
+          tab('creditos', 'Créditos'),
+          if (puedeCancelados) ...[
+            const SizedBox(width: 8),
+            tab('cancelados', 'Cancelados ($_totalCancelados)'),
+          ],
+        ],
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Listado
+  // ---------------------------------------------------------------------------
+
+  List<Widget> _cuerpo() {
+    final lista = _listado;
+    if (lista.isEmpty) {
+      return [_vacio()];
+    }
+    return lista.map(_tarjeta).toList();
+  }
+
+  Widget _vacio() {
+    final c = AppColors.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 40),
+      alignment: Alignment.center,
+      child: Column(
+        children: [
+          Icon(Icons.credit_card_outlined, size: 56, color: c.labelTenue),
+          const SizedBox(height: 12),
+          Text(
+            _tab == 'cancelados'
+                ? 'Sin créditos cancelados.'
+                : 'Sin créditos disponibles.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: c.label),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: () async {
+              await AppScope.of(context).descargar();
+              if (mounted) await _recargar();
+            },
+            icon: const Icon(Icons.download_outlined),
+            label: const Text('Descargar datos de la ruta'),
+          ),
+        ],
       ),
     );
   }
@@ -213,13 +1020,13 @@ class _CreditosScreenState extends State<CreditosScreen> {
   Widget _tarjeta(Credito credito) {
     final c = AppColors.of(context);
     final oscuro = c.esOscuro;
+    final estado = AppScope.of(context);
 
     // Igual que el web: el credito esta ACTIVO mientras tenga saldo pendiente.
     final activo = credito.saldoActual > 0;
     final vencida = activo && credito.vencido;
     final diasVencidos = vencida ? credito.diasVencidos : 0;
 
-    // Colores del CSS de `list-creditos-responsive.blade.php`.
     final divider = oscuro ? const Color(0xFF374151) : const Color(0xFFF1F5F9);
     final labelColor = oscuro ? const Color(0xFFCBD5E1) : const Color(0xFF64748B);
     final valueColor = oscuro ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A);
@@ -227,6 +1034,9 @@ class _CreditosScreenState extends State<CreditosScreen> {
 
     final plazo = credito.diasPlazo;
     final direccion = _direccionDe(credito.idCliente);
+
+    // Acciones de la tarjeta segun permisos (mismos criterios del web).
+    final tieneAbonos = _abonos.any((a) => a.idCredito == credito.idCredito);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -282,7 +1092,9 @@ class _CreditosScreenState extends State<CreditosScreen> {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: oscuro ? const Color(0xFF38BDF8) : const Color(0xFF0EA5E9),
+                            color: oscuro
+                                ? const Color(0xFF38BDF8)
+                                : const Color(0xFF0EA5E9),
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
                           ),
@@ -337,12 +1149,100 @@ class _CreditosScreenState extends State<CreditosScreen> {
                   decoration: BoxDecoration(
                     border: Border(top: BorderSide(color: c.borde)),
                   ),
-                  child: _botonHistorial(credito),
+                  child: _accionesTarjeta(estado, credito, tieneAbonos),
                 ),
               ],
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// Botones de la tarjeta: Ver Historial siempre; Eliminar si el rol puede y
+  /// el credito no tiene abonos; Ver Comprobantes si tiene fotos.
+  Widget _accionesTarjeta(AppState estado, Credito credito, bool tieneAbonos) {
+    final acciones = <Widget>[
+      _botonAccion(
+        texto: 'Ver Historial',
+        icono: Icons.menu,
+        color: const Color(0xFF3B82F6),
+        onTap: () => _abrirHistorial(credito),
+      ),
+      if (!tieneAbonos && _puede(estado, 'Eliminar Creditos'))
+        _botonAccion(
+          texto: 'Eliminar',
+          icono: Icons.delete_outline,
+          color: const Color(0xFFDC2626),
+          onTap: () => _eliminarCredito(credito),
+        ),
+      _botonAccion(
+        texto: 'Ver Comprobantes',
+        icono: Icons.receipt_long_outlined,
+        color: const Color(0xFF64748B),
+        onTap: () => _comprobantes(credito),
+      ),
+    ];
+
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: acciones,
+    );
+  }
+
+  Widget _botonAccion({
+    required String texto,
+    required IconData icono,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: color,
+      borderRadius: BorderRadius.circular(6),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(6),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icono, size: 15, color: Colors.white),
+              const SizedBox(width: 6),
+              Text(
+                texto,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _botonMini(String texto, Color color, VoidCallback onTap) {
+    return Material(
+      color: color,
+      borderRadius: BorderRadius.circular(8),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Text(
+            texto,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -419,37 +1319,10 @@ class _CreditosScreenState extends State<CreditosScreen> {
     );
   }
 
-  /// Boton "Ver Historial" de la tarjeta (btn-primary azul del web).
-  Widget _botonHistorial(Credito credito) {
-    return Material(
-      color: const Color(0xFF3B82F6),
-      borderRadius: BorderRadius.circular(6),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(6),
-        onTap: () => _abrirHistorial(credito),
-        child: const SizedBox(
-          height: 38,
-          child: Center(
-            child: Text(
-              'Ver Historial',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   // ---------------------------------------------------------------------------
   // Calculos y textos (mismos que el web)
   // ---------------------------------------------------------------------------
 
-  /// Suma de los abonos del credito (sin devoluciones), igual que la columna
-  /// `suma_abonos` del web.
   double _sumaAbonos(int idCredito) {
     var total = 0.0;
     for (final abono in _abonos) {
@@ -459,8 +1332,6 @@ class _CreditosScreenState extends State<CreditosScreen> {
     return total;
   }
 
-  /// Dias desde la fecha del credito hasta hoy (`fecha_credito->diffInDays(now())`
-  /// del web).
   int _diasTranscurridos(String? fechaCredito) {
     final fecha = Fechas.parsear(fechaCredito);
     if (fecha == null) return 0;
@@ -471,19 +1342,16 @@ class _CreditosScreenState extends State<CreditosScreen> {
     return dias < 0 ? 0 : dias;
   }
 
-  /// Nombre del usuario que creo el credito o "---", igual que el web.
   String _usuarioDe(Credito credito) {
     final usuario = credito.usuarioCreador?.trim();
     return (usuario == null || usuario.isEmpty) ? '---' : usuario;
   }
 
-  /// Entrega del credito ("Yape: S/ 150,000.00", ...) o "---", igual que el web.
   String _entregaDe(Credito credito) {
     final entrega = credito.entrega?.trim();
     return (entrega == null || entrega.isEmpty) ? '---' : entrega;
   }
 
-  /// Nombre del cliente: el del credito o el del cliente de la ruta.
   String _nombreDeCliente(int idCliente, [String? nombreCredito]) {
     final directo = nombreCredito?.trim();
     if (directo != null && directo.isNotEmpty) return directo;
@@ -492,7 +1360,6 @@ class _CreditosScreenState extends State<CreditosScreen> {
     return 'Cliente #$idCliente';
   }
 
-  /// Direccion del cliente ("direccion - direccion2"), igual que el web.
   String _direccionDe(int idCliente) {
     final cliente = _clientesPorId[idCliente];
     if (cliente == null) return '';
@@ -501,31 +1368,845 @@ class _CreditosScreenState extends State<CreditosScreen> {
         .where((t) => t.isNotEmpty)
         .join(' - ');
   }
+}
 
-  Widget _vacio(bool sinDatos) {
+// -----------------------------------------------------------------------------
+// Hoja: selector de cliente con buscador (igual al selector del web)
+// -----------------------------------------------------------------------------
+
+class _SelectorClienteSheet extends StatefulWidget {
+  const _SelectorClienteSheet({
+    required this.clientes,
+    required this.activos,
+    this.seleccionado,
+  });
+
+  final List<Cliente> clientes;
+  final Map<int, Credito> activos;
+  final int? seleccionado;
+
+  @override
+  State<_SelectorClienteSheet> createState() => _SelectorClienteSheetState();
+}
+
+class _SelectorClienteSheetState extends State<_SelectorClienteSheet> {
+  final _busqueda = TextEditingController();
+  String _texto = '';
+
+  @override
+  void dispose() {
+    _busqueda.dispose();
+    super.dispose();
+  }
+
+  List<Cliente> get _visibles {
+    final lista = widget.clientes.where((c) => c.activo).toList()
+      ..sort((a, b) => a.idCliente.compareTo(b.idCliente));
+    if (_texto.trim().isEmpty) return lista;
+    final patron = _texto.trim().toLowerCase();
+    return lista.where((c) => c.etiqueta.toLowerCase().contains(patron)).toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    return Center(
+    final lista = _visibles;
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Seleccionar cliente',
+                    style: TextStyle(
+                      color: c.texto,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.pop(context),
+                  icon: Icon(Icons.close, color: c.label),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: TextField(
+              controller: _busqueda,
+              onChanged: (valor) => setState(() => _texto = valor),
+              decoration: InputDecoration(
+                hintText: 'Buscar cliente...',
+                prefixIcon: const Icon(Icons.search, size: 18),
+                isDense: true,
+                filled: true,
+                fillColor: c.tarjetaSuave,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: BorderSide(color: c.borde),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: BorderSide(color: c.borde),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          ListTile(
+            leading: Icon(Icons.people_outline, color: c.azulTexto),
+            title: const Text(
+              'Todos los clientes',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+            selected: widget.seleccionado == null,
+            onTap: () => Navigator.pop(context, 0),
+          ),
+          const Divider(height: 1),
+          Flexible(
+            child: lista.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text('Sin resultados.', style: TextStyle(color: c.label)),
+                  )
+                : ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: lista.length,
+                    itemBuilder: (_, indice) {
+                      final cliente = lista[indice];
+                      final activo = widget.activos.containsKey(cliente.idCliente);
+                      final color = activo ? c.texto : const Color(0xFFB91C1C);
+                      return ListTile(
+                        title: Text(
+                          cliente.etiqueta,
+                          style: TextStyle(
+                            color: color,
+                            fontWeight:
+                                activo ? FontWeight.w700 : FontWeight.w800,
+                          ),
+                        ),
+                        subtitle: Text(
+                          activo
+                              ? 'Saldo: ${Moneda.formatear(widget.activos[cliente.idCliente]!.saldoActual)}'
+                              : 'Sin crédito activo',
+                          style: TextStyle(
+                            color: activo ? c.label : const Color(0xFFB91C1C),
+                            fontSize: 12,
+                          ),
+                        ),
+                        onTap: () => Navigator.pop(context, cliente.idCliente),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Hoja: filtro de fecha (periodos + rango personalizado)
+// -----------------------------------------------------------------------------
+
+class _FiltroFechaResult {
+  const _FiltroFechaResult(this.periodo, this.desde, this.hasta);
+  final String periodo;
+  final DateTime desde;
+  final DateTime hasta;
+}
+
+class _FiltroFechaSheet extends StatefulWidget {
+  const _FiltroFechaSheet({
+    required this.periodo,
+    required this.desde,
+    required this.hasta,
+  });
+
+  final String periodo;
+  final DateTime desde;
+  final DateTime hasta;
+
+  @override
+  State<_FiltroFechaSheet> createState() => _FiltroFechaSheetState();
+}
+
+class _FiltroFechaSheetState extends State<_FiltroFechaSheet> {
+  late String _periodo = widget.periodo;
+  late DateTime _desde = widget.desde;
+  late DateTime _hasta = widget.hasta;
+
+  static const List<List<String>> _opciones = [
+    ['hoy', 'Hoy'],
+    ['ayer', 'Ayer'],
+    ['semana', 'Esta semana'],
+    ['semana_anterior', 'Semana pasada'],
+    ['ultimas_2_semanas', 'Últimas 2 semanas'],
+    ['mes', 'Este mes'],
+    ['mes_anterior', 'Mes pasado'],
+    ['todos', 'Todos'],
+    ['personalizado', 'Personalizado'],
+  ];
+
+  void _aplicar(String periodo) {
+    final hoy = DateTime.now();
+    final d0 = DateTime(hoy.year, hoy.month, hoy.day);
+    setState(() {
+      _periodo = periodo;
+      switch (periodo) {
+        case 'ayer':
+          _desde = d0.subtract(const Duration(days: 1));
+          _hasta = _desde;
+          break;
+        case 'semana':
+          _desde = d0.subtract(Duration(days: d0.weekday - 1));
+          _hasta = d0;
+          break;
+        case 'semana_anterior':
+          final inicio = d0.subtract(Duration(days: d0.weekday - 1));
+          _desde = inicio.subtract(const Duration(days: 7));
+          _hasta = inicio.subtract(const Duration(days: 1));
+          break;
+        case 'ultimas_2_semanas':
+          _desde = d0.subtract(const Duration(days: 13));
+          _hasta = d0;
+          break;
+        case 'mes':
+          _desde = DateTime(hoy.year, hoy.month, 1);
+          _hasta = d0;
+          break;
+        case 'mes_anterior':
+          _desde = DateTime(hoy.year, hoy.month - 1, 1);
+          _hasta = DateTime(hoy.year, hoy.month, 0);
+          break;
+        case 'todos':
+          _desde = DateTime(2000);
+          _hasta = DateTime(2100);
+          break;
+        case 'personalizado':
+          break;
+        default: // hoy
+          _desde = d0;
+          _hasta = d0;
+      }
+    });
+  }
+
+  Future<void> _elegir({required bool esDesde}) async {
+    final elegida = await showDatePicker(
+      context: context,
+      initialDate: esDesde ? _desde : _hasta,
+      firstDate: DateTime(2015),
+      lastDate: DateTime(2100),
+    );
+    if (elegida == null) return;
+    setState(() {
+      _periodo = 'personalizado';
+      if (esDesde) {
+        _desde = elegida;
+        if (_hasta.isBefore(_desde)) _hasta = _desde;
+      } else {
+        _hasta = elegida;
+        if (_desde.isAfter(_hasta)) _desde = _hasta;
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.credit_card_outlined, size: 56, color: c.labelTenue),
-            const SizedBox(height: 12),
             Text(
-              sinDatos
-                  ? 'Sin créditos disponibles.\nToca "Descargar datos de la ruta".'
-                  : 'No hay créditos que coincidan con los filtros aplicados.',
-              textAlign: TextAlign.center,
+              'Filtrar por fecha',
+              style: TextStyle(
+                color: c.texto,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+              ),
             ),
             const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: () async {
-                await AppScope.of(context).descargar();
-                if (mounted) await _recargar();
-              },
-              icon: const Icon(Icons.download_outlined),
-              label: const Text('Descargar datos de la ruta'),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final opcion in _opciones)
+                  ChoiceChip(
+                    label: Text(opcion[1]),
+                    selected: _periodo == opcion[0],
+                    onSelected: (_) => _aplicar(opcion[0]),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: _cajaFecha(context, 'Desde', _desde,
+                      () => _elegir(esDesde: true)),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _cajaFecha(context, 'Hasta', _hasta,
+                      () => _elegir(esDesde: false)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: () => Navigator.pop(
+                  context,
+                  _FiltroFechaResult(_periodo, _desde, _hasta),
+                ),
+                child: const Text('Aplicar filtro'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _cajaFecha(
+      BuildContext context, String etiqueta, DateTime fecha, VoidCallback onTap) {
+    final c = AppColors.of(context);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          border: Border.all(color: c.borde),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(etiqueta, style: TextStyle(color: c.label, fontSize: 11)),
+            const SizedBox(height: 2),
+            Text(
+              Fechas.fecha(fecha.toIso8601String()),
+              style: TextStyle(
+                color: c.texto,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Hoja: Bajo Cuenta / Renovación (mismos datos del modal web)
+// -----------------------------------------------------------------------------
+
+class _FormAccionCredito extends StatefulWidget {
+  const _FormAccionCredito({
+    required this.credito,
+    required this.clienteNombre,
+    required this.esRenovacion,
+    required this.nombresYape,
+  });
+
+  final Credito credito;
+  final String clienteNombre;
+  final bool esRenovacion;
+  final List<String> nombresYape;
+
+  @override
+  State<_FormAccionCredito> createState() => _FormAccionCreditoState();
+}
+
+class _FormAccionCreditoState extends State<_FormAccionCredito> {
+  late final TextEditingController _monto;
+  late final TextEditingController _descuento;
+  late final TextEditingController _interes;
+  late final TextEditingController _dias;
+  late final TextEditingController _efectivo;
+  late final TextEditingController _yape;
+  late final TextEditingController _caja;
+  late final TextEditingController _descuentoPago;
+  late final TextEditingController _abonoCompletar;
+  late final TextEditingController _otro;
+
+  late DateTime _fecha;
+  String _nombreYape = '';
+
+  @override
+  void initState() {
+    super.initState();
+    final credito = widget.credito;
+    _monto = TextEditingController(
+      text: credito.saldoActual.toStringAsFixed(2),
+    );
+    _descuento = TextEditingController(text: '0');
+    _interes = TextEditingController(
+      text: credito.porcentajeInteres.toStringAsFixed(2),
+    );
+    _dias = TextEditingController(
+      text: (credito.diasPlazo ?? 30).toString(),
+    );
+    _efectivo = TextEditingController(text: '0');
+    _yape = TextEditingController(text: '0');
+    _caja = TextEditingController(text: '0');
+    _descuentoPago = TextEditingController(text: '0');
+    _abonoCompletar = TextEditingController(text: '0');
+    _otro = TextEditingController(text: '0');
+    _fecha = DateTime.now();
+    _nombreYape = widget.nombresYape.isNotEmpty
+        ? widget.nombresYape.first
+        : widget.clienteNombre;
+    for (final controlador in [
+      _monto, _descuento, _interes, _dias,
+      _efectivo, _yape, _caja, _descuentoPago, _abonoCompletar, _otro,
+    ]) {
+      controlador.addListener(() => setState(() {}));
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final controlador in [
+      _monto, _descuento, _interes, _dias,
+      _efectivo, _yape, _caja, _descuentoPago, _abonoCompletar, _otro,
+    ]) {
+      controlador.dispose();
+    }
+    super.dispose();
+  }
+
+  double _num(TextEditingController c) =>
+      double.tryParse(c.text.replaceAll(',', '.')) ?? 0;
+
+  double get _montoBase => _num(_monto);
+  double get _interesVal => _num(_interes);
+  int get _diasVal => int.tryParse(_dias.text) ?? 0;
+
+  /// Nueva cuenta = monto + interés (%) - descuento (igual que el web).
+  double get _nuevaCuenta {
+    final total = _montoBase + (_montoBase * _interesVal / 100);
+    final conDescuento = total - _num(_descuento);
+    return conDescuento < 0 ? 0 : conDescuento;
+  }
+
+  DateTime get _vencimiento => _fecha.add(Duration(days: _diasVal == 0 ? 0 : _diasVal));
+
+  List<Map<String, dynamic>> _mediosPago() {
+    final lista = <Map<String, dynamic>>[];
+    if (_num(_efectivo) > 0) {
+      lista.add({'tipo': 'Efectivo', 'monto': _num(_efectivo)});
+    }
+    if (_num(_yape) > 0) {
+      lista.add({
+        'tipo': 'Yape',
+        'monto': _num(_yape),
+        'nombre_cliente': _nombreYape,
+      });
+    }
+    if (_num(_caja) > 0) {
+      lista.add({'tipo': 'Caja', 'monto': _num(_caja)});
+    }
+    if (_num(_descuentoPago) > 0) {
+      lista.add({'tipo': 'Descuento', 'monto': _num(_descuentoPago)});
+    }
+    if (_num(_abonoCompletar) > 0) {
+      lista.add({'tipo': 'Abono para completar préstamo', 'monto': _num(_abonoCompletar)});
+    }
+    if (_num(_otro) > 0) {
+      lista.add({'tipo': 'Otro', 'monto': _num(_otro)});
+    }
+    return lista;
+  }
+
+  void _confirmar() {
+    if (_montoBase <= 0) {
+      _error('El monto debe ser mayor a cero.');
+      return;
+    }
+    if (_diasVal <= 0) {
+      _error('Los días de pago deben ser mayor a cero.');
+      return;
+    }
+    if (_num(_yape) > 0 && _nombreYape.trim().isEmpty) {
+      _error('El nombre del cliente Yape es requerido.');
+      return;
+    }
+    final valorCuota = _nuevaCuenta / _diasVal;
+    final payload = <String, dynamic>{
+      'fecha_credito': Fechas.paraApiFecha(_fecha),
+      'fecha_vencimiento': Fechas.paraApiFecha(_vencimiento),
+      'descuento': _num(_descuento),
+      'valor_cuota': double.parse(valorCuota.toStringAsFixed(2)),
+      'medios_pago': _mediosPago(),
+    };
+    if (widget.esRenovacion) {
+      payload['valor_credito'] = _montoBase;
+      payload['porcentaje_interes'] = _interesVal;
+      payload['dias_plazo'] = _diasVal;
+      payload['numero_cuotas'] = _diasVal;
+    } else {
+      payload['nuevo_interes'] = _interesVal;
+      payload['forma_pago'] = _diasVal;
+      payload['nueva_cuenta'] = _montoBase;
+    }
+    Navigator.pop(context, payload);
+  }
+
+  void _error(String mensaje) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(mensaje), backgroundColor: const Color(0xFFDC2626)),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final etiquetaMonto = widget.esRenovacion ? 'Valor Crédito' : 'Nueva Cuenta';
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      widget.esRenovacion ? 'Renovación de Crédito' : 'Bajo Cuenta',
+                      style: TextStyle(
+                        color: c.texto,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: Icon(Icons.close, color: c.label),
+                  ),
+                ],
+              ),
+              _dato('Cliente', widget.clienteNombre),
+              _dato('Saldo Actual', Moneda.formatear(widget.credito.saldoActual)),
+              const SizedBox(height: 8),
+              _campoNumero(etiquetaMonto, _monto),
+              _campoNumero('Descuento', _descuento),
+              _campoNumero('Nuevo Interés (%)', _interes),
+              _campoNumero('Forma de Pago (Días)', _dias),
+              const SizedBox(height: 4),
+              _dato('Nueva Cuenta', Moneda.formatear(_nuevaCuenta)),
+              const SizedBox(height: 8),
+              InkWell(
+                onTap: () async {
+                  final elegida = await showDatePicker(
+                    context: context,
+                    initialDate: _fecha,
+                    firstDate: DateTime(2015),
+                    lastDate: DateTime(2100),
+                  );
+                  if (elegida != null) setState(() => _fecha = elegida);
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: c.borde),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.calendar_today_outlined, size: 16, color: c.azulTexto),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Fecha Actual: ${Fechas.fecha(_fecha.toIso8601String())}',
+                          style: TextStyle(color: c.texto, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              _dato('Nueva Fecha Vencimiento',
+                  Fechas.fecha(_vencimiento.toIso8601String())),
+              const SizedBox(height: 12),
+              Text(
+                'Medios de Pago',
+                style: TextStyle(
+                  color: c.label,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 0.5,
+                ),
+              ),
+              const SizedBox(height: 8),
+              _campoNumero('Efectivo', _efectivo),
+              _campoNumero('Yape', _yape),
+              if (_num(_yape) > 0) ...[
+                Text(
+                  'Nombre Cliente Yape',
+                  style: TextStyle(
+                    color: c.label,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                DropdownButtonFormField<String>(
+                  value: _nombreYape.isEmpty ? null : _nombreYape,
+                  isExpanded: true,
+                  items: [
+                    for (final nombre in {
+                      widget.clienteNombre,
+                      ...widget.nombresYape,
+                    })
+                      DropdownMenuItem(value: nombre, child: Text(nombre)),
+                  ],
+                  onChanged: (valor) => setState(() => _nombreYape = valor ?? ''),
+                  decoration: const InputDecoration(isDense: true),
+                ),
+                const SizedBox(height: 8),
+              ],
+              _campoNumero('Caja', _caja),
+              _campoNumero('Descuento', _descuentoPago),
+              _campoNumero('Abono para completar préstamo', _abonoCompletar),
+              _campoNumero('Otro', _otro),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Cancelar'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFFDC2626),
+                      ),
+                      onPressed: _confirmar,
+                      child: Text(
+                        widget.esRenovacion
+                            ? 'Confirmar Renovación'
+                            : 'Confirmar Baja de Cuenta',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _dato(String etiqueta, String valor) {
+    final c = AppColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              etiqueta,
+              style: TextStyle(
+                color: c.label,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          Text(
+            valor,
+            style: TextStyle(
+              color: c.texto,
+              fontSize: 14,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _campoNumero(String etiqueta, TextEditingController controlador) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: TextField(
+        controller: controlador,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        decoration: InputDecoration(
+          labelText: etiqueta,
+          isDense: true,
+          border: const OutlineInputBorder(),
+        ),
+      ),
+    );
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Hoja: Ver Comprobantes (fotos de los conceptos del crédito)
+// -----------------------------------------------------------------------------
+
+class _ComprobantesSheet extends StatelessWidget {
+  const _ComprobantesSheet({required this.estado, required this.idCredito});
+
+  final AppState estado;
+  final int idCredito;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Comprobantes',
+                      style: TextStyle(
+                        color: c.texto,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: Icon(Icons.close, color: c.label),
+                  ),
+                ],
+              ),
+            ),
+            Flexible(
+              child: FutureBuilder(
+                future: estado.comprobantesCredito(idCredito),
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Padding(
+                      padding: EdgeInsets.all(32),
+                      child: Center(
+                        child: SizedBox(
+                          width: 26,
+                          height: 26,
+                          child: CircularProgressIndicator(strokeWidth: 2.5),
+                        ),
+                      ),
+                    );
+                  }
+                  if (snapshot.hasError) {
+                    return Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        'No se pudieron cargar los comprobantes.',
+                        style: TextStyle(color: c.label),
+                      ),
+                    );
+                  }
+                  final lista = snapshot.data ?? const [];
+                  if (lista.isEmpty) {
+                    return Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text('Sin comprobantes.',
+                          style: TextStyle(color: c.label)),
+                    );
+                  }
+                  return ListView.builder(
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    itemCount: lista.length,
+                    itemBuilder: (_, indice) {
+                      final comprobante = lista[indice];
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        decoration: BoxDecoration(
+                          color: c.tarjeta,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: c.borde),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      comprobante.tipoConcepto,
+                                      style: TextStyle(
+                                        color: c.texto,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                  Text(
+                                    Moneda.formatear(comprobante.monto),
+                                    style: TextStyle(
+                                      color: c.texto,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Image.network(
+                              comprobante.fotoUrl,
+                              fit: BoxFit.cover,
+                              loadingBuilder: (context, child, progreso) {
+                                if (progreso == null) return child;
+                                return const SizedBox(
+                                  height: 180,
+                                  child: Center(child: CircularProgressIndicator()),
+                                );
+                              },
+                              errorBuilder: (context, error, stack) => Container(
+                                height: 120,
+                                alignment: Alignment.center,
+                                child: Text(
+                                  'No se pudo cargar la imagen.',
+                                  style: TextStyle(color: c.label),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
             ),
           ],
         ),

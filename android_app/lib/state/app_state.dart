@@ -933,6 +933,36 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     return credito;
   }
 
+  /// Elimina un crédito (regla del web: no se puede si tiene abonos).
+  Future<void> eliminarCredito(int idCredito) async {
+    await _creditosRepo.eliminar(idCredito);
+    _notificar();
+  }
+
+  /// Cancela un crédito (deja el saldo en cero).
+  Future<void> cancelarCredito(int idCredito) async {
+    await _creditosRepo.cancelar(idCredito);
+    _notificar();
+  }
+
+  /// Renueva un crédito (paga el original y crea uno nuevo).
+  Future<Credito> renovarCredito(int idCredito, Map<String, dynamic> datos) async {
+    final credito = await _creditosRepo.renovar(idCredito, datos);
+    _notificar();
+    return credito;
+  }
+
+  /// Bajo cuenta: paga el saldo del original y crea uno nuevo.
+  Future<Credito> bajoCuentaCredito(int idCredito, Map<String, dynamic> datos) async {
+    final credito = await _creditosRepo.bajoCuenta(idCredito, datos);
+    _notificar();
+    return credito;
+  }
+
+  /// Comprobantes (fotos) de un crédito.
+  Future<List<ComprobanteCredito>> comprobantesCredito(int idCredito) =>
+      _creditosRepo.comprobantes(idCredito);
+
   /// Actualiza los datos de un cliente existente.
   Future<Cliente> actualizarCliente(int idCliente, DatosCliente datos) async {
     final cliente = await _clientesRepo.actualizar(idCliente, datos);

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Helpers\FechaHelper;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\CreditoResource;
+use App\Models\Abonos;
 use App\Models\Clientes;
 use App\Models\Concepto;
 use App\Models\ConceptoCredito;
@@ -184,6 +185,464 @@ class CreditoApiController extends Controller
             'status' => 'success',
             'data' => new CreditoResource($credito),
         ], 201);
+    }
+
+    /**
+     * Elimina un credito replicando la regla del listado web (ListCreditos):
+     * no se puede borrar cuando el credito ya tiene abonos registrados.
+     */
+    public function destroy(Request $request, int $idCredito)
+    {
+        $user = $request->user();
+        abort_unless($user->can('Eliminar Creditos'), 403, 'No tiene permiso para eliminar créditos.');
+
+        $credito = Creditos::findOrFail($idCredito);
+        $this->autorizarRuta($request, (int) $credito->id_ruta);
+
+        $ruta = $credito->ruta;
+        if ($ruta && $ruta->estaCerradaParaRegistrar()) {
+            return $this->error('No se puede eliminar un crédito cuando la ruta está cerrada.');
+        }
+
+        if ($credito->abonos()->exists()) {
+            return $this->error('Este crédito tiene abonos realizados y no puede ser eliminado.');
+        }
+
+        // Igual que el web: eliminar el YapeCliente asociado si existe.
+        if ($credito->yapeCliente) {
+            $credito->yapeCliente->forceDelete();
+        }
+
+        try {
+            LogActividad::registrar(
+                'Créditos',
+                "Eliminó el crédito #{$credito->id_credito} de la ruta " . ($ruta->nombre ?? 'Ruta desconocida'),
+                [
+                    'credito_id' => $credito->id_credito,
+                    'cliente_id' => $credito->id_cliente,
+                    'datos_eliminados' => $credito->toArray(),
+                ],
+                $user->id
+            );
+        } catch (\Throwable $e) {
+            // El log de actividad no debe romper la eliminacion del credito.
+        }
+
+        $credito->delete();
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Crédito eliminado correctamente.',
+        ]);
+    }
+
+    /**
+     * Cancela un credito replicando CreditoController@cancelar: crea un abono
+     * por el saldo actual con concepto "Cancelado" y deja el saldo en cero.
+     */
+    public function cancelar(Request $request, int $idCredito)
+    {
+        $user = $request->user();
+
+        $credito = Creditos::findOrFail($idCredito);
+        $this->autorizarRuta($request, (int) $credito->id_ruta);
+
+        $respuesta = DB::transaction(function () use ($credito, $user) {
+            // Buscar el credito con bloqueo para evitar cancelaciones duplicadas.
+            $credito = Creditos::where('id_credito', $credito->id_credito)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $yaTieneCancelacion = Abonos::where('id_credito', $credito->id_credito)
+                ->whereHas('conceptosabonos', fn ($q) => $q->where('tipo_concepto', 'Cancelado'))
+                ->exists();
+
+            if ($credito->saldo_actual <= 0 || $yaTieneCancelacion) {
+                return $this->error('El crédito ya está cancelado.');
+            }
+
+            $conceptoAbono = Concepto::where('nombre', 'Abono')->first();
+            if (! $conceptoAbono) {
+                return $this->error('El concepto "Abono" no existe en la base de datos. Ejecute los seeders.');
+            }
+
+            $saldoAnterior = (float) $credito->saldo_actual;
+
+            $abono = Abonos::create([
+                'id_credito' => $credito->id_credito,
+                'id_cliente' => $credito->id_cliente,
+                'id_ruta' => $credito->id_ruta,
+                'id_usuario' => $user->id,
+                'fecha_pago' => now(),
+                'monto_abono' => $saldoAnterior,
+                'saldo_anterior' => $saldoAnterior,
+                'saldo_posterior' => 0,
+                'observaciones' => 'Cancelación de crédito',
+                'id_concepto' => $conceptoAbono->id,
+                'estado' => true,
+                'activar_segundo_recorrido' => false,
+            ]);
+
+            $abono->conceptosabonos()->create([
+                'id_usuario' => $user->id,
+                'tipo_concepto' => 'Cancelado',
+                'monto' => $saldoAnterior,
+                'referencia' => 'Cancelación de crédito',
+                'id_caja' => 1,
+            ]);
+
+            $credito->saldo_actual = 0;
+            $credito->save();
+
+            LogActividad::registrar(
+                'Cancelación de Crédito',
+                "Crédito cancelado para cliente: {$credito->cliente->nombre_completo}, Ruta: {$credito->ruta->nombre}, Monto: S/ " . number_format($abono->monto_abono, 2),
+                [
+                    'tabla_afectada' => 'creditos',
+                    'registro_id' => $credito->id_credito,
+                    'monto_cancelado' => $abono->monto_abono,
+                    'cliente_id' => $credito->id_cliente,
+                    'ruta_id' => $credito->id_ruta,
+                ],
+                $user->id
+            );
+
+            return response()->json([
+                'status' => 'success',
+                'message' => 'Crédito cancelado correctamente.',
+                'data' => [
+                    'id_credito' => $credito->id_credito,
+                    'saldo_anterior' => $saldoAnterior,
+                    'saldo_posterior' => 0,
+                ],
+            ]);
+        });
+
+        return $respuesta;
+    }
+
+    /**
+     * Renueva un credito replicando CreditoController@renovar: paga el saldo
+     * del credito original y crea uno nuevo con los valores enviados.
+     */
+    public function renovar(Request $request, int $idCredito)
+    {
+        $user = $request->user();
+
+        $credito = Creditos::findOrFail($idCredito);
+        $this->autorizarRuta($request, (int) $credito->id_ruta);
+
+        $diasPago = (int) $request->input('dias_plazo');
+        if ($diasPago <= 0) {
+            return $this->error('Los días de pago deben ser mayor a cero.');
+        }
+
+        // Igual que el web: bloquear si el cliente tiene otros creditos con
+        // saldo pendiente (el original se excluye porque pasa a saldo 0).
+        $pendientes = $this->creditosPendientes((int) $credito->id_cliente, (int) $credito->id_credito);
+        if ($pendientes->count() > 0) {
+            return $this->error($this->mensajeCreditosPendientes($pendientes));
+        }
+
+        $valorCredito = (float) $request->input('valor_credito');
+        $porcentajeInteres = (float) $request->input('porcentaje_interes');
+        $interesCalculado = ($valorCredito * $porcentajeInteres) / 100;
+        $saldoNuevo = $valorCredito + $interesCalculado;
+        $cuotaDiaria = round(($valorCredito + $interesCalculado) / $diasPago, 2);
+        $descuento = (float) $request->input('descuento', 0);
+
+        if ($descuento > 0 && $descuento > $saldoNuevo) {
+            return $this->error('El descuento no puede ser mayor al nuevo saldo.');
+        }
+
+        try {
+            $nuevoCredito = DB::transaction(function () use ($credito, $request, $user, $diasPago, $valorCredito, $porcentajeInteres, $interesCalculado, $saldoNuevo, $cuotaDiaria, $descuento) {
+                $saldoAnterior = (float) $credito->saldo_actual;
+
+                // Crear abono del saldo actual antes de renovar.
+                if ($saldoAnterior > 0) {
+                    $conceptoRenovacion = Concepto::firstOrCreate(
+                        ['nombre' => 'Abono de Renovación'],
+                        ['tipo' => 'Ingresos']
+                    );
+
+                    $abono = Abonos::create([
+                        'id_credito' => $credito->id_credito,
+                        'id_cliente' => $credito->id_cliente,
+                        'id_ruta' => $credito->id_ruta,
+                        'id_usuario' => $user->id,
+                        'fecha_pago' => now(),
+                        'monto_abono' => $saldoAnterior,
+                        'saldo_anterior' => $saldoAnterior,
+                        'saldo_posterior' => 0,
+                        'observaciones' => 'Abono automático por renovación',
+                        'id_concepto' => $conceptoRenovacion->id,
+                        'estado' => true,
+                        'activar_segundo_recorrido' => false,
+                    ]);
+
+                    $abono->conceptosabonos()->create([
+                        'id_usuario' => $user->id,
+                        'tipo_concepto' => 'Abono de Renovación',
+                        'monto' => $saldoAnterior,
+                        'referencia' => 'Abono automático por renovación',
+                        'id_caja' => 1,
+                    ]);
+
+                    // Marcar el credito original como pagado.
+                    $credito->saldo_actual = 0;
+                    $credito->por_renovar = false;
+                    $credito->save();
+                }
+
+                // Usar la fecha editada si se proporciona, sino la actual.
+                $fechaCredito = $request->input('fecha_credito')
+                    ? Carbon::parse($request->input('fecha_credito'))
+                    : now();
+
+                $nuevoCredito = new Creditos();
+                $nuevoCredito->fill([
+                    'id_concepto' => $credito->id_concepto,
+                    'forma_pago' => $credito->forma_pago,
+                    'orden_cobro' => $credito->orden_cobro,
+                    'fecha_credito' => $fechaCredito,
+                    'fecha_vencimiento' => $request->input('fecha_vencimiento'),
+                    'fecha_proximo_pago' => now()->addDays($diasPago),
+                    'valor_credito' => $valorCredito,
+                    'porcentaje_interes' => $porcentajeInteres,
+                    'valor_cuota' => $cuotaDiaria,
+                    'numero_cuotas' => $diasPago,
+                    'dias_plazo' => $diasPago,
+                    'saldo_actual' => $saldoNuevo,
+                    'por_renovar' => false,
+                    'descuento_aplicado' => 0,
+                    'es_adicional' => false,
+                ]);
+                $nuevoCredito->id_cliente = $credito->id_cliente;
+                $nuevoCredito->id_ruta = $credito->id_ruta;
+                $nuevoCredito->id_usuario_creador = $user->id;
+                $nuevoCredito->save();
+
+                // Aplicar descuento al nuevo credito si se proporciona.
+                if ($descuento > 0) {
+                    $nuevoCredito->saldo_actual = $saldoNuevo - $descuento;
+                    $nuevoCredito->descuento_aplicado = $descuento;
+                    $nuevoCredito->save();
+                }
+
+                $this->registrarMediosPago(
+                    $nuevoCredito,
+                    (array) $request->input('medios_pago', []),
+                    (float) $nuevoCredito->valor_credito,
+                    false,
+                    $user->id
+                );
+
+                LogActividad::registrar(
+                    'Renovación de Crédito',
+                    "Crédito renovado para cliente: {$nuevoCredito->cliente->nombre_completo}. Nuevo crédito creado: #{$nuevoCredito->id_credito}" .
+                    ($descuento > 0 ? ", Descuento aplicado: S/ " . number_format($descuento, 2) : ''),
+                    [
+                        'tabla_afectada' => 'creditos',
+                        'registro_id' => $nuevoCredito->id_credito,
+                        'descuento_aplicado' => $descuento,
+                        'cliente_id' => $nuevoCredito->id_cliente,
+                    ],
+                    $user->id
+                );
+
+                return $nuevoCredito;
+            });
+        } catch (\Throwable $e) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Error al renovar crédito: ' . $e->getMessage(),
+            ], 500);
+        }
+
+        $nuevoCredito->load(['cliente', 'tipoPago', 'usuarioCreador', 'conceptosCredito']);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Crédito renovado correctamente.',
+            'data' => [
+                'credito' => new CreditoResource($nuevoCredito),
+                'credito_original_pagado' => $credito->id_credito,
+            ],
+        ]);
+    }
+
+    /**
+     * Procesa un "bajo cuenta" replicando la rama tipo_operacion === 'bajo_cuenta'
+     * de CreditoController@update: paga el saldo del credito actual y crea uno nuevo.
+     */
+    public function bajoCuenta(Request $request, int $idCredito)
+    {
+        $user = $request->user();
+
+        $credito = Creditos::findOrFail($idCredito);
+        $this->autorizarRuta($request, (int) $credito->id_ruta);
+
+        $diasPago = (int) $request->input('forma_pago');
+        if ($diasPago <= 0) {
+            return $this->error('Los días de pago deben ser mayor a cero.');
+        }
+
+        // Igual que el web: bloquear si el cliente tiene otros creditos con
+        // saldo pendiente (el original se excluye porque pasa a saldo 0).
+        $pendientes = $this->creditosPendientes((int) $credito->id_cliente, (int) $credito->id_credito);
+        if ($pendientes->count() > 0) {
+            return $this->error($this->mensajeCreditosPendientes($pendientes));
+        }
+
+        $nuevaCuenta = (float) $request->input('nueva_cuenta');
+        $porcentajeInteres = ((float) $request->input('nuevo_interes')) / 100;
+        $interesCalculado = $nuevaCuenta * $porcentajeInteres;
+        $saldoNuevo = $nuevaCuenta + $interesCalculado;
+        $cuotaDiaria = ($nuevaCuenta + $interesCalculado) / $diasPago;
+        $descuento = (float) $request->input('descuento', 0);
+
+        if ($descuento > 0 && $descuento > $saldoNuevo) {
+            return $this->error('El descuento no puede ser mayor al nuevo saldo.');
+        }
+
+        try {
+            $nuevoCredito = DB::transaction(function () use ($credito, $request, $user, $diasPago, $nuevaCuenta, $saldoNuevo, $cuotaDiaria, $descuento) {
+                $saldoAnterior = (float) $credito->saldo_actual;
+
+                $conceptoBajoCuenta = Concepto::firstOrCreate(
+                    ['nombre' => 'Abono de Bajo Cuenta'],
+                    ['tipo' => 'Ingresos']
+                );
+
+                $abono = Abonos::create([
+                    'id_credito' => $credito->id_credito,
+                    'id_cliente' => $credito->id_cliente,
+                    'id_ruta' => $credito->id_ruta,
+                    'id_usuario' => $user->id,
+                    'fecha_pago' => now(),
+                    'monto_abono' => $saldoAnterior,
+                    'saldo_anterior' => $saldoAnterior,
+                    'saldo_posterior' => 0,
+                    'observaciones' => 'Abono automático por bajo cuenta',
+                    'id_concepto' => $conceptoBajoCuenta->id,
+                    'estado' => true,
+                    'activar_segundo_recorrido' => false,
+                ]);
+
+                $abono->conceptosabonos()->create([
+                    'id_usuario' => $user->id,
+                    'tipo_concepto' => 'Abono de Bajo Cuenta',
+                    'monto' => $saldoAnterior,
+                    'referencia' => 'Abono automático por bajo cuenta',
+                    'id_caja' => 1,
+                ]);
+
+                // Marcar el credito original como pagado.
+                $credito->saldo_actual = 0;
+                $credito->save();
+
+                // Igual que el web, el nuevo credito usa la fecha actual.
+                $fechaCredito = now();
+
+                $nuevoCredito = new Creditos();
+                $nuevoCredito->fill([
+                    'id_concepto' => $credito->id_concepto,
+                    'forma_pago' => $credito->forma_pago,
+                    'orden_cobro' => $credito->orden_cobro,
+                    'fecha_credito' => $fechaCredito,
+                    'fecha_vencimiento' => $request->input('fecha_vencimiento'),
+                    'fecha_proximo_pago' => $fechaCredito->copy()->addDays($diasPago),
+                    'valor_credito' => $nuevaCuenta,
+                    'porcentaje_interes' => (float) $request->input('nuevo_interes'),
+                    'valor_cuota' => $cuotaDiaria,
+                    'numero_cuotas' => $diasPago,
+                    'dias_plazo' => $diasPago,
+                    'saldo_actual' => $saldoNuevo,
+                    'por_renovar' => false,
+                    'descuento_aplicado' => 0,
+                    'es_adicional' => false,
+                ]);
+                $nuevoCredito->id_cliente = $credito->id_cliente;
+                $nuevoCredito->id_ruta = $credito->id_ruta;
+                $nuevoCredito->id_usuario_creador = $user->id;
+                $nuevoCredito->save();
+
+                // Aplicar descuento al nuevo credito si se proporciona.
+                if ($descuento > 0) {
+                    $nuevoCredito->saldo_actual = $saldoNuevo - $descuento;
+                    $nuevoCredito->descuento_aplicado = $descuento;
+                    $nuevoCredito->save();
+                }
+
+                $this->registrarMediosPago(
+                    $nuevoCredito,
+                    (array) $request->input('medios_pago', []),
+                    (float) $nuevoCredito->valor_credito,
+                    true,
+                    $user->id
+                );
+
+                LogActividad::registrar(
+                    'Bajo Cuenta',
+                    "Bajo cuenta realizado para cliente: {$credito->cliente->nombre_completo}. Nuevo crédito creado: #{$nuevoCredito->id_credito}" .
+                    ($descuento > 0 ? ", Descuento aplicado: S/ " . number_format($descuento, 2) : ''),
+                    [
+                        'tabla_afectada' => 'creditos',
+                        'registro_id' => $nuevoCredito->id_credito,
+                        'descuento_aplicado' => $descuento,
+                        'cliente_id' => $nuevoCredito->id_cliente,
+                    ],
+                    $user->id
+                );
+
+                return $nuevoCredito;
+            });
+        } catch (\Throwable $e) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Error al procesar bajo cuenta: ' . $e->getMessage(),
+            ], 500);
+        }
+
+        $nuevoCredito->load(['cliente', 'tipoPago', 'usuarioCreador', 'conceptosCredito']);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Bajo cuenta procesado correctamente.',
+            'data' => [
+                'credito' => new CreditoResource($nuevoCredito),
+                'credito_original_pagado' => $credito->id_credito,
+            ],
+        ]);
+    }
+
+    /**
+     * Devuelve los comprobantes (fotos) del credito, igual que el modal web:
+     * solo los conceptos_credito con foto_comprobante no nulo.
+     */
+    public function comprobantes(Request $request, int $idCredito)
+    {
+        $credito = Creditos::findOrFail($idCredito);
+        $this->autorizarRuta($request, (int) $credito->id_ruta);
+
+        $comprobantes = $credito->conceptosCredito()
+            ->whereNotNull('foto_comprobante')
+            ->get()
+            ->map(function ($concepto) {
+                return [
+                    'id' => $concepto->id_concepto_credito,
+                    'tipo_concepto' => $concepto->tipo_concepto,
+                    'monto' => (float) $concepto->monto,
+                    'foto_url' => asset('storage/' . $concepto->foto_comprobante),
+                ];
+            })
+            ->values();
+
+        return response()->json([
+            'status' => 'success',
+            'data' => $comprobantes,
+        ]);
     }
 
     /**
@@ -431,5 +890,128 @@ class CreditoApiController extends Controller
         Storage::disk('public')->put($ruta, $binario);
 
         return $ruta;
+    }
+
+    /**
+     * Creditos del cliente con saldo pendiente, excluyendo el credito que se
+     * esta pagando en la operacion (su saldo pasa a 0). Mismo criterio del web.
+     *
+     * @return \Illuminate\Database\Eloquent\Collection<int, Creditos>
+     */
+    private function creditosPendientes(int $idCliente, int $exceptoIdCredito)
+    {
+        return Creditos::where('id_cliente', $idCliente)
+            ->where('id_credito', '!=', $exceptoIdCredito)
+            ->where('saldo_actual', '>', 0)
+            ->get();
+    }
+
+    /**
+     * Arma el mensaje de bloqueo por creditos pendientes (igual que el web).
+     *
+     * @param  \Illuminate\Database\Eloquent\Collection<int, Creditos>  $pendientes
+     */
+    private function mensajeCreditosPendientes($pendientes): string
+    {
+        $detalles = $pendientes->map(function ($c) {
+            $fecha = optional($c->fecha_credito)->format('d/m/Y');
+            $saldo = number_format((float) $c->saldo_actual, 2);
+
+            return "ID {$c->id_credito} - Fecha {$fecha} - Saldo S/ {$saldo}";
+        })->implode("\n");
+
+        return "El cliente tiene créditos con saldo pendiente.\n\n{$detalles}\n\nDebe cancelar o renovar antes de crear uno nuevo.";
+    }
+
+    /**
+     * Registra los medios de pago del nuevo credito replicando el bloque
+     * equivalente del web (renovar / bajo cuenta): conceptos_credito + YapeCliente.
+     *
+     * Cuando $esBajoCuenta es false se usa el comportamiento de renovacion
+     * (YapeCliente.entregar arranca en 0); cuando es true se usa el de bajo
+     * cuenta (entregar arranca en el monto y solo se crean medios con monto > 0).
+     *
+     * @param  array<int, array{tipo?: string, monto?: numeric, nombre_cliente?: string}>  $mediosPago
+     */
+    private function registrarMediosPago(Creditos $credito, array $mediosPago, float $valorCredito, bool $esBajoCuenta, int $userId): void
+    {
+        foreach ($mediosPago as $medioPago) {
+            $tipo = $medioPago['tipo'] ?? null;
+            $monto = (float) ($medioPago['monto'] ?? 0);
+
+            if ($esBajoCuenta && $monto <= 0) {
+                continue;
+            }
+
+            $credito->conceptosCredito()->create([
+                'tipo_concepto' => $tipo,
+                'monto' => $medioPago['monto'] ?? 0,
+            ]);
+
+            if ($tipo !== 'Yape' || empty($medioPago['nombre_cliente'] ?? null)) {
+                continue;
+            }
+
+            // Extraer el nombre limpio (sin "(Nuevo)" si existe).
+            $nombreLimpio = str_replace(' (Nuevo)', '', $medioPago['nombre_cliente']);
+            $esNuevoRegistro = strpos($medioPago['nombre_cliente'], '(Nuevo)') !== false;
+            $entregarInicial = $esBajoCuenta ? $monto : 0;
+
+            if ($esNuevoRegistro) {
+                YapeCliente::create([
+                    'id_cliente' => $credito->id_cliente,
+                    'id_credito' => $credito->id_credito,
+                    'nombre' => $nombreLimpio,
+                    'user_id' => $userId,
+                    'monto' => $monto,
+                    'entregar' => $entregarInicial,
+                    'valor' => $valorCredito,
+                ]);
+                continue;
+            }
+
+            // Buscar YapeCliente existente sin id_credito asignado (disponible).
+            $yapeClienteDisponible = YapeCliente::where('id_cliente', $credito->id_cliente)
+                ->where('nombre', $nombreLimpio)
+                ->whereNull('id_credito')
+                ->first();
+
+            if ($yapeClienteDisponible) {
+                $yapeClienteDisponible->update([
+                    'id_credito' => $credito->id_credito,
+                    'monto' => $yapeClienteDisponible->monto + $monto,
+                    'entregar' => $yapeClienteDisponible->entregar + $monto,
+                    'valor' => $valorCredito,
+                ]);
+                continue;
+            }
+
+            // Buscar si ya existe un YapeCliente para este credito especifico.
+            $yapeClienteCredito = YapeCliente::where('id_cliente', $credito->id_cliente)
+                ->where('nombre', $nombreLimpio)
+                ->where('id_credito', $credito->id_credito)
+                ->first();
+
+            if ($yapeClienteCredito) {
+                $yapeClienteCredito->monto += $monto;
+                if ($esBajoCuenta) {
+                    $yapeClienteCredito->entregar += $monto;
+                } else {
+                    $yapeClienteCredito->valor = $valorCredito;
+                }
+                $yapeClienteCredito->save();
+                continue;
+            }
+
+            YapeCliente::create([
+                'id_cliente' => $credito->id_cliente,
+                'id_credito' => $credito->id_credito,
+                'nombre' => $nombreLimpio,
+                'user_id' => $userId,
+                'monto' => $monto,
+                'entregar' => $entregarInicial,
+                'valor' => $valorCredito,
+            ]);
+        }
     }
 }

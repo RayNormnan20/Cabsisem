@@ -266,6 +266,13 @@ Route::prefix('v1')->group(function () {
         // Crear credito (replica reglas y formulas del panel web)
         Route::post('/creditos', [CreditoApiController::class, 'store']);
 
+        // Gestion de creditos existentes (replica reglas del panel web)
+        Route::delete('/creditos/{idCredito}', [CreditoApiController::class, 'destroy']);
+        Route::post('/creditos/{idCredito}/cancelar', [CreditoApiController::class, 'cancelar']);
+        Route::post('/creditos/{idCredito}/renovar', [CreditoApiController::class, 'renovar']);
+        Route::post('/creditos/{idCredito}/bajo-cuenta', [CreditoApiController::class, 'bajoCuenta']);
+        Route::get('/creditos/{idCredito}/comprobantes', [CreditoApiController::class, 'comprobantes']);
+
         // CRUD de conceptos de abonos sin cliente ni credito (conceptos de caja)
         Route::get('/conceptos-abonos', [ConceptoAbonoApiController::class, 'index']);
         Route::post('/conceptos-abonos', [ConceptoAbonoApiController::class, 'store']);
