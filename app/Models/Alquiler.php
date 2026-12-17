@@ -286,7 +286,7 @@ class Alquiler extends Model
             // Buscar los valores originales vigentes para el mes siguiente
             $configOriginal = $configuracionesOriginales
                 ->filter(function ($c) use ($mesSiguiente) {
-                    return Carbon::parse($c->vigencia_desde)->lte($mesSiguiente->endOfMonth());
+                    return Carbon::parse($c->vigencia_desde)->lte($mesSiguiente->copy()->endOfMonth());
                 })
                 ->sortByDesc('vigencia_desde')
                 ->first();
