@@ -123,7 +123,9 @@ class _ComprobantesAbonosScreenState extends State<ComprobantesAbonosScreen> {
   // Acciones
   // ---------------------------------------------------------------------------
 
-  Future<void> _reenviar(ComprobanteAbono comprobante) async {
+  /// Envia (o reenvia) el comprobante al cliente por WhatsApp y actualiza su
+  /// estado enviado/no enviado segun la respuesta.
+  Future<void> _enviar(ComprobanteAbono comprobante) async {
     await recompartirComprobante(
       context,
       estado: AppScope.of(context),
@@ -290,18 +292,20 @@ class _ComprobantesAbonosScreenState extends State<ComprobantesAbonosScreen> {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final puedeVer = _puede('Listar Comprobantes Abonos');
+    // Basta con tener cualquier permiso de comprobantes (ver, editar, eliminar,
+    // reenviar o listar) para entrar a la vista.
+    final puedeVer = AppScope.of(context).puedeVerComprobantes;
 
     if (!puedeVer) {
       return Scaffold(
         backgroundColor: c.fondo,
-        appBar: AppBar(title: const Text('Comprobantes de Abonos')),
+        appBar: AppBar(title: const Text('Comprobantes')),
         drawer: const MenuLateral(activo: 'comprobantes'),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Text(
-              'No tienes permiso para ver los comprobantes de abonos.',
+              'No tienes permiso para ver los comprobantes.',
               textAlign: TextAlign.center,
               style: TextStyle(color: c.label),
             ),
@@ -313,7 +317,7 @@ class _ComprobantesAbonosScreenState extends State<ComprobantesAbonosScreen> {
     return Scaffold(
       backgroundColor: c.fondo,
       appBar: AppBar(
-        title: const Text('Comprobantes de Abonos'),
+        title: const Text('Comprobantes'),
         actions: [
           ChipRuta(onCambio: () async {
             if (mounted) await _cargar();
@@ -525,39 +529,78 @@ class _ComprobantesAbonosScreenState extends State<ComprobantesAbonosScreen> {
                 style: TextStyle(color: c.label, fontSize: 12)),
 
           const SizedBox(height: 10),
+          // Botones de accion: se ajustan al ancho del telefono y bajan de
+          // linea solos (Wrap). Cada uno respeta el permiso del rol.
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
               if (puedeVerArchivo && tieneArchivo)
-                OutlinedButton.icon(
-                  onPressed: () => _ver(comprobante),
-                  icon: const Icon(Icons.visibility_outlined, size: 18),
-                  label: const Text('Ver'),
+                _botonAccion(
+                  icono: Icons.visibility_outlined,
+                  texto: 'Ver',
+                  alPulsar: () => _ver(comprobante),
                 ),
               if (puedeEnviar)
-                OutlinedButton.icon(
-                  onPressed: () => _reenviar(comprobante),
-                  icon: const Icon(Icons.share_outlined, size: 18),
-                  label: const Text('Reenviar'),
+                _botonAccion(
+                  icono: Icons.send_outlined,
+                  texto: 'Enviar',
+                  alPulsar: () => _enviar(comprobante),
                 ),
               if (puedeActualizar)
-                OutlinedButton.icon(
-                  onPressed: () => _editar(comprobante),
-                  icon: const Icon(Icons.edit_outlined, size: 18),
-                  label: const Text('Editar'),
+                _botonAccion(
+                  icono: Icons.edit_outlined,
+                  texto: 'Editar',
+                  alPulsar: () => _editar(comprobante),
                 ),
               if (puedeEliminar)
-                FilledButton.icon(
-                  onPressed: () => _eliminar(comprobante),
-                  style: FilledButton.styleFrom(backgroundColor: c.rojo),
-                  icon: const Icon(Icons.delete_outline, size: 18),
-                  label: const Text('Eliminar'),
+                _botonAccion(
+                  icono: Icons.delete_outline,
+                  texto: 'Eliminar',
+                  alPulsar: () => _eliminar(comprobante),
+                  fondo: c.rojo,
+                  colorTexto: Colors.white,
                 ),
             ],
           ),
         ],
       ),
+    );
+  }
+
+  /// Boton pequeño de accion: no ocupa todo el ancho (el tema los hace de ancho
+  /// completo por defecto) para que fluyan en varias lineas segun el telefono.
+  Widget _botonAccion({
+    required IconData icono,
+    required String texto,
+    required VoidCallback alPulsar,
+    Color? fondo,
+    Color? colorTexto,
+  }) {
+    const minimo = Size(0, 42);
+    const relleno = EdgeInsets.symmetric(horizontal: 14);
+
+    if (fondo != null) {
+      return FilledButton.icon(
+        onPressed: alPulsar,
+        style: FilledButton.styleFrom(
+          backgroundColor: fondo,
+          foregroundColor: colorTexto,
+          minimumSize: minimo,
+          padding: relleno,
+        ),
+        icon: Icon(icono, size: 18),
+        label: Text(texto),
+      );
+    }
+    return OutlinedButton.icon(
+      onPressed: alPulsar,
+      style: OutlinedButton.styleFrom(
+        minimumSize: minimo,
+        padding: relleno,
+      ),
+      icon: Icon(icono, size: 18),
+      label: Text(texto),
     );
   }
 }

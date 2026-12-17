@@ -329,6 +329,9 @@ class SyncService {
     List<int>? idsCreditosVigentes;
     // Los comprobantes de abonos viajan completos en la primera pagina.
     List<ComprobanteAbono>? comprobantesDescargados;
+    // Ids de comprobantes que el servidor dice que SI existen en la ruta. Con
+    // ellos se podan los eliminados desde el web sin borrar todo lo local.
+    List<int>? comprobantesVigentes;
 
     do {
       final respuesta = await _api.get(
@@ -381,6 +384,16 @@ class SyncService {
         }
       }
 
+      // Igual que los abonos y creditos: ids de comprobantes que SI existen en
+      // la ruta, para podar los eliminados desde el web.
+      final vigentesComprobantes = mapa['comprobantes_vigentes'];
+      if (comprobantesVigentes == null && vigentesComprobantes is List) {
+        comprobantesVigentes = vigentesComprobantes
+            .whereType<num>()
+            .map((valor) => valor.toInt())
+            .toList();
+      }
+
       final afectados = await _rutas.guardarDesdePull(creditos);
       for (final idCredito in afectados) {
         await _abonos.reaplicarPendientesEnSaldo(idCredito);
@@ -422,10 +435,15 @@ class SyncService {
       await _prefs.setUltimoPullDeRuta(idRuta, serverTime);
     }
 
-    // Se reemplazan los comprobantes ya sincronizados por los del servidor
-    // (conservando los que tienen cambios pendientes en el telefono).
+    // Se aplican los comprobantes del servidor SIN borrar los locales: el pull
+    // solo manda los cambiados desde la ultima vez, asi que los eliminados se
+    // podan con los ids vigentes (igual que los abonos y los creditos).
     if (comprobantesDescargados != null) {
-      await _comprobantes.reemplazarDeRuta(idRuta, comprobantesDescargados);
+      await _comprobantes.guardarDesdePull(
+        idRuta,
+        comprobantesDescargados,
+        idsVigentes: comprobantesVigentes,
+      );
     }
 
     return nuevos + creditosBorrados;

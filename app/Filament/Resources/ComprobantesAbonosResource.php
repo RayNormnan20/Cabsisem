@@ -14,6 +14,7 @@ use Filament\Tables\Actions\DeleteAction;
 use Filament\Tables\Actions\EditAction;
 use Filament\Tables\Filters\SelectFilter;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Gestion de los comprobantes de abono enviados al cliente (imagen o PDF).
@@ -184,6 +185,27 @@ class ComprobantesAbonosResource extends Resource
                     ->extraAttributes([
                         'title' => 'Ver archivo',
                         'class' => 'hover:bg-secondary-50 rounded-full',
+                    ]),
+
+                Action::make('enviar')
+                    ->label('Enviar')
+                    ->icon('heroicon-o-paper-airplane')
+                    ->color('success')
+                    ->visible(fn () => Gate::allows('Enviar Comprobante Abono'))
+                    ->requiresConfirmation()
+                    ->modalHeading('Enviar comprobante')
+                    ->modalSubheading('¿Confirmas que el comprobante se envió al cliente por WhatsApp? Se marcará como enviado.')
+                    ->modalButton('Sí, enviado')
+                    ->action(function (ComprobanteAbono $record) {
+                        $record->forceFill([
+                            'enviado' => true,
+                            'fecha_envio' => now(),
+                            'canal' => $record->canal ?: 'whatsapp',
+                        ])->save();
+                    })
+                    ->successNotificationTitle('Comprobante marcado como enviado')
+                    ->extraAttributes([
+                        'title' => 'Enviar',
                     ]),
 
                 EditAction::make()

@@ -111,6 +111,7 @@ class MenuLateral extends StatelessWidget {
               ),
             const SizedBox(height: 8),
             if (_puede(estado, 'Listar Abonos') ||
+                estado.puedeVerComprobantes ||
                 _puede(estado, 'Ver Creditos Vencidos') ||
                 _puede(estado, 'Listar YapeClientes'))
               _grupo(tenue, 'MOVIMIENTOS'),
@@ -122,11 +123,11 @@ class MenuLateral extends StatelessWidget {
                 activo: activo == 'abonos',
                 onTap: () => _ir(context, const AbonosPageScreen()),
               ),
-            if (_puede(estado, 'Listar Comprobantes Abonos'))
+            if (estado.puedeVerComprobantes)
               _item(
                 c,
                 icono: Icons.share_outlined,
-                titulo: 'Comprobantes de Abonos',
+                titulo: 'Comprobantes',
                 activo: activo == 'comprobantes',
                 onTap: () => _ir(context, const ComprobantesAbonosScreen()),
               ),

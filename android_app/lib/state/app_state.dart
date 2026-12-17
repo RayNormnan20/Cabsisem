@@ -1086,11 +1086,29 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   // Comprobantes de abonos (imagen/PDF enviado al cliente por WhatsApp)
   // ---------------------------------------------------------------------------
 
-  /// Permiso para ver la vista "Comprobantes de Abonos".
+  /// Permiso principal para ver la vista "Comprobantes de Abonos".
   static const String permisoComprobantes = 'Listar Comprobantes Abonos';
 
+  /// Cualquiera de estos permisos da acceso a la vista "Comprobantes de
+  /// Abonos". Basta con uno: un rol puede tener solo ver, editar, eliminar o
+  /// reenviar sin tener el "Listar" (igual que ocurre en el web, donde el
+  /// recurso se apoya en la Policy del rol).
+  static const List<String> permisosComprobantes = [
+    permisoComprobantes,
+    'Ver Comprobante Abono',
+    'Enviar Comprobante Abono',
+    'Actualizar Comprobante Abono',
+    'Eliminar Comprobante Abono',
+  ];
+
   /// `true` cuando el usuario puede ver y gestionar los comprobantes.
-  bool get puedeVerComprobantes => usuario?.puede(permisoComprobantes) ?? false;
+  bool get puedeVerComprobantes {
+    final actual = usuario;
+    if (actual == null) return false;
+    // Sin permisos cargados se asume que puede (mismo criterio que el menu).
+    if (actual.permisos.isEmpty) return true;
+    return actual.puedeAlguno(permisosComprobantes);
+  }
 
   /// Comprobantes de la ruta actual guardados en el telefono.
   Future<List<ComprobanteAbono>> comprobantesDeRuta() async {

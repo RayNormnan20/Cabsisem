@@ -138,6 +138,104 @@ class ComprobanteAbonoRepository {
     return nuevos;
   }
 
+  /// Guarda los comprobantes que llegaron en el pull incremental.
+  ///
+  /// A diferencia de [reemplazarDeRuta] (que recibe TODOS los comprobantes de
+  /// la ruta), el pull solo manda los que cambiaron desde la ultima vez, asi
+  /// que aqui NO se borra nada: los que ya no existen en el servidor se quitan
+  /// con [idsVigentes], la lista de ids que SI estan en la ruta (igual que los
+  /// abonos y los creditos).
+  Future<void> guardarDesdePull(
+    int idRuta,
+    List<ComprobanteAbono> lista, {
+    List<int>? idsVigentes,
+  }) async {
+    final db = await AppDatabase.instancia;
+
+    await db.transaction((txn) async {
+      final filas = await txn.query(
+        'comprobantes_abono',
+        columns: [
+          'client_uuid',
+          'id_comprobante_abono',
+          'estado_sync',
+          'archivo_local',
+          'cliente_celular',
+        ],
+      );
+
+      final porClave = <String, Map<String, Object?>>{};
+      final clavePorId = <int, String>{};
+      for (final fila in filas) {
+        final clave = fila['client_uuid'] as String?;
+        if (clave == null) continue;
+        porClave[clave] = fila;
+        final id = (fila['id_comprobante_abono'] as num?)?.toInt();
+        if (id != null && id > 0) clavePorId[id] = clave;
+      }
+
+      final lote = txn.batch();
+      for (final comprobante in lista) {
+        final clave = porClave.containsKey(comprobante.clientUuid)
+            ? comprobante.clientUuid
+            : (comprobante.idComprobanteAbono != null
+                ? clavePorId[comprobante.idComprobanteAbono]
+                : null);
+        final previo = clave == null ? null : porClave[clave];
+        final estado = previo?['estado_sync'] as String?;
+
+        // El comprobante que el usuario elimino o edito en el telefono manda:
+        // no se resucita ni se pisa con la version del servidor.
+        if (estado != null && estado != EstadoSync.sincronizado) continue;
+
+        final datos = {
+          ...comprobante.toDb(),
+          'client_uuid': clave ?? comprobante.clientUuid,
+          'id_ruta': idRuta,
+          'archivo_local':
+              comprobante.archivoLocal ?? (previo?['archivo_local'] as String?),
+          'cliente_celular': comprobante.clienteCelular ??
+              (previo?['cliente_celular'] as String?),
+          'estado_sync': EstadoSync.sincronizado,
+          'error_sync': null,
+        };
+
+        if (clave == null) {
+          lote.insert('comprobantes_abono', datos,
+              conflictAlgorithm: ConflictAlgorithm.replace);
+        } else {
+          lote.update('comprobantes_abono', datos,
+              where: 'client_uuid = ?', whereArgs: [clave]);
+        }
+      }
+      await lote.commit(noResult: true);
+
+      // Los comprobantes que el servidor ya no tiene (eliminados desde el web)
+      // se quitan de local. Solo se tocan los ya sincronizados.
+      if (idsVigentes != null) {
+        final vigentes = idsVigentes.toSet();
+        final sincronizados = await txn.query(
+          'comprobantes_abono',
+          columns: ['client_uuid', 'id_comprobante_abono'],
+          where: 'id_ruta = ? AND estado_sync = ?',
+          whereArgs: [idRuta, EstadoSync.sincronizado],
+        );
+        final vencidos = <String>[];
+        for (final fila in sincronizados) {
+          final id = (fila['id_comprobante_abono'] as num?)?.toInt();
+          if (id == null || !vigentes.contains(id)) {
+            final clave = fila['client_uuid'] as String?;
+            if (clave != null) vencidos.add(clave);
+          }
+        }
+        for (final clave in vencidos) {
+          await txn.delete('comprobantes_abono',
+              where: 'client_uuid = ?', whereArgs: [clave]);
+        }
+      }
+    });
+  }
+
   /// Comprobantes de la ruta guardados localmente (mas recientes primero).
   ///
   /// No se listan los que el usuario elimino en el telefono y aun no se han
