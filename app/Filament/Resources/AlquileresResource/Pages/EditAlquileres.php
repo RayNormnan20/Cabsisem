@@ -228,14 +228,33 @@ class EditAlquileres extends EditRecord
             $vigenciaDesde = Carbon::parse($this->record->impuesto_aplica_desde)->startOfMonth();
         }
 
-        $hayCambioDeConfiguracion = !$ultimaConfiguracion
-            || round((float) ($ultimaConfiguracion->precio_mensual ?? 0), 2) !== $nuevoPrecio
-            || (bool) ($ultimaConfiguracion->aplica_impuesto ?? false) !== $aplicaImpuesto
-            || round((float) ($ultimaConfiguracion->porcentaje_impuesto ?? 0), 2) !== $porcentajeImpuesto;
+        // Configuración que rige actualmente en el mes seleccionado y si existen
+        // configuraciones posteriores que anularían el nuevo valor.
+        $configuracionVigente = $this->record->configuraciones()
+            ->whereDate('vigencia_desde', '<=', $vigenciaDesde->toDateString())
+            ->orderByDesc('vigencia_desde')
+            ->first();
+
+        $tieneConfiguracionesPosteriores = $this->record->configuraciones()
+            ->whereDate('vigencia_desde', '>', $vigenciaDesde->toDateString())
+            ->exists();
+
+        $hayCambioDeConfiguracion = !$configuracionVigente
+            || $tieneConfiguracionesPosteriores
+            || round((float) ($configuracionVigente->precio_mensual ?? 0), 2) !== $nuevoPrecio
+            || (bool) ($configuracionVigente->aplica_impuesto ?? false) !== $aplicaImpuesto
+            || round((float) ($configuracionVigente->porcentaje_impuesto ?? 0), 2) !== $porcentajeImpuesto;
 
         if (!$hayCambioDeConfiguracion) {
             return;
         }
+
+        // Al aplicar "desde este mes en adelante" se eliminan las configuraciones
+        // posteriores para que el nuevo valor rija realmente desde el mes
+        // seleccionado y un cambio anterior no lo vuelva a anular.
+        $this->record->configuraciones()
+            ->whereDate('vigencia_desde', '>', $vigenciaDesde->toDateString())
+            ->delete();
 
         $this->crearOActualizarConfiguracion($vigenciaDesde, $nuevoPrecio, $aplicaImpuesto, $porcentajeImpuesto);
     }

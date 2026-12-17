@@ -66,6 +66,20 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
   bool _descargandoPrev = false;
   bool _sincronizandoPrev = false;
 
+  /// Controla el scroll de la pagina para poder bajar al listado cuando se usa
+  /// el boton de creditos (el de la derecha de PAGAR), igual que hace el web.
+  final ScrollController _scroll = ScrollController();
+
+  /// Ancla del encabezado del listado ("LISTADO DE ABONOS / CREDITOS"), para
+  /// saber a que altura bajar cuando se abre el listado de creditos.
+  final GlobalKey _keyListado = GlobalKey();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -421,6 +435,11 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
       body: RefreshIndicator(
         onRefresh: _cargar,
         child: ListView(
+          controller: _scroll,
+          // Se anticipa la construccion del listado (que queda por debajo del
+          // panel de pago) para poder bajar hasta su encabezado al pulsar el
+          // boton de creditos.
+          cacheExtent: 1600,
           padding: const EdgeInsets.fromLTRB(8, 8, 8, 32),
           children: [
             _selectorCliente(context),
@@ -439,8 +458,9 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
               // Primer boton del panel (a la izquierda de PAGAR): abre el
               // mismo "Historial de Abonos" del credito que el web.
               onVerHistorial: () => _abrirHistorialCredito(_creditoSel),
-              // Tercer boton del panel: muestra el listado de creditos.
-              onVerCreditos: () => setState(() => _tab = 'creditos'),
+              // Tercer boton del panel: muestra el listado de creditos y baja
+              // hasta el, igual que hace el web al pulsar ese boton.
+              onVerCreditos: _abrirListadoCreditos,
             ),
             _botonFiltroFecha(context),
             _cabeceraListado(context),
@@ -580,9 +600,33 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
   // Cabecera del listado (toggle ABONOS / CREDITOS)
   // ---------------------------------------------------------------------------
 
+  /// Muestra el listado de creditos y baja hasta el, replicando el
+  /// comportamiento del web al pulsar el boton de creditos (a la derecha de
+  /// PAGAR): cambia la pestaña y hace scroll hasta el encabezado del listado.
+  void _abrirListadoCreditos() {
+    setState(() => _tab = 'creditos');
+    // El scroll se hace en el siguiente frame, cuando el listado ya tiene su
+    // posicion definitiva tras el cambio de pestaña.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _bajarAlListado());
+  }
+
+  /// Baja la pagina hasta el encabezado del listado (ABONOS / CREDITOS).
+  void _bajarAlListado() {
+    if (!mounted) return;
+    final contexto = _keyListado.currentContext;
+    if (contexto == null) return;
+    Scrollable.ensureVisible(
+      contexto,
+      duration: const Duration(milliseconds: 350),
+      curve: Curves.easeInOut,
+      alignment: 0.0,
+    );
+  }
+
   Widget _cabeceraListado(BuildContext context) {
     final c = AppColors.of(context);
     return Padding(
+      key: _keyListado,
       padding: const EdgeInsets.only(top: 10, bottom: 6),
       child: Row(
         children: [
