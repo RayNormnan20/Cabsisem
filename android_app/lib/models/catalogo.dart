@@ -123,22 +123,31 @@ class AbonoFlags {
     this.enableYapeFilter = true,
     this.enableDevolucionFilter = false,
     this.enableSegundoRecorridoFilter = false,
+    this.preguntarComprobanteEfectivo = true,
   });
 
   final bool enableYapeFilter;
   final bool enableDevolucionFilter;
   final bool enableSegundoRecorridoFilter;
 
+  /// Si al abonar en Efectivo se ofrece enviar el comprobante al cliente.
+  ///
+  /// Lo define el administrador en "Administrar la configuración general" del
+  /// panel web; la app solo lo refleja (no lo cambia).
+  final bool preguntarComprobanteEfectivo;
+
   factory AbonoFlags.fromJson(Map<dynamic, dynamic> json) => AbonoFlags(
         enableYapeFilter: json['enable_yape_filter'] != false,
         enableDevolucionFilter: json['enable_devolucion_filter'] == true,
         enableSegundoRecorridoFilter: json['enable_segundo_recorrido_filter'] == true,
+        preguntarComprobanteEfectivo: json['preguntar_comprobante_efectivo'] != false,
       );
 
   Map<String, dynamic> toJson() => {
         'enable_yape_filter': enableYapeFilter,
         'enable_devolucion_filter': enableDevolucionFilter,
         'enable_segundo_recorrido_filter': enableSegundoRecorridoFilter,
+        'preguntar_comprobante_efectivo': preguntarComprobanteEfectivo,
       };
 }
 

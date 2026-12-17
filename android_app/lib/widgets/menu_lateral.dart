@@ -147,25 +147,30 @@ class MenuLateral extends StatelessWidget {
                 onTap: () => _ir(context, const YapesScreen()),
               ),
             const SizedBox(height: 12),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: SwitchListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                title: Text(
-                  'Enviar comprobante',
-                  style: TextStyle(
-                      color: c.texto, fontSize: 13.5, fontWeight: FontWeight.w700),
+            // El interruptor "Enviar comprobante" NO se muestra a todos: solo a
+            // quienes administran la configuración general (permiso "Manage
+            // general settings"). El valor lo define el administrador en el
+            // panel web ("Administrar la configuración general"); aquí solo se
+            // refleja como indicador de solo lectura.
+            if (estado.puedeConfiguracionGeneral)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: SwitchListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    'Enviar comprobante',
+                    style: TextStyle(
+                        color: c.texto, fontSize: 13.5, fontWeight: FontWeight.w700),
+                  ),
+                  subtitle: Text(
+                    'Al abonar en Efectivo · se administra en el panel web',
+                    style: TextStyle(color: tenue, fontSize: 11.5),
+                  ),
+                  value: estado.preguntarComprobanteEfectivo,
+                  onChanged: null,
                 ),
-                subtitle: Text(
-                  'Al abonar en Efectivo',
-                  style: TextStyle(color: tenue, fontSize: 11.5),
-                ),
-                value: estado.preguntarComprobanteEfectivo,
-                onChanged: (valor) =>
-                    estado.setPreguntarComprobanteEfectivo(valor),
               ),
-            ),
             const SizedBox(height: 8),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),

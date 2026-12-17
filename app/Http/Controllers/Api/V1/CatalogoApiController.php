@@ -92,6 +92,11 @@ class CatalogoApiController extends Controller
                     'enable_yape_filter' => (bool) ($this->settings()->enable_yape_filter ?? true),
                     'enable_devolucion_filter' => (bool) ($this->settings()->enable_devolucion_filter ?? false),
                     'enable_segundo_recorrido_filter' => (bool) ($this->settings()->enable_segundo_recorrido_filter ?? false),
+
+                    // Se administra en "Administrar la configuracion general" del
+                    // web. Si esta activo, tras un abono en Efectivo se ofrece
+                    // enviar el comprobante al cliente. La app solo lo muestra.
+                    'preguntar_comprobante_efectivo' => (bool) ($this->settings()->preguntar_comprobante_efectivo ?? true),
                 ],
 
                 // Cuentas Yape con su monto y lo realmente yapeado. El movil

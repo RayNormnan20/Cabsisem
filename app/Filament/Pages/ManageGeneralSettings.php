@@ -114,6 +114,10 @@ class ManageGeneralSettings extends SettingsPage
                                         ->label('Mostrar columna Usuario Creador')
                                         ->helperText('Si está habilitado, se mostrará la columna "Creado por" en la tabla de créditos (solo para Administradores).'),
 
+                                    Toggle::make('preguntar_comprobante_efectivo')
+                                        ->label('Ofrecer enviar comprobante al abonar en Efectivo')
+                                        ->helperText('Si está habilitado, al registrar un abono en Efectivo (en el panel web y en la app móvil) se ofrecerá enviar el comprobante al cliente (imagen/PDF con cliente, fecha, hora y monto). En la app móvil esta opción solo se muestra, a modo de indicador, a los usuarios con permiso "Manage general settings".'),
+
                                     Select::make('site_language')
                                         ->label(__('Site language'))
                                         ->helperText(__('The language used by the platform.'))

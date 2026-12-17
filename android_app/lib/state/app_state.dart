@@ -78,7 +78,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   /// sin conexion (igual que los abonos). Sube para forzar UNA descarga
   /// completa que deje esas tablas con sus columnas de sincronizacion
   /// (`estado_sync`, `client_uuid`) bien llenas.
-  static const int _datosVersionActual = 7;
+  ///
+  /// v8: el interruptor "Enviar comprobante" deja de ser una preferencia local
+  /// y pasa a depender de la configuracion general del web (`abono_flags`
+  /// -> `preguntar_comprobante_efectivo`). Sube para forzar UNA descarga
+  /// completa que refresque el catalogo cacheado con el nuevo flag.
+  static const int _datosVersionActual = 8;
 
   bool iniciando = true;
   bool descargando = false;
@@ -150,6 +155,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   // Igual que los anteriores, pero para los "Comprobantes de Abonos" de cada
   // ruta (imagen/PDF enviado al cliente).
   final Set<int> _comprobantesAlDia = <int>{};
+
+  // Los catalogos (y con ellos los "abono_flags" de configuracion general, que
+  // el admin cambia en el web) se refrescan UNA vez por sesion: asi una opcion
+  // que se active/desactive en "Administrar la configuracion general" llega a
+  // TODOS los usuarios sin esperar a una descarga completa.
+  bool _catalogosAlDia = false;
 
   bool get autenticado => usuario != null;
   bool get enLinea => ConnectivityService.instancia.enLinea;
@@ -299,6 +310,20 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       return;
     }
 
+    // Catalogos (incluidos los "abono_flags"): se refrescan una vez por sesion
+    // para que los cambios de configuracion general hechos en el web lleguen a
+    // todos los usuarios sin necesidad de una descarga completa.
+    if (!_catalogosAlDia) {
+      try {
+        await _catalogos.descargar();
+        catalogo = _catalogos.local();
+        _catalogosAlDia = true;
+        _notificar();
+      } catch (_) {
+        // Si falla, se reintentara en el proximo intento de sincronizar.
+      }
+    }
+
     // La ruta ya esta en el telefono. La lista completa de clientes (seccion
     // Clientes) se baja una sola vez por ruta en la sesion: es pequena y asi
     // se asegura que aparezcan TODOS los clientes de la ruta, incluidos los que
@@ -366,6 +391,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _clientesAlDia.clear();
     _conceptosAlDia.clear();
     _comprobantesAlDia.clear();
+    _catalogosAlDia = false;
 
     usuario = sesion.usuario;
     rutas = sesion.rutas;
@@ -679,6 +705,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       intentar(critico: true, () async {
         await _catalogos.descargar();
         catalogo = _catalogos.local();
+        _catalogosAlDia = true;
       }),
       intentar(critico: true, () async {
         rutas = await _rutas.descargarRutas();
@@ -1065,6 +1092,16 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   /// `true` cuando el usuario puede ver y gestionar los comprobantes.
   bool get puedeVerComprobantes => usuario?.puede(permisoComprobantes) ?? false;
 
+  /// Permiso que abre "Administrar la configuración general" en el web.
+  ///
+  /// Controla quién ve, al menos a modo de indicador, la opción "Enviar
+  /// comprobante" del menú. El valor real se administra en el panel web.
+  static const String permisoConfiguracionGeneral = 'Manage general settings';
+
+  /// `true` cuando el usuario administra la configuración general.
+  bool get puedeConfiguracionGeneral =>
+      usuario?.puede(permisoConfiguracionGeneral) ?? false;
+
   /// Comprobantes de la ruta actual guardados en el telefono.
   Future<List<ComprobanteAbono>> comprobantesDeRuta() async {
     final actual = ruta;
@@ -1271,14 +1308,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// Si al registrar un abono en Efectivo se ofrece enviar el comprobante.
-  bool get preguntarComprobanteEfectivo => prefs.preguntarComprobanteEfectivo;
-
-  /// Activa/desactiva la oferta de enviar el comprobante tras un abono en
-  /// Efectivo. Se recuerda entre sesiones.
-  Future<void> setPreguntarComprobanteEfectivo(bool valor) async {
-    await prefs.setPreguntarComprobanteEfectivo(valor);
-    _notificar();
-  }
+  ///
+  /// El valor lo define el administrador en "Administrar la configuración
+  /// general" del web y llega con el catálogo (`abono_flags`). La app solo lo
+  /// refleja: no se cambia desde el celular.
+  bool get preguntarComprobanteEfectivo =>
+      catalogo.abonoFlags.preguntarComprobanteEfectivo;
 
   void _notificar() {
     if (_activo) notifyListeners();
