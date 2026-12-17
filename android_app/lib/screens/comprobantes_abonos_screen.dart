@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
+import '../core/services/compartir_service.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/formatters.dart';
 import '../models/comprobante_abono.dart';
@@ -180,6 +183,106 @@ class _ComprobantesAbonosScreenState extends State<ComprobantesAbonosScreen> {
     if (mounted) await _cargar();
   }
 
+  /// Abre el archivo del comprobante para verlo (permiso "Ver Comprobante
+  /// Abono"). Las imagenes se previsualizan dentro de la app; el PDF se abre
+  /// con la hoja de "compartir" del celular.
+  Future<void> _ver(ComprobanteAbono comprobante) async {
+    final ruta = comprobante.archivoLocal;
+    final tieneLocal =
+        ruta != null && ruta.isNotEmpty && File(ruta).existsSync();
+    final url = comprobante.archivoUrl;
+    final tieneUrl = url != null && url.isNotEmpty;
+
+    if (!tieneLocal && !tieneUrl) {
+      _aviso('El archivo del comprobante ya no está disponible.');
+      return;
+    }
+
+    if (comprobante.formato == ComprobanteAbono.formatoPdf) {
+      await _verPdf(comprobante, tieneLocal: tieneLocal);
+      return;
+    }
+
+    await showDialog<void>(
+      context: context,
+      builder: (_) => Dialog(
+        backgroundColor: Colors.black,
+        insetPadding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: tieneLocal
+                  ? Image.file(File(ruta), fit: BoxFit.contain)
+                  : Image.network(
+                      url!,
+                      fit: BoxFit.contain,
+                      loadingBuilder: (_, hijo, progreso) => progreso == null
+                          ? hijo
+                          : const Padding(
+                              padding: EdgeInsets.all(24),
+                              child: CircularProgressIndicator(),
+                            ),
+                      errorBuilder: (_, _, _) => const Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Text('No se pudo cargar la imagen.',
+                            style: TextStyle(color: Colors.white)),
+                      ),
+                    ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: TextButton(
+                onPressed: () => Navigator.pop(context),
+                child:
+                    const Text('Cerrar', style: TextStyle(color: Colors.white)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _verPdf(ComprobanteAbono comprobante,
+      {required bool tieneLocal}) async {
+    final abrir = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Comprobante en PDF'),
+        content: const Text(
+          'Este comprobante está en PDF. Puedes abrirlo con otra app del '
+          'celular.',
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cerrar')),
+          if (tieneLocal)
+            FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Abrir')),
+        ],
+      ),
+    );
+    if (abrir != true || !mounted) return;
+
+    try {
+      await CompartirService.compartirArchivo(
+        comprobante.archivoLocal!,
+        asunto: 'Comprobante de pago',
+        origen: CompartirService.origenDe(context),
+      );
+    } catch (_) {
+      if (mounted) _aviso('No se pudo abrir el archivo.');
+    }
+  }
+
+  void _aviso(String mensaje) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(mensaje)));
+  }
+
   // ---------------------------------------------------------------------------
   // Build
   // ---------------------------------------------------------------------------
@@ -323,9 +426,12 @@ class _ComprobantesAbonosScreenState extends State<ComprobantesAbonosScreen> {
   }
 
   Widget _tarjeta(AppColors c, ComprobanteAbono comprobante) {
+    final puedeVerArchivo = _puede('Ver Comprobante Abono');
     final puedeActualizar = _puede('Actualizar Comprobante Abono');
     final puedeEliminar = _puede('Eliminar Comprobante Abono');
     final puedeEnviar = _puede('Enviar Comprobante Abono');
+    final tieneArchivo = (comprobante.archivoLocal?.isNotEmpty ?? false) ||
+        (comprobante.archivoUrl?.isNotEmpty ?? false);
 
     final enviado = comprobante.enviado;
     final colorEstado = enviado ? const Color(0xFF16A34A) : c.rojo;
@@ -423,6 +529,12 @@ class _ComprobantesAbonosScreenState extends State<ComprobantesAbonosScreen> {
             spacing: 8,
             runSpacing: 8,
             children: [
+              if (puedeVerArchivo && tieneArchivo)
+                OutlinedButton.icon(
+                  onPressed: () => _ver(comprobante),
+                  icon: const Icon(Icons.visibility_outlined, size: 18),
+                  label: const Text('Ver'),
+                ),
               if (puedeEnviar)
                 OutlinedButton.icon(
                   onPressed: () => _reenviar(comprobante),

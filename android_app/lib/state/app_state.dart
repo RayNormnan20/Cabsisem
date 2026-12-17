@@ -1092,16 +1092,6 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   /// `true` cuando el usuario puede ver y gestionar los comprobantes.
   bool get puedeVerComprobantes => usuario?.puede(permisoComprobantes) ?? false;
 
-  /// Permiso que abre "Administrar la configuración general" en el web.
-  ///
-  /// Controla quién ve, al menos a modo de indicador, la opción "Enviar
-  /// comprobante" del menú. El valor real se administra en el panel web.
-  static const String permisoConfiguracionGeneral = 'Manage general settings';
-
-  /// `true` cuando el usuario administra la configuración general.
-  bool get puedeConfiguracionGeneral =>
-      usuario?.puede(permisoConfiguracionGeneral) ?? false;
-
   /// Comprobantes de la ruta actual guardados en el telefono.
   Future<List<ComprobanteAbono>> comprobantesDeRuta() async {
     final actual = ruta;

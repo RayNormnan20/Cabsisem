@@ -116,7 +116,7 @@ class ManageGeneralSettings extends SettingsPage
 
                                     Toggle::make('preguntar_comprobante_efectivo')
                                         ->label('Ofrecer enviar comprobante al abonar en Efectivo')
-                                        ->helperText('Si está habilitado, al registrar un abono en Efectivo (en el panel web y en la app móvil) se ofrecerá enviar el comprobante al cliente (imagen/PDF con cliente, fecha, hora y monto). En la app móvil esta opción solo se muestra, a modo de indicador, a los usuarios con permiso "Manage general settings".'),
+                                        ->helperText('Si está habilitado, al registrar un abono en Efectivo se ofrecerá enviar el comprobante al cliente (imagen/PDF con cliente, fecha, hora y monto), tanto en el panel web como en la app móvil. Aplica a todos los usuarios por igual; si se desactiva, no se ofrece a nadie. La vista "Comprobantes de Abonos" se muestra según los permisos del rol.'),
 
                                     Select::make('site_language')
                                         ->label(__('Site language'))
