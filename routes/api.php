@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\AbonoApiController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CatalogoApiController;
 use App\Http\Controllers\Api\V1\ClientesApiController;
+use App\Http\Controllers\Api\V1\ComprobanteAbonoApiController;
 use App\Http\Controllers\Api\V1\ConceptoAbonoApiController;
 use App\Http\Controllers\Api\V1\CreditoApiController;
 use App\Http\Controllers\Api\V1\DashboardApiController;
@@ -278,6 +279,12 @@ Route::prefix('v1')->group(function () {
         Route::post('/conceptos-abonos', [ConceptoAbonoApiController::class, 'store']);
         Route::put('/conceptos-abonos/{idConcepto}', [ConceptoAbonoApiController::class, 'update']);
         Route::delete('/conceptos-abonos/{idConcepto}', [ConceptoAbonoApiController::class, 'destroy']);
+
+        // Comprobantes de abonos enviados al cliente (imagen/PDF)
+        Route::get('/comprobantes-abonos', [ComprobanteAbonoApiController::class, 'index']);
+        Route::post('/comprobantes-abonos', [ComprobanteAbonoApiController::class, 'store']);
+        Route::put('/comprobantes-abonos/{idComprobante}', [ComprobanteAbonoApiController::class, 'update']);
+        Route::delete('/comprobantes-abonos/{idComprobante}', [ComprobanteAbonoApiController::class, 'destroy']);
 
         // Sincronizacion de la cola offline
         Route::post('/sync/push', [SyncController::class, 'push']);

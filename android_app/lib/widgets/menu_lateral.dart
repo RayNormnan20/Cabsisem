@@ -6,6 +6,7 @@ import '../state/app_scope.dart';
 import '../state/app_state.dart';
 import '../screens/abonos_page_screen.dart';
 import '../screens/clientes_screen.dart';
+import '../screens/comprobantes_abonos_screen.dart';
 import '../screens/conceptos_abonos_screen.dart';
 import '../screens/creditos_screen.dart';
 import '../screens/creditos_vencidos_screen.dart';
@@ -121,6 +122,14 @@ class MenuLateral extends StatelessWidget {
                 activo: activo == 'abonos',
                 onTap: () => _ir(context, const AbonosPageScreen()),
               ),
+            if (_puede(estado, 'Listar Comprobantes Abonos'))
+              _item(
+                c,
+                icono: Icons.share_outlined,
+                titulo: 'Comprobantes de Abonos',
+                activo: activo == 'comprobantes',
+                onTap: () => _ir(context, const ComprobantesAbonosScreen()),
+              ),
             if (_puede(estado, 'Ver Creditos Vencidos'))
               _item(
                 c,
@@ -137,7 +146,27 @@ class MenuLateral extends StatelessWidget {
                 activo: activo == 'yapes',
                 onTap: () => _ir(context, const YapesScreen()),
               ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: SwitchListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  'Enviar comprobante',
+                  style: TextStyle(
+                      color: c.texto, fontSize: 13.5, fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(
+                  'Al abonar en Efectivo',
+                  style: TextStyle(color: tenue, fontSize: 11.5),
+                ),
+                value: estado.preguntarComprobanteEfectivo,
+                onChanged: (valor) =>
+                    estado.setPreguntarComprobanteEfectivo(valor),
+              ),
+            ),
+            const SizedBox(height: 8),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: IconTheme(

@@ -29,6 +29,10 @@ class Preferences {
   static const String _kDatosVersion = 'datos_version';
   static const String _kModoOscuro = 'modo_oscuro';
 
+  /// Si esta activo (true), al registrar un abono en EFECTIVO se ofrece enviar
+  /// el comprobante al cliente. Si esta en false no se muestra nada.
+  static const String _kPreguntarComprobante = 'preguntar_comprobante_efectivo';
+
   // Control del bloqueo de sesion (global: pertenece a la sesion activa).
   static const String _kDiaLogin = 'dia_login';
   static const String _kLoginUsado = 'login_usado';
@@ -182,6 +186,13 @@ class Preferences {
   /// sesiones.
   bool get modoOscuro => _prefs.getBool(_kModoOscuro) ?? false;
   Future<void> setModoOscuro(bool valor) => _prefs.setBool(_kModoOscuro, valor);
+
+  /// Si al registrar un abono en Efectivo se ofrece enviar el comprobante.
+  /// Activado por defecto.
+  bool get preguntarComprobanteEfectivo =>
+      _prefs.getBool(_kPreguntarComprobante) ?? true;
+  Future<void> setPreguntarComprobanteEfectivo(bool valor) =>
+      _prefs.setBool(_kPreguntarComprobante, valor);
 
   // --- Control del bloqueo de sesion -----------------------------------------
 

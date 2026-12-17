@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Api\V1\Concerns\ProcesaOperacionesAbono;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\AbonoResource;
+use App\Http\Resources\Api\V1\ComprobanteAbonoResource;
 use App\Http\Resources\Api\V1\ConceptoAbonoResource;
 use App\Http\Resources\Api\V1\CreditoResource;
 use App\Models\Abonos;
+use App\Models\ComprobanteAbono;
 use App\Models\ConceptoAbono;
 use App\Models\Creditos;
 use App\Models\LogActividad;
@@ -66,6 +68,9 @@ class SyncController extends Controller
         'credito_bajo_cuenta',
         'concepto_actualizar',
         'concepto_eliminar',
+        'comprobante_crear',
+        'comprobante_actualizar',
+        'comprobante_eliminar',
     ];
 
     /**
@@ -197,6 +202,29 @@ class SyncController extends Controller
                 ->values();
         }
 
+        // Comprobantes de abonos enviados al cliente (imagen/PDF). Son pocos
+        // (solo los abonos en efectivo que el cobrador decidio enviar), asi que
+        // viajan en la primera pagina. `comprobantes_vigentes` permite borrar
+        // los que ya no existen (por ejemplo, eliminados desde el web).
+        $comprobantes = [];
+        $comprobantesVigentes = null;
+        if ($pagina === 1) {
+            $comprobantes = ComprobanteAbono::query()
+                ->when($since, fn ($query) => $query->where('updated_at', '>', $since))
+                ->when($idRuta, fn ($query) => $query->where('id_ruta', $idRuta))
+                ->with('usuario')
+                ->orderBy('id_comprobante_abono')
+                ->get();
+
+            if ($idRuta) {
+                $comprobantesVigentes = ComprobanteAbono::query()
+                    ->where('id_ruta', $idRuta)
+                    ->pluck('id_comprobante_abono')
+                    ->map(fn ($id) => (int) $id)
+                    ->values();
+            }
+        }
+
         return response()->json([
             'status' => 'success',
             'server_time' => now()->toIso8601String(),
@@ -208,6 +236,8 @@ class SyncController extends Controller
             'abonos_vigentes' => $abonosVigentes,
             'creditos' => CreditoResource::collection($creditos),
             'creditos_vigentes' => $creditosVigentes,
+            'comprobantes' => ComprobanteAbonoResource::collection($comprobantes),
+            'comprobantes_vigentes' => $comprobantesVigentes,
         ]);
     }
 
@@ -336,6 +366,28 @@ class SyncController extends Controller
                     fn () => (new ConceptoAbonoApiController())->destroy(
                         $this->peticion($user, $datos),
                         (int) ($datos['id_concepto_abono'] ?? 0)
+                    )
+                );
+
+            // ---- Comprobantes de abonos (imagen/PDF enviados al cliente) ----
+            case 'comprobante_crear':
+                return $this->respuestaDe(
+                    fn () => (new ComprobanteAbonoApiController())->store($this->peticion($user, $datos))
+                );
+
+            case 'comprobante_actualizar':
+                return $this->respuestaDe(
+                    fn () => (new ComprobanteAbonoApiController())->update(
+                        $this->peticion($user, $datos),
+                        (int) ($datos['id_comprobante_abono'] ?? 0)
+                    )
+                );
+
+            case 'comprobante_eliminar':
+                return $this->respuestaDe(
+                    fn () => (new ComprobanteAbonoApiController())->destroy(
+                        $this->peticion($user, $datos),
+                        (int) ($datos['id_comprobante_abono'] ?? 0)
                     )
                 );
         }

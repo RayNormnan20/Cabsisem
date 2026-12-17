@@ -37,6 +37,12 @@ class OutboxItem {
   static const String conceptoActualizar = 'concepto_actualizar';
   static const String conceptoEliminar = 'concepto_eliminar';
 
+  /// Comprobantes de abonos: alta, edicion (marcar enviado/no enviado) y baja
+  /// sin conexion.
+  static const String comprobanteCrear = 'comprobante_crear';
+  static const String comprobanteActualizar = 'comprobante_actualizar';
+  static const String comprobanteEliminar = 'comprobante_eliminar';
+
   final int? id;
   final String clave;
   final String tipo;

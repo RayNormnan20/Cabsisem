@@ -8,7 +8,7 @@ class AppConfig {
   static const String appName = 'Cabsisem';
 
   /// Version visible de la app (se muestra en el menu lateral).
-  static const String appVersion = '1.0.16';
+  static const String appVersion = '1.0.17';
 
   /// URL base de la API v1. La app trabaja solo contra produccion.
   static const String defaultBaseUrl = 'https://kassisem.tech/api/v1';
@@ -75,6 +75,10 @@ class Endpoints {
   /// Conceptos de abonos sin cliente ni credito (conceptos de caja).
   static const String conceptosAbonos = '/conceptos-abonos';
   static String conceptoAbono(int idConcepto) => '/conceptos-abonos/$idConcepto';
+
+  /// Comprobantes de abonos (imagen/PDF enviado al cliente por WhatsApp).
+  static const String comprobantesAbonos = '/comprobantes-abonos';
+  static String comprobanteAbono(int idComprobante) => '/comprobantes-abonos/$idComprobante';
 
   static const String syncPush = '/sync/push';
   static const String syncPull = '/sync/pull';

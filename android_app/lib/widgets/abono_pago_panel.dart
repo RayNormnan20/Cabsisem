@@ -12,6 +12,7 @@ import '../models/cliente.dart';
 import '../models/credito.dart';
 import '../repositories/abono_repository.dart';
 import '../state/app_scope.dart';
+import 'comprobante_flujo.dart';
 
 /// Colores tomados del CSS de la vista responsive del web
 /// (`create-abonos-responsive.blade.php`).
@@ -657,12 +658,40 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
 
     try {
       final original = widget.abono;
+      Abono? guardado;
       if (original == null) {
-        await estado.crearAbono(datos);
+        guardado = await estado.crearAbono(datos);
       } else {
         await estado.actualizarAbono(original, datos);
       }
       if (!mounted) return;
+
+      // Abono en EFECTIVO: se ofrece enviar el comprobante al cliente (imagen
+      // o PDF con cliente, fecha, hora y monto) por WhatsApp. Solo si la opcion
+      // esta activa. Se hace ANTES del aviso de guardado porque ese aviso puede
+      // cerrar la pantalla (y con ella el contexto de los dialogos).
+      if (original == null &&
+          _tipoConcepto == 'Efectivo' &&
+          estado.preguntarComprobanteEfectivo) {
+        final cliente = await estado.clientePorId(widget.credito.idCliente);
+        if (!mounted) return;
+        await ofrecerEnviarComprobante(
+          context,
+          estado: estado,
+          idRuta: widget.credito.idRuta,
+          monto: monto,
+          clienteNombre:
+              widget.credito.clienteNombre ?? cliente?.etiqueta ?? '—',
+          clienteCelular: cliente?.celular,
+          idAbono: guardado?.idAbono,
+          abonoClientUuid: guardado?.clientUuid,
+          idCliente: widget.credito.idCliente,
+          fecha: datos.fechaPago,
+          referencia: datos.referencia,
+        );
+        if (!mounted) return;
+      }
+
       widget.onGuardado?.call();
       messenger.showSnackBar(
         SnackBar(content: Text(_esEdicion ? 'Abono actualizado.' : 'Abono registrado.')),

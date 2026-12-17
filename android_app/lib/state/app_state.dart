@@ -15,6 +15,7 @@ import '../core/storage/token_store.dart';
 import '../models/abono.dart';
 import '../models/catalogo.dart';
 import '../models/cliente.dart';
+import '../models/comprobante_abono.dart';
 import '../models/concepto_caja.dart';
 import '../models/credito.dart';
 import '../models/credito_vencido.dart';
@@ -26,6 +27,7 @@ import '../repositories/abono_repository.dart';
 import '../repositories/auth_repository.dart';
 import '../repositories/catalogo_repository.dart';
 import '../repositories/cliente_repository.dart';
+import '../repositories/comprobante_abono_repository.dart';
 import '../repositories/concepto_caja_repository.dart';
 import '../repositories/credito_repository.dart';
 import '../repositories/dashboard_repository.dart';
@@ -44,6 +46,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   late ClienteRepository _clientesRepo;
   late CreditoRepository _creditosRepo;
   late ConceptoCajaRepository _conceptosCaja;
+  late ComprobanteAbonoRepository _comprobantes;
   late CatalogoRepository _catalogos;
   late DashboardRepository _dashboard;
   late SyncService _sync;
@@ -144,6 +147,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   // caja) de cada ruta.
   final Set<int> _conceptosAlDia = <int>{};
 
+  // Igual que los anteriores, pero para los "Comprobantes de Abonos" de cada
+  // ruta (imagen/PDF enviado al cliente).
+  final Set<int> _comprobantesAlDia = <int>{};
+
   bool get autenticado => usuario != null;
   bool get enLinea => ConnectivityService.instancia.enLinea;
 
@@ -170,6 +177,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _clientesRepo = ClienteRepository();
     _creditosRepo = CreditoRepository(api);
     _conceptosCaja = ConceptoCajaRepository(api);
+    _comprobantes = ComprobanteAbonoRepository(api);
     _catalogos = CatalogoRepository(api, prefs);
     _dashboard = DashboardRepository(api);
     _sync = SyncService(
@@ -178,6 +186,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       clientes: _clientesRepo,
       creditos: _creditosRepo,
       conceptos: _conceptosCaja,
+      comprobantes: _comprobantes,
       rutas: _rutas,
       prefs: prefs,
     );
@@ -328,6 +337,17 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       }
     }
 
+    // "Comprobantes de Abonos" de la ruta: se bajan una vez por ruta en la
+    // sesion, como los conceptos de caja.
+    if (_comprobantesAlDia.add(idRuta)) {
+      try {
+        await _comprobantes.descargarDeRuta(idRuta);
+        _notificar();
+      } catch (_) {
+        _comprobantesAlDia.remove(idRuta);
+      }
+    }
+
     await sincronizar(silencioso: true);
   }
 
@@ -345,6 +365,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     await AppDatabase.abrirPara(sesion.usuario.id);
     _clientesAlDia.clear();
     _conceptosAlDia.clear();
+    _comprobantesAlDia.clear();
 
     usuario = sesion.usuario;
     rutas = sesion.rutas;
@@ -675,6 +696,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       intentar(() async {
         await _conceptosCaja.descargarDeRuta(actual.idRuta);
         _conceptosAlDia.add(actual.idRuta);
+      }),
+      intentar(() async {
+        await _comprobantes.descargarDeRuta(actual.idRuta);
+        _comprobantesAlDia.add(actual.idRuta);
       }),
     ]);
 
@@ -1030,6 +1055,86 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     unawaited(sincronizar());
   }
 
+  // ---------------------------------------------------------------------------
+  // Comprobantes de abonos (imagen/PDF enviado al cliente por WhatsApp)
+  // ---------------------------------------------------------------------------
+
+  /// Permiso para ver la vista "Comprobantes de Abonos".
+  static const String permisoComprobantes = 'Listar Comprobantes Abonos';
+
+  /// `true` cuando el usuario puede ver y gestionar los comprobantes.
+  bool get puedeVerComprobantes => usuario?.puede(permisoComprobantes) ?? false;
+
+  /// Comprobantes de la ruta actual guardados en el telefono.
+  Future<List<ComprobanteAbono>> comprobantesDeRuta() async {
+    final actual = ruta;
+    if (actual == null) return const [];
+    return _comprobantes.listarLocal(actual.idRuta);
+  }
+
+  /// Vuelve a pedir al servidor los comprobantes de la ruta actual.
+  Future<void> recargarComprobantes() async {
+    final actual = ruta;
+    if (actual == null) return;
+    await _comprobantes.descargarDeRuta(actual.idRuta);
+    _comprobantesAlDia.add(actual.idRuta);
+    _notificar();
+  }
+
+  /// Registra un comprobante de abono recien generado en el telefono.
+  Future<ComprobanteAbono> registrarComprobante(DatosComprobante datos) async {
+    final actual = ruta;
+    if (actual == null) {
+      throw ApiException('Selecciona una ruta antes de registrar un comprobante.');
+    }
+    final comprobante = await _comprobantes.crear(
+      datos: datos,
+      idUsuario: usuario?.id,
+      usuarioNombre: usuario?.nombreVisible,
+    );
+    pendientes = await _abonos.contarPendientes();
+    _notificar();
+    unawaited(sincronizar());
+    return comprobante;
+  }
+
+  /// Guarda los cambios de un comprobante (marca enviado/no enviado, notas) y
+  /// los deja en cola para sincronizar.
+  Future<ComprobanteAbono> actualizarComprobante(
+    ComprobanteAbono comprobante,
+  ) async {
+    final actualizado = await _comprobantes.actualizar(comprobante);
+    pendientes = await _abonos.contarPendientes();
+    _notificar();
+    unawaited(sincronizar());
+    return actualizado;
+  }
+
+  /// Elimina un comprobante.
+  Future<void> eliminarComprobante(ComprobanteAbono comprobante) async {
+    await _comprobantes.eliminar(comprobante);
+    pendientes = await _abonos.contarPendientes();
+    _notificar();
+    unawaited(sincronizar());
+  }
+
+  /// Marca (o desmarca) un comprobante como enviado al cliente.
+  Future<ComprobanteAbono> marcarComprobanteEnviado(
+    ComprobanteAbono comprobante, {
+    required bool enviado,
+    String? canal,
+  }) {
+    return actualizarComprobante(
+      comprobante.copyWith(
+        enviado: enviado,
+        fechaEnvio: enviado
+            ? (comprobante.fechaEnvio ?? DateTime.now().toIso8601String())
+            : null,
+        canal: enviado ? (canal ?? comprobante.canal ?? 'whatsapp') : null,
+      ),
+    );
+  }
+
   /// Estado del crédito activo (saldo y atrasadas) de cada cliente de la ruta.
   Future<Map<int, CreditoActivoCliente>> creditosActivosPorCliente() async {
     final actual = ruta;
@@ -1163,6 +1268,16 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     modoOscuro = valor;
     _notificar();
     await prefs.setModoOscuro(valor);
+  }
+
+  /// Si al registrar un abono en Efectivo se ofrece enviar el comprobante.
+  bool get preguntarComprobanteEfectivo => prefs.preguntarComprobanteEfectivo;
+
+  /// Activa/desactiva la oferta de enviar el comprobante tras un abono en
+  /// Efectivo. Se recuerda entre sesiones.
+  Future<void> setPreguntarComprobanteEfectivo(bool valor) async {
+    await prefs.setPreguntarComprobanteEfectivo(valor);
+    _notificar();
   }
 
   void _notificar() {

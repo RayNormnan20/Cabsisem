@@ -14,7 +14,7 @@ import 'package:sqflite/sqflite.dart';
 class AppDatabase {
   AppDatabase._();
 
-  static const int _version = 14;
+  static const int _version = 15;
 
   /// Bases abiertas por usuario activo (se reutilizan entre cambios).
   static final Map<int, Database> _bases = {};
@@ -200,6 +200,43 @@ class AppDatabase {
         "ALTER TABLE conceptos_caja ADD COLUMN estado_sync TEXT NOT NULL DEFAULT 'sincronizado'",
       );
     }
+
+    // v15: "Comprobantes de Abonos". Cada vez que se registra un abono en
+    // Efectivo se puede generar un comprobante (imagen o PDF) y compartirlo por
+    // WhatsApp. Aqui se guarda ese comprobante (con su archivo local) y si se
+    // llego a enviar o no, para poder subirlo y listarlo despues desde el web.
+    if (anterior < 15) {
+      await db.execute('''
+        CREATE TABLE comprobantes_abono (
+          client_uuid TEXT PRIMARY KEY,
+          id_comprobante_abono INTEGER,
+          id_abono INTEGER,
+          abono_client_uuid TEXT,
+          id_cliente INTEGER,
+          id_ruta INTEGER,
+          id_usuario INTEGER,
+          usuario_nombre TEXT,
+          cliente_nombre TEXT,
+          cliente_celular TEXT,
+          monto REAL NOT NULL DEFAULT 0,
+          fecha_abono TEXT,
+          formato TEXT NOT NULL DEFAULT 'imagen',
+          archivo_local TEXT,
+          archivo_url TEXT,
+          enviado INTEGER NOT NULL DEFAULT 0,
+          fecha_envio TEXT,
+          canal TEXT,
+          observaciones TEXT,
+          estado_sync TEXT NOT NULL DEFAULT 'sincronizado',
+          error_sync TEXT,
+          created_at TEXT,
+          updated_at TEXT
+        )
+      ''');
+      await db.execute('CREATE INDEX idx_comprobantes_ruta ON comprobantes_abono (id_ruta)');
+      await db.execute('CREATE INDEX idx_comprobantes_abono ON comprobantes_abono (id_abono)');
+      await db.execute('CREATE INDEX idx_comprobantes_estado ON comprobantes_abono (estado_sync)');
+    }
   }
 
   static Future<void> _crearEsquema(Database db, int version) async {
@@ -333,6 +370,37 @@ class AppDatabase {
       )
     ''');
 
+    // "Comprobantes de Abonos": comprobante (imagen/PDF) generado al registrar
+    // un abono en Efectivo y enviado al cliente por WhatsApp. Guarda el archivo
+    // local y si se envio o no, para poder subirlo al servidor.
+    await db.execute('''
+      CREATE TABLE comprobantes_abono (
+        client_uuid TEXT PRIMARY KEY,
+        id_comprobante_abono INTEGER,
+        id_abono INTEGER,
+        abono_client_uuid TEXT,
+        id_cliente INTEGER,
+        id_ruta INTEGER,
+        id_usuario INTEGER,
+        usuario_nombre TEXT,
+        cliente_nombre TEXT,
+        cliente_celular TEXT,
+        monto REAL NOT NULL DEFAULT 0,
+        fecha_abono TEXT,
+        formato TEXT NOT NULL DEFAULT 'imagen',
+        archivo_local TEXT,
+        archivo_url TEXT,
+        enviado INTEGER NOT NULL DEFAULT 0,
+        fecha_envio TEXT,
+        canal TEXT,
+        observaciones TEXT,
+        estado_sync TEXT NOT NULL DEFAULT 'sincronizado',
+        error_sync TEXT,
+        created_at TEXT,
+        updated_at TEXT
+      )
+    ''');
+
     // Cola de operaciones pendientes de enviar al servidor.
     await db.execute('''
       CREATE TABLE outbox (
@@ -364,6 +432,9 @@ class AppDatabase {
     await db.execute('CREATE INDEX idx_creditos_uuid ON creditos (client_uuid)');
     await db.execute('CREATE INDEX idx_yapes_ruta ON yape_clientes (id_ruta)');
     await db.execute('CREATE INDEX idx_conceptos_caja_ruta ON conceptos_caja (id_ruta)');
+    await db.execute('CREATE INDEX idx_comprobantes_ruta ON comprobantes_abono (id_ruta)');
+    await db.execute('CREATE INDEX idx_comprobantes_abono ON comprobantes_abono (id_abono)');
+    await db.execute('CREATE INDEX idx_comprobantes_estado ON comprobantes_abono (estado_sync)');
     await db.execute('CREATE INDEX idx_outbox_clave ON outbox (clave)');
   }
 }

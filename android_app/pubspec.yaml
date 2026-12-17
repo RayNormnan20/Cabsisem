@@ -2,7 +2,7 @@ name: cabsisem_mobile
 description: "App movil de cobranzas Cabsisem (creditos y abonos) con trabajo offline."
 publish_to: 'none'
 
-version: 1.0.15+16
+version: 1.0.17+18
 
 environment:
   sdk: ^3.14.3
@@ -33,6 +33,10 @@ dependencies:
   uuid: ^4.5.1
   intl: ^0.19.0
   image_picker: ^1.1.2
+
+  # Comprobantes de abono: generar PDF y compartir por WhatsApp
+  pdf: ^3.11.1
+  share_plus: ^10.1.1
 
 dev_dependencies:
   flutter_test:

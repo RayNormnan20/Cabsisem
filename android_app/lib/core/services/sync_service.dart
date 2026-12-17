@@ -2,9 +2,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../../models/abono.dart';
+import '../../models/comprobante_abono.dart';
 import '../../models/outbox_item.dart';
 import '../../repositories/abono_repository.dart';
 import '../../repositories/cliente_repository.dart';
+import '../../repositories/comprobante_abono_repository.dart';
 import '../../repositories/concepto_caja_repository.dart';
 import '../../repositories/credito_repository.dart';
 import '../../repositories/ruta_repository.dart';
@@ -39,6 +41,7 @@ class SyncService {
     required ClienteRepository clientes,
     required CreditoRepository creditos,
     required ConceptoCajaRepository conceptos,
+    required ComprobanteAbonoRepository comprobantes,
     required RutaRepository rutas,
     required Preferences prefs,
   })  : _api = api,
@@ -46,6 +49,7 @@ class SyncService {
         _clientes = clientes,
         _creditos = creditos,
         _conceptos = conceptos,
+        _comprobantes = comprobantes,
         _rutas = rutas,
         _prefs = prefs;
 
@@ -54,6 +58,7 @@ class SyncService {
   final ClienteRepository _clientes;
   final CreditoRepository _creditos;
   final ConceptoCajaRepository _conceptos;
+  final ComprobanteAbonoRepository _comprobantes;
   final RutaRepository _rutas;
   final Preferences _prefs;
 
@@ -186,6 +191,18 @@ class SyncService {
         await _conceptos.eliminarTrasSync(item.clave);
         return;
 
+      // ---- Comprobantes de abonos ----
+      case OutboxItem.comprobanteCrear:
+      case OutboxItem.comprobanteActualizar:
+        if (data is Map) {
+          await _comprobantes.guardarConfirmado(item.clave, data);
+        }
+        return;
+
+      case OutboxItem.comprobanteEliminar:
+        await _comprobantes.eliminarTrasSync(item.clave);
+        return;
+
       // ---- Abonos ----
       case OutboxItem.eliminar:
         await _abonos.eliminarTrasSync(item.clave);
@@ -223,6 +240,11 @@ class SyncService {
       case OutboxItem.conceptoEliminar:
         await _conceptos.marcarError(item.clave, mensaje);
         return;
+      case OutboxItem.comprobanteCrear:
+      case OutboxItem.comprobanteActualizar:
+      case OutboxItem.comprobanteEliminar:
+        await _comprobantes.marcarError(item.clave, mensaje);
+        return;
     }
     await _abonos.marcarError(item.clave, mensaje);
   }
@@ -232,6 +254,20 @@ class SyncService {
   Future<Map<String, dynamic>> _datosParaEnviar(OutboxItem item) async {
     final datos = Map<String, dynamic>.from(item.datos);
     if (item.tipo == OutboxItem.eliminar) return datos;
+
+    // El comprobante de abono (imagen PNG o PDF) viaja como `archivo_base64`.
+    if (item.tipo == OutboxItem.comprobanteCrear ||
+        item.tipo == OutboxItem.comprobanteActualizar) {
+      final rutaArchivo = datos.remove('archivo_local_path') as String?;
+      if (rutaArchivo != null && rutaArchivo.isNotEmpty) {
+        final esPdf = (datos['formato'] ?? 'imagen') == 'pdf';
+        final base64 = await _leerBase64(
+          rutaArchivo,
+          mime: esPdf ? 'application/pdf' : 'image/png',
+        );
+        if (base64 != null) datos['archivo_base64'] = base64;
+      }
+    }
 
     final conceptos = datos['conceptos'];
     if (conceptos is List) {
@@ -253,12 +289,12 @@ class SyncService {
     return datos;
   }
 
-  Future<String?> _leerBase64(String ruta) async {
+  Future<String?> _leerBase64(String ruta, {String mime = 'image/jpeg'}) async {
     try {
       final archivo = File(ruta);
       if (!await archivo.exists()) return null;
       final bytes = await archivo.readAsBytes();
-      return 'data:image/jpeg;base64,${base64Encode(bytes)}';
+      return 'data:$mime;base64,${base64Encode(bytes)}';
     } catch (_) {
       return null;
     }
@@ -291,6 +327,8 @@ class SyncService {
     // Igual que los abonos: ids de creditos que SI existen en la ruta, para
     // borrar los eliminados desde el web.
     List<int>? idsCreditosVigentes;
+    // Los comprobantes de abonos viajan completos en la primera pagina.
+    List<ComprobanteAbono>? comprobantesDescargados;
 
     do {
       final respuesta = await _api.get(
@@ -323,6 +361,24 @@ class SyncService {
             .whereType<num>()
             .map((valor) => valor.toInt())
             .toList();
+      }
+
+      // Los comprobantes solo vienen en la primera pagina: se guardan una vez.
+      if (comprobantesDescargados == null) {
+        final comprobantes = mapa['comprobantes'];
+        if (comprobantes is List) {
+          comprobantesDescargados = comprobantes
+              .whereType<Map>()
+              .map((item) {
+                try {
+                  return ComprobanteAbono.fromJson(item);
+                } catch (_) {
+                  return null;
+                }
+              })
+              .whereType<ComprobanteAbono>()
+              .toList();
+        }
       }
 
       final afectados = await _rutas.guardarDesdePull(creditos);
@@ -364,6 +420,12 @@ class SyncService {
 
     if (serverTime != null && serverTime.isNotEmpty) {
       await _prefs.setUltimoPullDeRuta(idRuta, serverTime);
+    }
+
+    // Se reemplazan los comprobantes ya sincronizados por los del servidor
+    // (conservando los que tienen cambios pendientes en el telefono).
+    if (comprobantesDescargados != null) {
+      await _comprobantes.reemplazarDeRuta(idRuta, comprobantesDescargados);
     }
 
     return nuevos + creditosBorrados;
