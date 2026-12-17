@@ -51,14 +51,41 @@ class _LoginScreenState extends State<LoginScreen> {
   String _error = '';
   bool _ocupado = false;
 
+  /// Intentos fallidos seguidos de contraseña. Al tercero se vuelve a pedir
+  /// celular + contraseña (login completo), igual que el bloqueo de la web.
+  int _intentos = 0;
+
+  /// `true` cuando se exige celular + contraseña. Empieza con lo que pide la
+  /// app (cierre diario) y pasa a `true` al tercer fallo seguido.
+  bool _pideLoginCompleto = false;
+
   @override
   void initState() {
     super.initState();
+    _pideLoginCompleto = widget.pideLogin;
     // Bloqueo por inactividad: se pide solo la contraseña, arrancando ya en el
     // paso 2 (el numero del usuario ya se conoce).
     if (widget.desbloqueo && !widget.pideLogin) {
       _paso = 2;
       _etiqueta = 'Clave';
+    }
+  }
+
+  /// Cuenta un intento fallido de contraseña. Al tercero se borra lo escrito y
+  /// se vuelve al paso 1 para pedir de nuevo celular + contraseña.
+  void _registrarFallo() {
+    _intentos++;
+    _clave = '';
+    if (_intentos >= 3) {
+      _intentos = 0;
+      _pideLoginCompleto = true;
+      _paso = 1;
+      _valor = '';
+      _login = '';
+      _etiqueta = '';
+      _error = 'Demasiados intentos. Ingresa tu número y tu contraseña.';
+    } else {
+      _error = 'Contraseña incorrecta. Inténtalo de nuevo.';
     }
   }
 
@@ -182,8 +209,25 @@ class _LoginScreenState extends State<LoginScreen> {
         }
       } on ApiException catch (e) {
         if (!mounted) return;
+        // Sin conexion: si el equipo ya tiene guardado este usuario se avanza
+        // al paso de la clave para poder entrar SIN señal (la clave se valida
+        // contra la copia local cifrada). Si no hay nada guardado, se avisa.
+        if (e.esDeRed && await estado.esLoginGuardado(valor)) {
+          if (!mounted) return;
+          setState(() {
+            _login = valor;
+            _valor = '';
+            _clave = '';
+            _paso = 2;
+            _etiqueta = 'Clave';
+            _ocupado = false;
+          });
+          return;
+        }
         setState(() {
-          _error = e.message;
+          _error = e.esDeRed
+              ? 'Sin conexión. La primera vez necesitas internet para iniciar sesión.'
+              : e.message;
           _ocupado = false;
         });
       } catch (_) {
@@ -220,14 +264,13 @@ class _LoginScreenState extends State<LoginScreen> {
       try {
         final ok = await estado.desbloquear(
           password: _clave,
-          login: widget.pideLogin ? _login : null,
-          requiereLoginCompleto: widget.pideLogin,
+          login: _pideLoginCompleto ? _login : null,
+          requiereLoginCompleto: _pideLoginCompleto,
         );
         if (!mounted) return;
         if (!ok) {
           setState(() {
-            _error = 'Contraseña incorrecta. Inténtalo de nuevo.';
-            _clave = '';
+            _registrarFallo();
             _ocupado = false;
           });
         }
@@ -235,10 +278,11 @@ class _LoginScreenState extends State<LoginScreen> {
       } on ApiException catch (e) {
         if (!mounted) return;
         setState(() {
-          _error = e.errores['password']?.first ??
-              e.errores['login']?.first ??
-              e.message;
-          _clave = '';
+          if (e.esDeRed) {
+            _error = e.message;
+          } else {
+            _registrarFallo();
+          }
           _ocupado = false;
         });
       } catch (_) {
@@ -256,17 +300,40 @@ class _LoginScreenState extends State<LoginScreen> {
       // Si entra, la app cambia de pantalla sola.
     } on ApiException catch (e) {
       if (!mounted) return;
+      // Sin conexion: se intenta entrar reutilizando la sesion guardada en el
+      // equipo (usuario, clave contra la copia cifrada). Asi se puede trabajar
+      // sin señal despues de haber iniciado sesion una vez con internet.
+      if (e.esDeRed) {
+        if (await estado.entrarSinConexion(login: _login, password: _clave)) {
+          return; // ya autenticado: la app cambia de pantalla sola
+        }
+        if (!mounted) return;
+        // Si el equipo ya tiene guardado este usuario, la copia local confirma
+        // que la clave es incorrecta, asi que CUENTA como intento fallido
+        // (igual que en linea). Si no hay nada guardado, no se puede validar
+        // sin conexion y solo se avisa.
+        final guardado = await estado.esLoginGuardado(_login);
+        if (!mounted) return;
+        setState(() {
+          if (guardado) {
+            _registrarFallo();
+          } else {
+            _error = 'Sin conexión. Conéctate a internet para iniciar sesión la primera vez.';
+            _clave = '';
+          }
+          _ocupado = false;
+        });
+        return;
+      }
+      if (!mounted) return;
       setState(() {
-        _error = e.errores['password']?.first ??
-            e.errores['login']?.first ??
-            e.message;
-        _clave = '';
+        _registrarFallo();
         _ocupado = false;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _error = 'No se pudo iniciar sesión. Revisa la URL del servidor.';
+        _error = 'No se pudo iniciar sesión. Inténtalo de nuevo.';
         _ocupado = false;
       });
     }

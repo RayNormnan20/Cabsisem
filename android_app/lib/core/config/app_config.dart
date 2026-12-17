@@ -8,10 +8,19 @@ class AppConfig {
   static const String appName = 'Cabsisem';
 
   /// Version visible de la app (se muestra en el menu lateral).
-  static const String appVersion = '1.0.7';
+  static const String appVersion = '1.0.14';
 
   /// URL base de la API v1. La app trabaja solo contra produccion.
   static const String defaultBaseUrl = 'https://kassisem.tech/api/v1';
+
+  /// Pusher: mismo servicio que usa el panel web para el tiempo real.
+  ///
+  /// La app se suscribe a los mismos canales publicos que el web
+  /// (`ruta.{id}`) y, cuando llega un evento (abono/credito/cliente nuevo),
+  /// hace una sincronizacion al instante. La clave es publica: viaja en los
+  /// clientes web/app; el SECRETO nunca se pone aqui.
+  static const String pusherKey = '1d36bbd8649e937c02da';
+  static const String pusherCluster = 'us2';
 
   static const Duration timeout = Duration(seconds: 20);
   static const Duration timeoutSubida = Duration(seconds: 60);

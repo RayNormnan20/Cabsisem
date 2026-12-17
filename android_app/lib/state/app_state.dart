@@ -7,6 +7,7 @@ import '../core/config/app_config.dart';
 import '../core/db/app_database.dart';
 import '../core/network/api_client.dart';
 import '../core/network/api_exception.dart';
+import '../core/realtime/realtime_service.dart';
 import '../core/services/connectivity_service.dart';
 import '../core/services/sync_service.dart';
 import '../core/storage/preferences.dart';
@@ -95,6 +96,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   /// frente (para medir bien el tiempo de salida y detectar el cambio de dia).
   static const Duration _intervaloLatido = Duration(seconds: 15);
 
+  /// Respaldo de la sincronizacion automatica: solo actua cuando el canal en
+  /// vivo (Pusher) no esta conectado. Con el socket arriba, lo que se registra
+  /// en el web llega al instante y este sondeo no corre.
+  static const Duration _intervaloAutoSync = Duration(seconds: 60);
+
   /// `true` cuando la sesion esta bloqueada y se debe pedir la contraseña para
   /// continuar. La navegacion (donde estaba el usuario) NO se pierde: se cubre
   /// con la pantalla de desbloqueo y al ingresar se vuelve tal cual estaba.
@@ -109,6 +115,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   bool _enPrimerPlano = true;
   Timer? _latido;
+  Timer? _autosync;
+
+  // Canal en vivo (Pusher): refleja al instante lo registrado en el web.
+  RealtimeService? _realtime;
+  String? _canalRuta;
+  Timer? _syncVivo;
 
   bool _activo = true;
   Timer? _timerAviso;
@@ -230,7 +242,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         usuario = null;
         rutas = const [];
         ruta = null;
-        avisoSync = 'La sesion expiro. Vuelve a iniciar sesion.';
+        // Se usa el aviso con temporizador: si no, el mensaje se queda pegado
+        // y reaparece en el panel despues de volver a iniciar sesion.
+        _mostrarAviso('La sesion expiro. Vuelve a iniciar sesion.');
         _notificar();
       }
     } catch (_) {
@@ -241,6 +255,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   /// Sincroniza cuando vuelve la senal: refresca el escritorio y decide entre
   /// descarga completa (ruta nueva en el dispositivo) o pull incremental.
   Future<void> _trasRecuperarSenal() async {
+    // Al volver la conexion se reengancha el canal en vivo.
+    _iniciarRealtime();
     final actual = ruta;
     if (actual == null) {
       unawaited(sincronizar(silencioso: true));
@@ -334,6 +350,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     rutas = sesion.rutas;
     await _rutas.guardarRutas(sesion.rutas);
     await prefs.setUsuarioJson(jsonEncode(sesion.usuario.toJson()));
+    // Copia para poder volver a entrar SIN conexion incluso despues de cerrar
+    // sesion (el paso 1 y la clave se validan localmente).
+    await prefs.setUltimoUsuarioJson(jsonEncode(sesion.usuario.toJson()));
 
     // Se recuerda la ultima ruta usada (como la web) si sigue perteneciendo al
     // usuario. Si no, se deja sin ruta y se le pedira elegir una.
@@ -363,6 +382,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     // desbloquear sin conexion.
     bloqueado = false;
     avisoBloqueo = null;
+    // Al volver a iniciar sesion se limpia cualquier aviso anterior (p. ej. el
+    // de "la sesion expiro") para que no quede pegado en el panel.
+    _mostrarAviso(null);
     await TokenStore.guardarCredenciales(login, password);
     await prefs.setLoginUsado(login);
     await prefs.setDiaLogin(_hoy());
@@ -389,9 +411,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
     // La base local y la ruta se conservan: si vuelve a entrar el mismo
     // usuario, la app arranca de inmediato con lo ya descargado.
+    //
+    // La copia cifrada de las credenciales y la ficha del ultimo usuario
+    // TAMBIEN se conservan: tras cerrar sesion se sigue pidiendo usuario y
+    // clave, pero si no hay conexion se pueden validar contra esta copia local
+    // y volver a entrar (ya no hace falta internet). `limpiarSesion()` borra
+    // solo la sesion ACTIVA, asi que al reabrir la app se vuelve a pedir login.
     await prefs.limpiarSesion();
-    // Tras un cierre de sesion manual siempre se pide usuario y clave.
-    await TokenStore.borrarCredenciales();
 
     usuario = null;
     rutas = const [];
@@ -418,8 +444,24 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     // real contra el servidor.
     if (credenciales == null) {
       if (login == null || login.isEmpty) return false;
-      await this.login(login: login, password: password);
-      return true;
+      try {
+        await this.login(login: login, password: password);
+        return true;
+      } on ApiException catch (error) {
+        // Sin conexion y con una sesion ya abierta en el equipo: se permite
+        // entrar igual (el dispositivo ya estaba autenticado). La copia cifrada
+        // se volvera a guardar en el siguiente inicio de sesion con internet.
+        if (error.esDeRed && usuario != null) {
+          bloqueado = false;
+          avisoBloqueo = null;
+          await prefs.setDiaLogin(_hoy());
+          await prefs.setUltimaActividad(DateTime.now());
+          _iniciarLatido();
+          _notificar();
+          return true;
+        }
+        rethrow;
+      }
     }
 
     final loginOk = !requiereLoginCompleto || login == credenciales.login;
@@ -430,6 +472,59 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     await prefs.setDiaLogin(_hoy());
     await prefs.setUltimaActividad(DateTime.now());
     _iniciarLatido();
+    _notificar();
+    return true;
+  }
+
+  /// `true` si el equipo ya tiene guardado el acceso de [login] (sesion local +
+  /// copia cifrada de las credenciales). Permite avanzar el login SIN conexion
+  /// hasta el paso de la clave en lugar de quedarse pidiendo al servidor.
+  Future<bool> esLoginGuardado(String login) async {
+    if (_ultimoUsuarioGuardado() == null) return false;
+    final credenciales = await TokenStore.leerCredenciales();
+    return credenciales != null && credenciales.login == login;
+  }
+
+  /// Entra a la app SIN conexion reutilizando la sesion guardada en el equipo.
+  ///
+  /// Solo funciona si el dispositivo ya inicio sesion antes con [login] y
+  /// [password]: se comparan contra la copia cifrada y, si coinciden, se
+  /// reabre la sesion local (usuario, rutas y ruta) tal como estaba. Devuelve
+  /// `true` si la sesion se reabrio.
+  Future<bool> entrarSinConexion({
+    required String login,
+    required String password,
+  }) async {
+    final credenciales = await TokenStore.leerCredenciales();
+    if (credenciales == null ||
+        credenciales.login != login ||
+        credenciales.password != password) {
+      return false;
+    }
+
+    final guardado = _ultimoUsuarioGuardado() ?? _usuarioGuardado();
+    if (guardado == null) return false;
+
+    usuario = guardado;
+    // Se reabre la sesion activa con esta ficha: la app queda usable y, si se
+    // vuelve a abrir sin conexion, sigue recordando al usuario.
+    await prefs.setUsuarioJson(jsonEncode(guardado.toJson()));
+    rutas = await _rutas.rutasLocales();
+    final idRuta = prefs.idRuta;
+    if (idRuta != null) {
+      ruta = await _rutas.rutaLocal(idRuta) ??
+          Ruta(idRuta: idRuta, nombre: prefs.rutaNombre);
+    }
+    pendientes = await _abonos.contarPendientes();
+
+    bloqueado = false;
+    avisoBloqueo = null;
+    await prefs.setDiaLogin(_hoy());
+    await prefs.setUltimaActividad(DateTime.now());
+    await prefs.setLoginUsado(login);
+    _iniciarLatido();
+
+    if (ruta != null) _cargarDashboardLocal(ruta!.idRuta);
     _notificar();
     return true;
   }
@@ -453,6 +548,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     // segundo plano (avisaran por su cuenta al terminar).
     if (descargarDatos) unawaited(_sincronizarInicial(nueva.idRuta));
     unawaited(_cargarDashboard(nueva.idRuta));
+    // El canal en vivo pasa a seguir la ruta recien elegida.
+    _actualizarCanalRuta();
   }
 
   /// Pide al servidor las metricas del escritorio para la ruta actual.
@@ -476,10 +573,14 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   /// Carga del escritorio de una ruta concreta.
   ///
   /// Marca el progreso antes de avisar a la UI (de forma sincrona) para que la
-  /// pantalla muestre el indicador de carga en vez del estado de error.
-  Future<void> _cargarDashboard(int idRuta) async {
-    cargandoDashboard = true;
-    _notificar();
+  /// pantalla muestre el indicador de carga en vez del estado de error. Con
+  /// [silencioso] no se muestra ese indicador: se usa en las pasadas de fondo
+  /// (auto-sincronizacion) para refrescar los totales sin parpadear.
+  Future<void> _cargarDashboard(int idRuta, {bool silencioso = false}) async {
+    if (!silencioso) {
+      cargandoDashboard = true;
+      _notificar();
+    }
     try {
       final data = await _dashboard.cargar(idRuta);
       dashboard = data;
@@ -493,7 +594,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     } catch (_) {
       // Se mantiene el dashboard anterior.
     } finally {
-      cargandoDashboard = false;
+      if (!silencioso) cargandoDashboard = false;
       _notificar();
     }
   }
@@ -699,6 +800,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       if (resultado.huboMovimiento || !silencioso) {
         _mostrarAviso(_mensaje(resultado));
       }
+      // Si llego algo nuevo, se refresca el escritorio (contadores y totales)
+      // en segundo plano para que refleje lo registrado en el web sin que el
+      // cobrador tenga que recargar a mano.
+      if (resultado.huboMovimiento && ruta != null) {
+        unawaited(_cargarDashboard(ruta!.idRuta, silencioso: true));
+      }
     } on ApiException catch (error) {
       if (error.noAutorizado) {
         await _sesionExpirada();
@@ -761,7 +868,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     usuario = null;
     rutas = const [];
     ruta = null;
-    avisoSync = 'La sesion expiro. Vuelve a iniciar sesion.';
+    _mostrarAviso('La sesion expiro. Vuelve a iniciar sesion.');
     _notificar();
   }
 
@@ -1038,6 +1145,18 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  /// Ficha del ultimo usuario que inicio sesion en el equipo (se conserva tras
+  /// cerrar sesion para poder volver a entrar sin conexion).
+  Usuario? _ultimoUsuarioGuardado() {
+    final json = prefs.ultimoUsuarioJson;
+    if (json == null || json.isEmpty) return null;
+    try {
+      return Usuario.fromJson(jsonDecode(json) as Map);
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Cambia entre modo claro y oscuro y lo recuerda entre sesiones.
   Future<void> cambiarModoOscuro(bool valor) async {
     if (modoOscuro == valor) return;
@@ -1093,6 +1212,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
     await prefs.setUltimaActividad(DateTime.now());
     _iniciarLatido();
+    // Al volver al frente se aprovecha para traer lo mas reciente del servidor
+    // (registros hechos en el web mientras la app estaba en segundo plano).
+    unawaited(sincronizar(silencioso: true));
   }
 
   /// Decide si corresponde bloquear la sesion segun el dia y el tiempo fuera.
@@ -1131,6 +1253,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Refresca la marca de actividad mientras la app esta al frente y bloquea
   /// en cuanto cambia el dia (aunque el usuario nunca haya salido de la app).
+  /// Ademas arranca la sincronizacion automatica (misma ventana de actividad).
   void _iniciarLatido() {
     _latido?.cancel();
     _latido = Timer.periodic(_intervaloLatido, (_) {
@@ -1144,11 +1267,90 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       }
       unawaited(prefs.setUltimaActividad(DateTime.now()));
     });
+    _iniciarAutoSync();
+    _iniciarRealtime();
   }
 
   void _detenerLatido() {
     _latido?.cancel();
     _latido = null;
+    _detenerAutoSync();
+    _detenerRealtime();
+  }
+
+  /// Sincronizacion automatica de respaldo: sube lo pendiente y trae lo que se
+  /// haya registrado en el web. Solo corre con la app al frente, la sesion
+  /// activa y conexion; y SOLO si el canal en vivo no esta conectado (con el
+  /// socket arriba los cambios ya llegan al instante). Si hay una descarga o
+  /// sincronizacion en curso se salta la pasada (no se solapan).
+  void _iniciarAutoSync() {
+    _autosync?.cancel();
+    _autosync = Timer.periodic(_intervaloAutoSync, (_) {
+      if (!_enPrimerPlano || !autenticado || bloqueado) return;
+      if (!enLinea || descargando || sincronizando || _descargaEnCurso) return;
+      if (_realtime?.conectado ?? false) return;
+      unawaited(sincronizar(silencioso: true));
+    });
+  }
+
+  void _detenerAutoSync() {
+    _autosync?.cancel();
+    _autosync = null;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Tiempo real (Pusher): refleja al instante lo registrado en el web
+  // ---------------------------------------------------------------------------
+
+  /// Conecta el canal en vivo (si hace falta) y se suscribe a la ruta actual.
+  void _iniciarRealtime() {
+    if (_realtime == null) {
+      _canalRuta = null;
+      _realtime = RealtimeService(
+        key: AppConfig.pusherKey,
+        cluster: AppConfig.pusherCluster,
+        onEvento: (_, _) => _alRecibirEvento(),
+      );
+    }
+    _actualizarCanalRuta();
+    if (_enPrimerPlano && autenticado && !bloqueado && enLinea) {
+      unawaited(_realtime!.conectar());
+    }
+  }
+
+  void _detenerRealtime() {
+    _syncVivo?.cancel();
+    _syncVivo = null;
+    final rt = _realtime;
+    _realtime = null;
+    _canalRuta = null;
+    if (rt != null) unawaited(rt.cerrar());
+  }
+
+  /// Mantiene la suscripcion al canal de la ruta seleccionada (`ruta.{id}`).
+  void _actualizarCanalRuta() {
+    final rt = _realtime;
+    if (rt == null) return;
+    final id = ruta?.idRuta;
+    final nuevo = id == null ? null : 'ruta.$id';
+    if (nuevo == _canalRuta) return;
+    final anterior = _canalRuta;
+    _canalRuta = nuevo;
+    if (anterior != null) rt.desuscribir(anterior);
+    if (nuevo != null) rt.suscribir(nuevo);
+  }
+
+  /// Un evento de la ruta activa (abono/credito/cliente/yape) implica cambios:
+  /// se hace UNA pasada de sincronizacion inmediata. Los eventos seguidos se
+  /// agrupan (debounce) y, si ya hay una pasada en curso, `sincronizar` la
+  /// encola para repetirla al terminar, asi no se pierde ningun cambio.
+  void _alRecibirEvento() {
+    if (!autenticado || bloqueado) return;
+    _syncVivo?.cancel();
+    _syncVivo = Timer(const Duration(milliseconds: 350), () {
+      if (!autenticado || bloqueado) return;
+      unawaited(sincronizar(silencioso: true));
+    });
   }
 
   /// Dia local en formato yyyy-MM-dd (misma "fecha" que el login diario web).
@@ -1164,6 +1366,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _activo = false;
     _timerAviso?.cancel();
     _latido?.cancel();
+    _autosync?.cancel();
+    _syncVivo?.cancel();
+    unawaited(_realtime?.cerrar());
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

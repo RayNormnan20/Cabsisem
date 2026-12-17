@@ -21,6 +21,7 @@ class Preferences {
   static const String _kUltimaDescarga = 'ultima_descarga';
   static const String _kUltimoPull = 'ultimo_pull';
   static const String _kUsuarioJson = 'usuario_json';
+  static const String _kUltimoUsuarioJson = 'ultimo_usuario_json';
   static const String _kUsuarioId = 'usuario_id';
   static const String _kCatalogosJson = 'catalogos_json';
   static const String _kDashboardJson = 'dashboard_json';
@@ -127,6 +128,16 @@ class Preferences {
   String? get usuarioJson => _prefs.getString(_kUsuarioJson);
   Future<void> setUsuarioJson(String json) =>
       _prefs.setString(_kUsuarioJson, json);
+
+  /// Ficha del ultimo usuario que inicio sesion en el equipo.
+  ///
+  /// Se conserva A PROPOSITO al cerrar sesion: permite volver a entrar SIN
+  /// conexion (el paso 1 avanza con este usuario guardado y la clave se valida
+  /// contra la copia cifrada). NO es la sesion activa: al arrancar la app solo
+  /// se usa `usuarioJson`, asi que tras cerrar sesion siempre se pide ingresar.
+  String? get ultimoUsuarioJson => _prefs.getString(_kUltimoUsuarioJson);
+  Future<void> setUltimoUsuarioJson(String json) =>
+      _prefs.setString(_kUltimoUsuarioJson, json);
 
   /// Identificador del ultimo usuario que uso el dispositivo.
   ///
