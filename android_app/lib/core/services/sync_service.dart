@@ -288,6 +288,9 @@ class SyncService {
     // Ids de abonos que el servidor dice que SI existen en la ruta. Con ellos
     // se detectan los eliminados desde el web sin bajar todo el historial.
     List<int>? idsVigentes;
+    // Igual que los abonos: ids de creditos que SI existen en la ruta, para
+    // borrar los eliminados desde el web.
+    List<int>? idsCreditosVigentes;
 
     do {
       final respuesta = await _api.get(
@@ -309,6 +312,14 @@ class SyncService {
       final vigentes = mapa['abonos_vigentes'];
       if (idsVigentes == null && vigentes is List) {
         idsVigentes = vigentes
+            .whereType<num>()
+            .map((valor) => valor.toInt())
+            .toList();
+      }
+
+      final vigentesCreditos = mapa['creditos_vigentes'];
+      if (idsCreditosVigentes == null && vigentesCreditos is List) {
+        idsCreditosVigentes = vigentesCreditos
             .whereType<num>()
             .map((valor) => valor.toInt())
             .toList();
@@ -342,10 +353,19 @@ class SyncService {
       idsVigentes: idsParaLimpiar,
     );
 
+    // Se borran los creditos que ya no existen en el servidor (eliminados
+    // desde el web): el servidor manda la lista de ids vigentes en la primera
+    // pagina, igual que hace con los abonos.
+    var creditosBorrados = 0;
+    if (idsCreditosVigentes != null) {
+      creditosBorrados =
+          await _rutas.podarCreditosNoVigentes(idRuta, idsCreditosVigentes);
+    }
+
     if (serverTime != null && serverTime.isNotEmpty) {
       await _prefs.setUltimoPullDeRuta(idRuta, serverTime);
     }
 
-    return nuevos;
+    return nuevos + creditosBorrados;
   }
 }

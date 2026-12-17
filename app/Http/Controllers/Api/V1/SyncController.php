@@ -185,6 +185,18 @@ class SyncController extends Controller
                 ->values();
         }
 
+        // Igual que `abonos_vigentes`, pero para los creditos: solo los ids,
+        // para que el dispositivo borre los creditos eliminados desde el web
+        // (que dejan de existir en la tabla y por eso no vienen en el pull).
+        $creditosVigentes = null;
+        if ($pagina === 1 && $idRuta) {
+            $creditosVigentes = Creditos::query()
+                ->where('id_ruta', $idRuta)
+                ->pluck('id_credito')
+                ->map(fn ($id) => (int) $id)
+                ->values();
+        }
+
         return response()->json([
             'status' => 'success',
             'server_time' => now()->toIso8601String(),
@@ -195,6 +207,7 @@ class SyncController extends Controller
             'abonos_last_page' => max((int) ceil($totalAbonos / $porPagina), 1),
             'abonos_vigentes' => $abonosVigentes,
             'creditos' => CreditoResource::collection($creditos),
+            'creditos_vigentes' => $creditosVigentes,
         ]);
     }
 

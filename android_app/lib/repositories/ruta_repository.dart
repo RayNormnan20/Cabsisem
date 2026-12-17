@@ -77,6 +77,40 @@ class RutaRepository {
     return afectados;
   }
 
+  /// Borra los creditos de la ruta que el servidor ya no tiene (eliminados
+  /// desde el web). [vigentes] son los ids que SI existen alla; se conservan
+  /// los creditos con cambios locales sin sincronizar (pendientes o con error)
+  /// para no perder lo registrado sin conexion. Devuelve cuantos se borraron.
+  Future<int> podarCreditosNoVigentes(int idRuta, List<int> vigentes) async {
+    final db = await AppDatabase.instancia;
+    var borrados = 0;
+    await db.transaction((txn) async {
+      // Los ids vigentes se guardan en una tabla temporal para no armar un
+      // `NOT IN (...)` con muchos valores (SQLite limita los parametros).
+      await txn.execute(
+        'CREATE TEMP TABLE IF NOT EXISTS tmp_creditos_vigentes (id INTEGER PRIMARY KEY)',
+      );
+      await txn.delete('tmp_creditos_vigentes');
+      final temporal = txn.batch();
+      for (final id in vigentes) {
+        temporal.insert(
+          'tmp_creditos_vigentes',
+          {'id': id},
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+      await temporal.commit(noResult: true);
+
+      borrados = await txn.delete(
+        'creditos',
+        where: 'id_ruta = ? AND estado_sync = ? '
+            'AND id_credito NOT IN (SELECT id FROM tmp_creditos_vigentes)',
+        whereArgs: [idRuta, EstadoSync.sincronizado],
+      );
+    });
+    return borrados;
+  }
+
   /// Descarga los creditos activos de la ruta junto con sus clientes.
   ///
   /// Es la "descarga previa" que permite registrar abonos sin conexion.
