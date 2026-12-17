@@ -455,7 +455,7 @@ class ListResumenAlquiler extends ListRecords
         $fechaInicio = $fechaInicio->copy()->startOfMonth();
         $fechaMes = $fechaInicio->copy();
 
-        while ($fechaMes->lte($fechaLimite->startOfMonth())) {
+        while ($fechaMes->lte($fechaLimite->copy()->startOfMonth())) {
             $nombreMes = $fechaMes->locale('es')->isoFormat('MMMM YYYY');
             $keyMes = $fechaMes->year . '-' . str_pad((int) $fechaMes->month, 2, '0', STR_PAD_LEFT);
 
