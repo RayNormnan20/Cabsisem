@@ -39,6 +39,11 @@ class ComprobanteAbonoApiController extends Controller
         $enviado = $request->query('enviado');
         $formato = $request->query('formato');
 
+        // Con ?since= solo los comprobantes cambiados desde entonces
+        // (sincronizacion incremental); sin el se devuelven todos igual que
+        // antes. Filtro de solo lectura: no cambia ninguna regla.
+        $since = $this->fecha($request->query('since'));
+
         $query = ComprobanteAbono::query()->with('usuario');
 
         if ($idRuta > 0) {
@@ -61,14 +66,27 @@ class ComprobanteAbonoApiController extends Controller
             $query->where('formato', $formato);
         }
 
+        if ($since) {
+            $query->where('updated_at', '>=', $since);
+        }
+
         $comprobantes = $query
             ->orderByDesc('fecha_abono')
             ->orderByDesc('id_comprobante_abono')
             ->get();
 
+        // Ids que SI existen: permiten borrar los eliminados desde el web en
+        // una descarga incremental, sin volver a bajar el listado completo.
+        $vigentes = ComprobanteAbono::query()
+            ->when($idRuta > 0, fn ($query) => $query->where('id_ruta', $idRuta))
+            ->pluck('id_comprobante_abono')
+            ->map(fn ($id) => (int) $id)
+            ->values();
+
         return response()->json([
             'status' => 'success',
             'data' => ComprobanteAbonoResource::collection($comprobantes),
+            'vigentes' => $vigentes,
             'generado_en' => now()->toIso8601String(),
         ]);
     }

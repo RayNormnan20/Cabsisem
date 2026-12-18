@@ -52,6 +52,11 @@ class ConceptoAbonoApiController extends Controller
         $hasta = $request->query('hasta');
         $campo = $request->query('tipo_fecha') === 'fecha_concepto' ? 'fecha_concepto' : 'created_at';
 
+        // Con ?since= solo los conceptos cambiados desde entonces
+        // (sincronizacion incremental); sin el se devuelven todos igual que
+        // antes. Filtro de solo lectura: no cambia ninguna regla.
+        $since = $this->fecha($request->query('since'));
+
         $query = ConceptoAbono::query()
             ->whereNull('id_abono')
             ->with('usuario');
@@ -68,15 +73,29 @@ class ConceptoAbonoApiController extends Controller
             $query->whereDate($campo, '<=', $hasta);
         }
 
+        if ($since) {
+            $query->where('updated_at', '>=', $since);
+        }
+
         $conceptos = $query
             ->orderByDesc('fecha_concepto')
             ->orderByDesc('id_concepto_abono')
             ->get();
 
+        // Ids que SI existen: permiten borrar los eliminados desde el web en
+        // una descarga incremental, sin volver a bajar el listado completo.
+        $vigentes = ConceptoAbono::query()
+            ->whereNull('id_abono')
+            ->when($idRuta > 0, fn ($query) => $query->where('id_ruta', $idRuta))
+            ->pluck('id_concepto_abono')
+            ->map(fn ($id) => (int) $id)
+            ->values();
+
         return response()->json([
             'status' => 'success',
             'data' => ConceptoAbonoResource::collection($conceptos),
             'tipos' => self::TIPOS_SUELTO,
+            'vigentes' => $vigentes,
             'generado_en' => now()->toIso8601String(),
         ]);
     }
@@ -222,6 +241,23 @@ class ConceptoAbonoApiController extends Controller
             return Carbon::parse($fecha)->setTimeFrom(now());
         } catch (Throwable $excepcion) {
             return now();
+        }
+    }
+
+    /**
+     * Convierte el "since" (ISO 8601) a una fecha comparable con la columna
+     * datetime. Si no se puede interpretar se ignora (se devuelve todo).
+     */
+    private function fecha(?string $valor): ?Carbon
+    {
+        if ($valor === null || $valor === '') {
+            return null;
+        }
+
+        try {
+            return Carbon::parse($valor);
+        } catch (Throwable $excepcion) {
+            return null;
         }
     }
 

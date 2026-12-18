@@ -39,15 +39,31 @@ class RutaApiController extends Controller
     {
         $this->autorizarRuta($request, $idRuta);
 
+        // Con ?since= solo se devuelven los creditos cambiados desde entonces
+        // (sincronizacion incremental); sin el se devuelven todos, igual que
+        // antes. El filtro es de solo lectura: no cambia ninguna regla.
+        $since = $this->fecha($request->query('since'));
+
         $creditos = Creditos::query()
             ->where('id_ruta', $idRuta)
+            ->when($since, fn ($query) => $query->where('updated_at', '>=', $since))
             ->with(['cliente', 'usuarioCreador', 'conceptosCredito', 'tipoPago'])
             ->get();
+
+        // Ids que SI existen en la ruta. Con ellos el dispositivo borra los
+        // creditos eliminados desde el web en una descarga incremental, sin
+        // volver a bajar el listado completo.
+        $vigentes = Creditos::query()
+            ->where('id_ruta', $idRuta)
+            ->pluck('id_credito')
+            ->map(fn ($id) => (int) $id)
+            ->values();
 
         return response()->json([
             'status' => 'success',
             'ruta' => new RutaResource(Ruta::findOrFail($idRuta)),
             'data' => CreditoResource::collection($creditos),
+            'vigentes' => $vigentes,
             'generado_en' => now()->toIso8601String(),
         ]);
     }
@@ -59,15 +75,28 @@ class RutaApiController extends Controller
     {
         $this->autorizarRuta($request, $idRuta);
 
+        // Con ?since= solo los clientes cambiados desde entonces (incremental).
+        $since = $this->fecha($request->query('since'));
+
         $clientes = Clientes::query()
             ->where('id_ruta', $idRuta)
+            ->when($since, fn ($query) => $query->where('updated_at', '>=', $since))
             ->orderBy('nombre')
             ->orderBy('apellido')
             ->get();
 
+        // Ids que SI existen en la ruta: permiten borrar los eliminados desde
+        // el web sin volver a bajar el listado completo.
+        $vigentes = Clientes::query()
+            ->where('id_ruta', $idRuta)
+            ->pluck('id_cliente')
+            ->map(fn ($id) => (int) $id)
+            ->values();
+
         return response()->json([
             'status' => 'success',
             'data' => ClienteResource::collection($clientes),
+            'vigentes' => $vigentes,
             'generado_en' => now()->toIso8601String(),
         ]);
     }
@@ -83,15 +112,29 @@ class RutaApiController extends Controller
     {
         $this->autorizarRuta($request, $idRuta);
 
+        // Con ?since= solo los yapes cambiados desde entonces (incremental);
+        // sin el se devuelven todos, igual que antes. Filtro de solo lectura.
+        $since = $this->fecha($request->query('since'));
+
         $yapes = YapeCliente::query()
             ->whereHas('cliente', fn ($query) => $query->where('id_ruta', $idRuta))
+            ->when($since, fn ($query) => $query->where('updated_at', '>=', $since))
             ->with(['cliente', 'user'])
             ->orderByDesc('created_at')
             ->get();
 
+        // Ids que SI existen en la ruta: permiten borrar los yapes eliminados
+        // desde el web sin volver a bajar el listado completo.
+        $vigentes = YapeCliente::query()
+            ->whereHas('cliente', fn ($query) => $query->where('id_ruta', $idRuta))
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->values();
+
         return response()->json([
             'status' => 'success',
             'data' => YapeClienteResource::collection($yapes),
+            'vigentes' => $vigentes,
             'generado_en' => now()->toIso8601String(),
         ]);
     }

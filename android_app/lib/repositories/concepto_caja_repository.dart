@@ -54,16 +54,30 @@ class ConceptoCajaRepository {
   final ApiClient _api;
   static const Uuid _uuid = Uuid();
 
-  /// Descarga los conceptos de la ruta (opcionalmente por rango de fechas).
+  /// Descarga los conceptos de la ruta.
   ///
   /// No se borran los conceptos creados/editados/eliminados en el telefono que
   /// aun no se sincronizaron: se perderian o resucitarian.
-  Future<List<ConceptoCaja>> descargarDeRuta(int idRuta) async {
+  ///
+  /// Sin [since] se reemplazan los ya sincronizados (listado completo). Con
+  /// [since] solo se aplican los cambios y los eliminados desde el web se
+  /// podan con la lista `vigentes` del servidor. Devuelve la hora del servidor,
+  /// para fijar desde ahi el siguiente pull incremental.
+  Future<String?> descargarDeRuta(int idRuta, {String? since}) async {
     final respuesta = await _api.get(
       Endpoints.conceptosAbonos,
-      query: {'ruta_id': idRuta},
+      query: {
+        'ruta_id': idRuta,
+        if (since != null && since.isNotEmpty) 'since': since,
+      },
     );
-    final lista = ((respuesta as Map)['data'] as List?) ?? const [];
+    final mapa = respuesta as Map;
+    final lista = (mapa['data'] as List?) ?? const [];
+    final serverTime = mapa['generado_en'] as String?;
+    final vigentesRaw = mapa['vigentes'];
+    final vigentes = vigentesRaw is List
+        ? vigentesRaw.whereType<num>().map((valor) => valor.toInt()).toList()
+        : null;
 
     final conceptos = <ConceptoCaja>[];
     for (final item in lista.whereType<Map>()) {
@@ -76,10 +90,10 @@ class ConceptoCajaRepository {
 
     final db = await AppDatabase.instancia;
     await db.transaction((txn) async {
-      // Ids/uuid locales con cambios pendientes: se conservan tal cual.
+      // Ids locales con cambios pendientes: se conservan tal cual.
       final pendientes = await txn.query(
         'conceptos_caja',
-        columns: ['id_concepto_abono', 'client_uuid'],
+        columns: ['id_concepto_abono'],
         where: 'id_ruta = ? AND estado_sync <> ?',
         whereArgs: [idRuta, EstadoSync.sincronizado],
       );
@@ -87,14 +101,18 @@ class ConceptoCajaRepository {
           .map((f) => (f['id_concepto_abono'] as num).toInt())
           .toSet();
 
-      // Solo se reemplazan los conceptos ya sincronizados.
-      await txn.delete(
-        'conceptos_caja',
-        where: 'id_ruta = ? AND estado_sync = ?',
-        whereArgs: [idRuta, EstadoSync.sincronizado],
-      );
-
       final lote = txn.batch();
+      // Descarga completa: solo se reemplazan los conceptos ya sincronizados.
+      // En el pull incremental NO se borra aqui; los ausentes se podan con
+      // `vigentes`.
+      if (since == null) {
+        lote.delete(
+          'conceptos_caja',
+          where: 'id_ruta = ? AND estado_sync = ?',
+          whereArgs: [idRuta, EstadoSync.sincronizado],
+        );
+      }
+
       for (final concepto in conceptos) {
         if (idsPendientes.contains(concepto.idConceptoAbono)) continue;
         lote.insert(
@@ -108,9 +126,32 @@ class ConceptoCajaRepository {
         );
       }
       await lote.commit(noResult: true);
+
+      // Poda de los eliminados desde el web. Los pendientes se conservan.
+      if (vigentes != null) {
+        await txn.execute(
+          'CREATE TEMP TABLE IF NOT EXISTS tmp_conceptos_vigentes (id INTEGER PRIMARY KEY)',
+        );
+        await txn.delete('tmp_conceptos_vigentes');
+        final temporal = txn.batch();
+        for (final id in vigentes) {
+          temporal.insert(
+            'tmp_conceptos_vigentes',
+            {'id': id},
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+        }
+        await temporal.commit(noResult: true);
+        await txn.delete(
+          'conceptos_caja',
+          where: 'id_ruta = ? AND estado_sync = ? '
+              'AND id_concepto_abono NOT IN (SELECT id FROM tmp_conceptos_vigentes)',
+          whereArgs: [idRuta, EstadoSync.sincronizado],
+        );
+      }
     });
 
-    return conceptos;
+    return serverTime;
   }
 
   /// Conceptos de la ruta guardados localmente (mas recientes primero).

@@ -61,12 +61,26 @@ class ComprobanteAbonoRepository {
   static const Uuid _uuid = Uuid();
 
   /// Descarga los comprobantes de la ruta desde la API y los guarda en local.
-  Future<List<ComprobanteAbono>> descargarDeRuta(int idRuta) async {
+  ///
+  /// Sin [since] se reemplaza la lista completa de la ruta. Con [since] solo se
+  /// aplican los cambios y los eliminados desde el web se podan con la lista
+  /// `vigentes` del servidor (igual que el pull incremental). Devuelve la hora
+  /// del servidor, para fijar desde ahi el siguiente pull.
+  Future<String?> descargarDeRuta(int idRuta, {String? since}) async {
     final respuesta = await _api.get(
       Endpoints.comprobantesAbonos,
-      query: {'ruta_id': idRuta},
+      query: {
+        'ruta_id': idRuta,
+        if (since != null && since.isNotEmpty) 'since': since,
+      },
     );
-    final lista = ((respuesta as Map)['data'] as List?) ?? const [];
+    final mapa = respuesta as Map;
+    final lista = (mapa['data'] as List?) ?? const [];
+    final serverTime = mapa['generado_en'] as String?;
+    final vigentesRaw = mapa['vigentes'];
+    final vigentes = vigentesRaw is List
+        ? vigentesRaw.whereType<num>().map((valor) => valor.toInt()).toList()
+        : null;
 
     final comprobantes = <ComprobanteAbono>[];
     for (final item in lista.whereType<Map>()) {
@@ -77,8 +91,15 @@ class ComprobanteAbonoRepository {
       }
     }
 
-    await reemplazarDeRuta(idRuta, comprobantes);
-    return comprobantes;
+    if (since == null) {
+      await reemplazarDeRuta(idRuta, comprobantes);
+    } else {
+      // Pull incremental: no se borra todo; los ausentes se podan con los ids
+      // que el servidor manda como vigentes.
+      await guardarDesdePull(idRuta, comprobantes, idsVigentes: vigentes);
+    }
+
+    return serverTime;
   }
 
   /// Reemplaza en local los comprobantes YA sincronizados de la ruta por los

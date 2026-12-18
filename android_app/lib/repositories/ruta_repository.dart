@@ -85,27 +85,13 @@ class RutaRepository {
     final db = await AppDatabase.instancia;
     var borrados = 0;
     await db.transaction((txn) async {
-      // Los ids vigentes se guardan en una tabla temporal para no armar un
-      // `NOT IN (...)` con muchos valores (SQLite limita los parametros).
-      await txn.execute(
-        'CREATE TEMP TABLE IF NOT EXISTS tmp_creditos_vigentes (id INTEGER PRIMARY KEY)',
-      );
-      await txn.delete('tmp_creditos_vigentes');
-      final temporal = txn.batch();
-      for (final id in vigentes) {
-        temporal.insert(
-          'tmp_creditos_vigentes',
-          {'id': id},
-          conflictAlgorithm: ConflictAlgorithm.replace,
-        );
-      }
-      await temporal.commit(noResult: true);
-
-      borrados = await txn.delete(
-        'creditos',
-        where: 'id_ruta = ? AND estado_sync = ? '
-            'AND id_credito NOT IN (SELECT id FROM tmp_creditos_vigentes)',
-        whereArgs: [idRuta, EstadoSync.sincronizado],
+      borrados = await _podarNoVigentes(
+        txn,
+        tabla: 'creditos',
+        columnaId: 'id_credito',
+        tablaTemporal: 'tmp_creditos_vigentes',
+        idRuta: idRuta,
+        vigentes: vigentes,
       );
     });
     return borrados;
@@ -120,47 +106,78 @@ class RutaRepository {
   /// tabla de clientes dejaba la lista reducida a esos pocos. Los clientes que
   /// vienen embebidos en cada credito solo se insertan/actualizan (replace),
   /// y la lista completa se baja aparte con [descargarClientes].
-  Future<void> descargarCreditos(int idRuta) async {
-    final respuesta = await _api.get(Endpoints.creditosDeRuta(idRuta));
-    final lista = (respuesta as Map)['data'] as List;
+  ///
+  /// Sin [since] se reemplaza el listado completo de la ruta (los creditos que
+  /// ya no vengan dejaron de existir). Con [since] solo se aplican los cambios
+  /// y los eliminados se podan con la lista `vigentes` del servidor. Devuelve
+  /// la hora del servidor, para fijar desde ahi el siguiente pull incremental.
+  Future<String?> descargarCreditos(int idRuta, {String? since}) async {
+    final respuesta = await _api.get(
+      Endpoints.creditosDeRuta(idRuta),
+      query: {if (since != null && since.isNotEmpty) 'since': since},
+    );
+
+    final mapa = respuesta as Map;
+    final lista = mapa['data'] as List? ?? const [];
+    final serverTime = mapa['generado_en'] as String?;
+    final vigentes = _ids(mapa['vigentes']);
 
     final db = await AppDatabase.instancia;
     // Los creditos con cambios locales sin sincronizar se conservan: no se
     // borran ni se pisan hasta que se empujen al servidor.
     final pendientes = await _idsPendientes(db, 'creditos', 'id_credito');
 
-    final lote = db.batch();
-    lote.delete(
-      'creditos',
-      where: 'id_ruta = ? AND estado_sync = ?',
-      whereArgs: [idRuta, EstadoSync.sincronizado],
-    );
-
-    for (final item in lista.whereType<Map>()) {
-      final credito = _creditoSeguro(item);
-      if (credito == null) continue;
-      final clienteJson = item['cliente'];
-      if (clienteJson is Map) {
-        final cliente = _clienteSeguro(clienteJson);
-        if (cliente != null) {
-          lote.insert(
-            'clientes',
-            // La ruta la manda quien descarga: asi el cliente nunca se guarda
-            // sin `id_ruta` (que lo dejaba invisible al filtrar por ruta).
-            {...cliente.toDb(), 'id_ruta': idRuta},
-            conflictAlgorithm: ConflictAlgorithm.replace,
-          );
-        }
+    await db.transaction((txn) async {
+      final lote = txn.batch();
+      // Descarga completa: se puede vaciar el listado de la ruta. En el pull
+      // incremental NO se borra aqui; los ausentes se podan con `vigentes`.
+      if (since == null) {
+        lote.delete(
+          'creditos',
+          where: 'id_ruta = ? AND estado_sync = ?',
+          whereArgs: [idRuta, EstadoSync.sincronizado],
+        );
       }
-      if (pendientes.contains(credito.idCredito)) continue;
-      lote.insert(
-        'creditos',
-        credito.toDb(),
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
-    }
 
-    await lote.commit(noResult: true);
+      for (final item in lista.whereType<Map>()) {
+        final credito = _creditoSeguro(item);
+        if (credito == null) continue;
+        final clienteJson = item['cliente'];
+        if (clienteJson is Map) {
+          final cliente = _clienteSeguro(clienteJson);
+          if (cliente != null) {
+            lote.insert(
+              'clientes',
+              // La ruta la manda quien descarga: asi el cliente nunca se guarda
+              // sin `id_ruta` (que lo dejaba invisible al filtrar por ruta).
+              {...cliente.toDb(), 'id_ruta': idRuta},
+              conflictAlgorithm: ConflictAlgorithm.replace,
+            );
+          }
+        }
+        if (pendientes.contains(credito.idCredito)) continue;
+        lote.insert(
+          'creditos',
+          credito.toDb(),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+
+      await lote.commit(noResult: true);
+
+      if (vigentes != null) {
+        await _podarNoVigentes(
+          txn,
+          tabla: 'creditos',
+          columnaId: 'id_credito',
+          tablaTemporal: 'tmp_creditos_vigentes',
+          idRuta: idRuta,
+          vigentes: vigentes,
+        );
+      }
+    });
+
+    return serverTime;
   }
 
   /// Descarga todos los clientes de la ruta (seccion Clientes).
@@ -168,9 +185,20 @@ class RutaRepository {
   /// Es la unica operacion que reemplaza la lista completa. Se parsea cada
   /// cliente por separado para que un registro invalido no aborte el lote y
   /// deje la lista a medias (que era lo que provocaba que solo se viera uno).
-  Future<void> descargarClientes(int idRuta) async {
-    final respuesta = await _api.get(Endpoints.clientesDeRuta(idRuta));
-    final lista = (respuesta as Map)['data'] as List;
+  ///
+  /// Con [since] solo se aplican los cambios y los eliminados se podan con la
+  /// lista `vigentes` del servidor (sin volver a bajar el listado completo).
+  /// Devuelve la hora del servidor, para el siguiente pull incremental.
+  Future<String?> descargarClientes(int idRuta, {String? since}) async {
+    final respuesta = await _api.get(
+      Endpoints.clientesDeRuta(idRuta),
+      query: {if (since != null && since.isNotEmpty) 'since': since},
+    );
+
+    final mapa = respuesta as Map;
+    final lista = mapa['data'] as List? ?? const [];
+    final serverTime = mapa['generado_en'] as String?;
+    final vigentes = _ids(mapa['vigentes']);
 
     final clientes = <Cliente>[];
     for (final item in lista.whereType<Map>()) {
@@ -183,19 +211,21 @@ class RutaRepository {
     // borran ni se pisan hasta que se empujen al servidor.
     final pendientes = await _idsPendientes(db, 'clientes', 'id_cliente');
     await db.transaction((txn) async {
-      // Si el servidor no devolvio ningun cliente valido se conserva lo que ya
-      // hay: es preferible una lista algo desactualizada a una vacia por un
-      // fallo puntual de la respuesta.
-      if (clientes.isEmpty) return;
-      // Se reemplaza la lista de la ruta y se limpian ademas los registros
-      // huerfanos (sin `id_ruta`), que quedaban invisibles en el listado. Los
-      // que tienen cambios pendientes se respetan.
-      await txn.delete(
-        'clientes',
-        where: '(id_ruta = ? OR id_ruta IS NULL) AND estado_sync = ?',
-        whereArgs: [idRuta, EstadoSync.sincronizado],
-      );
       final lote = txn.batch();
+      if (since == null) {
+        // Si el servidor no devolvio ningun cliente valido se conserva lo que
+        // ya hay: es preferible una lista algo desactualizada a una vacia por
+        // un fallo puntual de la respuesta.
+        if (clientes.isEmpty) return;
+        // Se reemplaza la lista de la ruta y se limpian ademas los registros
+        // huerfanos (sin `id_ruta`), que quedaban invisibles en el listado.
+        // Los que tienen cambios pendientes se respetan.
+        lote.delete(
+          'clientes',
+          where: '(id_ruta = ? OR id_ruta IS NULL) AND estado_sync = ?',
+          whereArgs: [idRuta, EstadoSync.sincronizado],
+        );
+      }
       for (final cliente in clientes) {
         if (pendientes.contains(cliente.idCliente)) continue;
         lote.insert(
@@ -207,31 +237,77 @@ class RutaRepository {
         );
       }
       await lote.commit(noResult: true);
+
+      // Poda de los eliminados desde el web. En el pull incremental `clientes`
+      // puede venir vacio (sin cambios) y aun asi hay que podar: los borrados
+      // no llegan en la lista, solo en `vigentes`.
+      if (vigentes != null) {
+        await _podarNoVigentes(
+          txn,
+          tabla: 'clientes',
+          columnaId: 'id_cliente',
+          tablaTemporal: 'tmp_clientes_vigentes',
+          idRuta: idRuta,
+          vigentes: vigentes,
+        );
+      }
     });
+
+    return serverTime;
   }
 
   /// Descarga los "yapes del día" de la ruta (seccion Movimientos).
   ///
   /// El servidor los entrega por cliente de la ruta; se guardan con su ruta
-  /// para poder consultarlos sin conexion.
-  Future<void> descargarYapes(int idRuta) async {
-    final respuesta = await _api.get(Endpoints.yapesDeRuta(idRuta));
-    final lista = (respuesta as Map)['data'] as List;
+  /// para poder consultarlos sin conexion. Con [since] solo se aplican los
+  /// cambios y los eliminados se podan con la lista `vigentes`. Devuelve la
+  /// hora del servidor, para el siguiente pull incremental.
+  Future<String?> descargarYapes(int idRuta, {String? since}) async {
+    final respuesta = await _api.get(
+      Endpoints.yapesDeRuta(idRuta),
+      query: {if (since != null && since.isNotEmpty) 'since': since},
+    );
+
+    final mapa = respuesta as Map;
+    final lista = mapa['data'] as List? ?? const [];
+    final serverTime = mapa['generado_en'] as String?;
+    final vigentes = _ids(mapa['vigentes']);
 
     final db = await AppDatabase.instancia;
-    final lote = db.batch();
-    lote.delete('yape_clientes', where: 'id_ruta = ?', whereArgs: [idRuta]);
+    await db.transaction((txn) async {
+      final lote = txn.batch();
+      // Descarga completa: se vacia el listado de la ruta. En el pull
+      // incremental NO se borra aqui; los ausentes se podan con `vigentes`.
+      if (since == null) {
+        lote.delete('yape_clientes', where: 'id_ruta = ?', whereArgs: [idRuta]);
+      }
 
-    for (final item in lista.whereType<Map>()) {
-      final yape = YapeCliente.fromJson(item);
-      lote.insert(
-        'yape_clientes',
-        {...yape.toDb(), 'id_ruta': idRuta},
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
-    }
+      for (final item in lista.whereType<Map>()) {
+        final yape = YapeCliente.fromJson(item);
+        lote.insert(
+          'yape_clientes',
+          {...yape.toDb(), 'id_ruta': idRuta},
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
 
-    await lote.commit(noResult: true);
+      await lote.commit(noResult: true);
+
+      if (vigentes != null) {
+        // Los yapes no se editan sin conexion: no tienen `estado_sync`.
+        await _podarNoVigentes(
+          txn,
+          tabla: 'yape_clientes',
+          columnaId: 'id',
+          tablaTemporal: 'tmp_yapes_vigentes',
+          idRuta: idRuta,
+          vigentes: vigentes,
+          conEstadoSync: false,
+        );
+      }
+    });
+
+    return serverTime;
   }
 
   Future<List<YapeCliente>> yapesDeRuta(int idRuta) async {
@@ -364,6 +440,54 @@ class RutaRepository {
       whereArgs: [EstadoSync.sincronizado],
     );
     return filas.map((fila) => (fila[columna] as num).toInt()).toSet();
+  }
+
+  /// Borra de [tabla] los registros de la ruta que ya no existen en el
+  /// servidor, segun la lista [vigentes] de ids que SI existen alla.
+  ///
+  /// Los ids vigentes se guardan en una tabla temporal para no armar un
+  /// `NOT IN (...)` con muchos valores (SQLite limita los parametros). Los
+  /// registros con cambios locales sin sincronizar se conservan (salvo en las
+  /// tablas que no se editan sin conexion, como los yapes).
+  static Future<int> _podarNoVigentes(
+    DatabaseExecutor txn, {
+    required String tabla,
+    required String columnaId,
+    required String tablaTemporal,
+    required int idRuta,
+    required List<int> vigentes,
+    bool conEstadoSync = true,
+  }) async {
+    await txn.execute(
+      'CREATE TEMP TABLE IF NOT EXISTS $tablaTemporal (id INTEGER PRIMARY KEY)',
+    );
+    await txn.delete(tablaTemporal);
+    final temporal = txn.batch();
+    for (final id in vigentes) {
+      temporal.insert(
+        tablaTemporal,
+        {'id': id},
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    }
+    await temporal.commit(noResult: true);
+
+    final where = conEstadoSync
+        ? 'id_ruta = ? AND estado_sync = ? '
+            'AND $columnaId NOT IN (SELECT id FROM $tablaTemporal)'
+        : 'id_ruta = ? AND $columnaId NOT IN (SELECT id FROM $tablaTemporal)';
+    final args = conEstadoSync ? [idRuta, EstadoSync.sincronizado] : [idRuta];
+
+    return txn.delete(tabla, where: where, whereArgs: args);
+  }
+
+  /// Lee una lista de ids (`vigentes`) de la respuesta del servidor.
+  ///
+  /// Devuelve `null` si no viene (servidor antiguo): en ese caso NO se poda
+  /// nada. Una lista vacia es valida y significa que no queda ningun registro.
+  static List<int>? _ids(Object? valor) {
+    if (valor is! List) return null;
+    return valor.whereType<num>().map((item) => item.toInt()).toList();
   }
 
   /// Parsea un cliente sin dejar que un registro invalido corte la descarga.

@@ -20,6 +20,7 @@ class Preferences {
   static const String _kRutaNombre = 'ruta_nombre_seleccionada';
   static const String _kUltimaDescarga = 'ultima_descarga';
   static const String _kUltimoPull = 'ultimo_pull';
+  static const String _kUltimoPullCatalogos = 'ultimo_pull_catalogos';
   static const String _kUsuarioJson = 'usuario_json';
   static const String _kUltimoUsuarioJson = 'ultimo_usuario_json';
   static const String _kUsuarioId = 'usuario_id';
@@ -114,6 +115,19 @@ class Preferences {
 
   Future<void> setUltimoPullDeRuta(int idRuta, String iso) =>
       _prefs.setString(_de('$_kUltimoPull:$idRuta'), iso);
+
+  /// Fecha del ultimo pull incremental de los catalogos de una ruta
+  /// (clientes, creditos, yapes, conceptos y comprobantes).
+  ///
+  /// Va aparte de [ultimoPullDeRuta] (abonos) a proposito: los catalogos se
+  /// piden en paralelo y ANTES que el historial de abonos, asi que compartir
+  /// una sola marca haria que la de abonos, mas reciente, saltara cambios de
+  /// catalogos hechos entre ambas consultas.
+  String? ultimoPullCatalogosDeRuta(int idRuta) =>
+      _prefs.getString(_de('$_kUltimoPullCatalogos:$idRuta'));
+
+  Future<void> setUltimoPullCatalogosDeRuta(int idRuta, String iso) =>
+      _prefs.setString(_de('$_kUltimoPullCatalogos:$idRuta'), iso);
 
   /// Borra las marcas de pull de todas las rutas del usuario actual.
   Future<void> limpiarPulls() async {

@@ -363,14 +363,19 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     // web lleguen sin reiniciar sesion (no solo una vez por sesion).
     await _refrescarCatalogosSiToca();
 
-    // La ruta ya esta en el telefono. La lista completa de clientes (seccion
-    // Clientes) se baja una sola vez por ruta en la sesion: es pequena y asi
-    // se asegura que aparezcan TODOS los clientes de la ruta, incluidos los que
-    // no tienen credito activo. El control evita repetir la misma consulta en
-    // cada arranque o recuperacion de senal.
+    // La ruta ya esta en el telefono. Los catalogos se piden de forma
+    // incremental con la marca del ultimo pull: solo bajan los cambios hechos
+    // en el web desde entonces (la marca la fija [descargar], no aqui).
+    final catalogoSince = prefs.ultimoPullCatalogosDeRuta(idRuta);
+
+    // La lista completa de clientes (seccion Clientes) se baja una sola vez por
+    // ruta en la sesion: es pequena y asi se asegura que aparezcan TODOS los
+    // clientes de la ruta, incluidos los que no tienen credito activo. El
+    // control evita repetir la misma consulta en cada arranque o recuperacion
+    // de senal.
     if (_clientesAlDia.add(idRuta)) {
       try {
-        await _rutas.descargarClientes(idRuta);
+        await _rutas.descargarClientes(idRuta, since: catalogoSince);
         _notificar();
       } catch (_) {
         // Si falla, se reintentara en el proximo intento de sincronizar.
@@ -383,7 +388,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     final yapes = await _rutas.yapesDeRuta(idRuta);
     if (yapes.isEmpty) {
       try {
-        await _rutas.descargarYapes(idRuta);
+        await _rutas.descargarYapes(idRuta, since: catalogoSince);
         _notificar();
       } catch (_) {
         // Si falla, se continua con la sincronizacion incremental.
@@ -394,7 +399,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     // por ruta en la sesion, como los clientes.
     if (_conceptosAlDia.add(idRuta)) {
       try {
-        await _conceptosCaja.descargarDeRuta(idRuta);
+        await _conceptosCaja.descargarDeRuta(idRuta, since: catalogoSince);
         _notificar();
       } catch (_) {
         _conceptosAlDia.remove(idRuta);
@@ -405,7 +410,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     // sesion, como los conceptos de caja.
     if (_comprobantesAlDia.add(idRuta)) {
       try {
-        await _comprobantes.descargarDeRuta(idRuta);
+        await _comprobantes.descargarDeRuta(idRuta, since: catalogoSince);
         _notificar();
       } catch (_) {
         _comprobantesAlDia.remove(idRuta);
@@ -771,6 +776,34 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       }
     }
 
+    // Los catalogos (clientes, creditos, yapes, conceptos y comprobantes) se
+    // piden de forma incremental cuando la ruta ya tiene su marca de pull: asi
+    // "deslizar para actualizar" solo baja los cambios hechos en el web desde
+    // la ultima vez, en lugar del listado completo.
+    final catalogoSince =
+        forzarCompleto ? null : prefs.ultimoPullCatalogosDeRuta(actual.idRuta);
+
+    // Hora del servidor que devuelve cada catalogo descargado. La marca del
+    // pull se fija con la MAS ANTIGUA, para no saltar cambios hechos en el web
+    // mientras se descargaba.
+    final tiemposCatalogo = <String>[];
+
+    // Igual que [intentar], pero recuerda la hora del servidor de la descarga
+    // (los endpoints de catalogos devuelven su `generado_en`).
+    Future<void> intentarCatalogo(
+      Future<String?> Function() tarea, {
+      bool critico = false,
+    }) async {
+      try {
+        final hora = await tarea();
+        if (hora != null && hora.isNotEmpty) tiemposCatalogo.add(hora);
+      } on ApiException catch (error) {
+        if (critico) errorCritico ??= error;
+      } catch (_) {
+        // Sin conexion se conserva lo descargado previamente.
+      }
+    }
+
     await Future.wait<void>([
       intentar(critico: true, () async {
         await _catalogos.descargar();
@@ -780,25 +813,42 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       intentar(critico: true, () async {
         rutas = await _rutas.descargarRutas();
       }),
-      intentar(critico: true, () async {
-        await _rutas.descargarCreditos(actual.idRuta);
+      intentarCatalogo(critico: true, () async {
+        return _rutas.descargarCreditos(actual.idRuta, since: catalogoSince);
       }),
-      intentar(() async {
-        await _rutas.descargarClientes(actual.idRuta);
+      intentarCatalogo(() async {
+        final hora =
+            await _rutas.descargarClientes(actual.idRuta, since: catalogoSince);
         _clientesAlDia.add(actual.idRuta);
+        return hora;
       }),
-      intentar(() async {
-        await _rutas.descargarYapes(actual.idRuta);
+      intentarCatalogo(() async {
+        return _rutas.descargarYapes(actual.idRuta, since: catalogoSince);
       }),
-      intentar(() async {
-        await _conceptosCaja.descargarDeRuta(actual.idRuta);
+      intentarCatalogo(() async {
+        final hora = await _conceptosCaja
+            .descargarDeRuta(actual.idRuta, since: catalogoSince);
         _conceptosAlDia.add(actual.idRuta);
+        return hora;
       }),
-      intentar(() async {
-        await _comprobantes.descargarDeRuta(actual.idRuta);
+      intentarCatalogo(() async {
+        final hora = await _comprobantes
+            .descargarDeRuta(actual.idRuta, since: catalogoSince);
         _comprobantesAlDia.add(actual.idRuta);
+        return hora;
       }),
     ]);
+
+    // Se fija la marca del pull de catalogos con la hora MAS ANTIGUA recibida:
+    // nunca queda por delante de ningun catalogo, asi que el siguiente pull no
+    // se salta cambios. Solo se avanza si se descargaron LOS CINCO catalogos
+    // (clientes, creditos, yapes, conceptos y comprobantes); si alguno fallo se
+    // deja la marca como estaba, para que el siguiente intento lo reintente.
+    if (tiemposCatalogo.length == 5) {
+      final masAntigua =
+          tiemposCatalogo.reduce((a, b) => a.compareTo(b) <= 0 ? a : b);
+      await prefs.setUltimoPullCatalogosDeRuta(actual.idRuta, masAntigua);
+    }
 
     if (errorCritico != null) {
       baseOk = false;
@@ -1096,10 +1146,17 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// Vuelve a pedir al servidor los clientes de la ruta actual.
+  ///
+  /// Es incremental: si la ruta ya tiene su marca de pull solo bajan los
+  /// cambios. No se actualiza la marca (la fija [descargar], que baja todos los
+  /// catalogos juntos) para no saltar cambios de los demas catalogos.
   Future<void> recargarClientes() async {
     final actual = ruta;
     if (actual == null) return;
-    await _rutas.descargarClientes(actual.idRuta);
+    await _rutas.descargarClientes(
+      actual.idRuta,
+      since: prefs.ultimoPullCatalogosDeRuta(actual.idRuta),
+    );
     _clientesAlDia.add(actual.idRuta);
     _notificar();
   }
@@ -1112,10 +1169,15 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// Vuelve a pedir al servidor los conceptos de la ruta actual.
+  ///
+  /// Es incremental (solo los cambios); no actualiza la marca de pull.
   Future<void> recargarConceptos() async {
     final actual = ruta;
     if (actual == null) return;
-    await _conceptosCaja.descargarDeRuta(actual.idRuta);
+    await _conceptosCaja.descargarDeRuta(
+      actual.idRuta,
+      since: prefs.ultimoPullCatalogosDeRuta(actual.idRuta),
+    );
     _conceptosAlDia.add(actual.idRuta);
     _notificar();
   }
@@ -1194,10 +1256,15 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// Vuelve a pedir al servidor los comprobantes de la ruta actual.
+  ///
+  /// Es incremental (solo los cambios); no actualiza la marca de pull.
   Future<void> recargarComprobantes() async {
     final actual = ruta;
     if (actual == null) return;
-    await _comprobantes.descargarDeRuta(actual.idRuta);
+    await _comprobantes.descargarDeRuta(
+      actual.idRuta,
+      since: prefs.ultimoPullCatalogosDeRuta(actual.idRuta),
+    );
     _comprobantesAlDia.add(actual.idRuta);
     _notificar();
   }
