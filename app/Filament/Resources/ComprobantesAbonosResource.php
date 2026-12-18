@@ -14,7 +14,6 @@ use Filament\Tables\Actions\DeleteAction;
 use Filament\Tables\Actions\EditAction;
 use Filament\Tables\Filters\SelectFilter;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\Gate;
 
 /**
  * Gestion de los comprobantes de abono enviados al cliente (imagen o PDF).
@@ -191,7 +190,17 @@ class ComprobantesAbonosResource extends Resource
                     ->label('Enviar')
                     ->icon('heroicon-o-paper-airplane')
                     ->color('success')
-                    ->visible(fn () => Gate::allows('Enviar Comprobante Abono'))
+                    // Se comprueba el permiso real de Spatie (no el Gate) para que
+                    // el boton respete la casilla del rol. El Gate no sirve aqui:
+                    // "Gate::before" da todos los permisos al rol "Super Admin",
+                    // y el usuario podria tener ese rol aunque el permiso este
+                    // desmarcado en el resto de sus roles.
+                    ->visible(function (): bool {
+                        $user = auth()->user();
+
+                        return $user instanceof \App\Models\User
+                            && $user->hasPermissionTo('Enviar Comprobante Abono');
+                    })
                     ->requiresConfirmation()
                     ->modalHeading('Enviar comprobante')
                     ->modalSubheading('¿Confirmas que el comprobante se envió al cliente por WhatsApp? Se marcará como enviado.')
