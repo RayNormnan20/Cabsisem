@@ -405,18 +405,19 @@ class _ComprobantesAbonosScreenState extends State<ComprobantesAbonosScreen> {
       ['enviados', 'Enviados'],
       ['no_enviados', 'No enviados'],
     ];
-    // El filtro de fecha solo se muestra a quien puede "Actualizar Comprobante
-    // Abono" (igual que el web).
+    // Los filtros (fecha y estado) solo se muestran a quien puede "Actualizar
+    // Comprobante Abono" (igual que el web). Sin ese permiso el listado va sin
+    // filtros y siempre se ve completo.
     final puedeFiltrar = _puede('Actualizar Comprobante Abono');
+    if (!puedeFiltrar) return const SizedBox.shrink();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (puedeFiltrar)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-            child: _botonFiltroFecha(c),
-          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+          child: _botonFiltroFecha(c),
+        ),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
@@ -526,30 +527,31 @@ class _ComprobantesAbonosScreenState extends State<ComprobantesAbonosScreen> {
     final enviado = comprobante.enviado;
     final colorEstado = enviado ? const Color(0xFF16A34A) : c.rojo;
 
-    // Botones de accion: cada uno respeta el permiso del rol.
+    // Botones de accion: cada uno respeta el permiso del rol. Se muestran solo
+    // con icono para que todos entren en una sola linea.
     final acciones = <Widget>[
       if (puedeVerArchivo && tieneArchivo)
         _botonAccion(
           icono: Icons.visibility_outlined,
-          texto: 'Ver comprobante',
+          tooltip: 'Ver comprobante',
           alPulsar: () => _ver(comprobante),
         ),
       if (puedeEnviar)
         _botonAccion(
           icono: Icons.send_outlined,
-          texto: 'Enviar',
+          tooltip: 'Enviar',
           alPulsar: () => _enviar(comprobante),
         ),
       if (puedeActualizar)
         _botonAccion(
           icono: Icons.edit_outlined,
-          texto: 'Editar',
+          tooltip: 'Editar',
           alPulsar: () => _editar(comprobante),
         ),
       if (puedeEliminar)
         _botonAccion(
           icono: Icons.delete_outline,
-          texto: 'Eliminar',
+          tooltip: 'Eliminar',
           alPulsar: () => _eliminar(comprobante),
           fondo: c.rojo,
           colorTexto: Colors.white,
@@ -651,15 +653,14 @@ class _ComprobantesAbonosScreenState extends State<ComprobantesAbonosScreen> {
             const SizedBox(height: 10),
             Divider(height: 1, color: c.borde),
             const SizedBox(height: 10),
-            // Un boton por fila, a todo el ancho: se ve igual en cualquier
-            // telefono (no se amontonan ni se desbordan).
-            Column(
+            // Todas las acciones en una sola linea. Si solo hay una, ocupa todo
+            // el ancho; si hay varias, se reparten por igual.
+            Row(
               children: [
-                for (var i = 0; i < acciones.length; i++)
-                  Padding(
-                    padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
-                    child: SizedBox(width: double.infinity, child: acciones[i]),
-                  ),
+                for (var i = 0; i < acciones.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  Expanded(child: acciones[i]),
+                ],
               ],
             ),
           ],
@@ -691,40 +692,41 @@ class _ComprobantesAbonosScreenState extends State<ComprobantesAbonosScreen> {
     );
   }
 
-  /// Boton de accion de la tarjeta. Se coloca a todo el ancho (uno por fila),
-  /// asi se ve igual en cualquier telefono.
+  /// Boton de accion de la tarjeta. Solo icono (con tooltip) para que todas las
+  /// acciones quepan en una sola linea sin importar el ancho del telefono.
   Widget _botonAccion({
     required IconData icono,
-    required String texto,
+    required String tooltip,
     required VoidCallback alPulsar,
     Color? fondo,
     Color? colorTexto,
   }) {
-    const minimo = Size(0, 42);
-    const relleno = EdgeInsets.symmetric(horizontal: 14);
+    const minimo = Size(0, 44);
+    final hijo = Icon(icono, size: 20);
 
+    final Widget boton;
     if (fondo != null) {
-      return FilledButton.icon(
+      boton = FilledButton(
         onPressed: alPulsar,
         style: FilledButton.styleFrom(
           backgroundColor: fondo,
           foregroundColor: colorTexto,
           minimumSize: minimo,
-          padding: relleno,
+          padding: EdgeInsets.zero,
         ),
-        icon: Icon(icono, size: 18),
-        label: Text(texto),
+        child: hijo,
+      );
+    } else {
+      boton = OutlinedButton(
+        onPressed: alPulsar,
+        style: OutlinedButton.styleFrom(
+          minimumSize: minimo,
+          padding: EdgeInsets.zero,
+        ),
+        child: hijo,
       );
     }
-    return OutlinedButton.icon(
-      onPressed: alPulsar,
-      style: OutlinedButton.styleFrom(
-        minimumSize: minimo,
-        padding: relleno,
-      ),
-      icon: Icon(icono, size: 18),
-      label: Text(texto),
-    );
+    return Tooltip(message: tooltip, child: boton);
   }
 }
 

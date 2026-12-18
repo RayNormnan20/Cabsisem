@@ -4,6 +4,10 @@ import './websocket-listeners.js';
 // Componente Alpine para el filtro de fechas de vencimiento en Planilla Recaudador
 // Se define aquí (en el bundle de Filament) para garantizar que esté disponible
 // ANTES que Alpine procese el DOM.
+//
+// Acepta configuracion opcional para reutilizarlo en otras vistas:
+//   propDesde / propHasta / propPeriodo -> nombres de las propiedades Livewire
+//   label -> texto que se muestra cuando no hay rango elegido
 window.planillaDateFilter = function (config) {
     return {
         fechaDesde: null,
@@ -15,10 +19,23 @@ window.planillaDateFilter = function (config) {
         tempStart: null,
         seleccionando: 'start',
         resaltarRango: false,
+        // Propiedades Livewire a las que se envian los valores (se pueden
+        // sobrescribir desde `config` para reutilizar el componente).
+        propDesde: 'fechaVencimientoDesde',
+        propHasta: 'fechaVencimientoHasta',
+        propPeriodo: 'fechaPeriodo',
+        labelVacio: 'Vencidos por fecha',
         diasSemana: ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'],
         nombresMeses: ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'],
 
         init: function () {
+            // Nombre de las propiedades Livewire y etiqueta (con valores por
+            // defecto iguales a la vista Planilla Recaudador).
+            this.propDesde = config.propDesde || 'fechaVencimientoDesde';
+            this.propHasta = config.propHasta || 'fechaVencimientoHasta';
+            this.propPeriodo = config.propPeriodo || 'fechaPeriodo';
+            this.labelVacio = config.label || 'Vencidos por fecha';
+
             if (config.inicialDesde && config.inicialHasta) {
                 this.fechaDesde = config.inicialDesde;
                 this.fechaHasta = config.inicialHasta;
@@ -43,7 +60,7 @@ window.planillaDateFilter = function (config) {
                 }
                 return this.formatDisplay(this.fechaDesde) + ' - ' + this.formatDisplay(this.fechaHasta);
             }
-            return 'Vencidos por fecha';
+            return this.labelVacio;
         },
 
         get displayRange() {
@@ -248,9 +265,9 @@ window.planillaDateFilter = function (config) {
         },
 
         aplicar: function () {
-            $wire.set('fechaVencimientoDesde', this.fechaDesde);
-            $wire.set('fechaVencimientoHasta', this.fechaHasta);
-            $wire.set('fechaPeriodo', this.periodo);
+            $wire.set(this.propDesde, this.fechaDesde);
+            $wire.set(this.propHasta, this.fechaHasta);
+            $wire.set(this.propPeriodo, this.periodo);
             this.openDropdown = false;
             this.openCalendar = false;
         },
@@ -261,4 +278,16 @@ window.planillaDateFilter = function (config) {
             return d.getDate() + ' ' + this.nombresMeses[d.getMonth()] + ' ' + d.getFullYear();
         },
     };
+};
+
+// Variante del mismo filtro para el listado de "Comprobantes de Abonos".
+// Reutiliza el componente anterior cambiando solo las propiedades Livewire y la
+// etiqueta, para que el diseno sea identico al de "Vencidos por fecha".
+window.comprobantesDateFilter = function (config) {
+    return window.planillaDateFilter(Object.assign({
+        propDesde: 'fechaComprobanteDesde',
+        propHasta: 'fechaComprobanteHasta',
+        propPeriodo: 'fechaComprobantePeriodo',
+        label: 'Fecha',
+    }, config || {}));
 };

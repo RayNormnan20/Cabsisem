@@ -12,9 +12,7 @@ use Filament\Tables;
 use Filament\Tables\Actions\Action;
 use Filament\Tables\Actions\DeleteAction;
 use Filament\Tables\Actions\EditAction;
-use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
-use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Gestion de los comprobantes de abono enviados al cliente (imagen o PDF).
@@ -187,13 +185,6 @@ class ComprobantesAbonosResource extends Resource
                     ->label('Filtrar por usuario')
                     ->relationship('usuario', 'name')
                     ->searchable(),
-
-                // Filtro de fecha (Desde/Hasta), con el dia de hoy por defecto
-                // igual que el aplicativo movil. Solo se muestra a quien puede
-                // "Actualizar Comprobante Abono"; si no, el listado va sin
-                // filtro de fecha.
-                static::filtroFecha()
-                    ->visible(fn (): bool => static::tienePermiso('Actualizar Comprobante Abono')),
             ])
             ->actions([
                 Action::make('ver')
@@ -251,58 +242,6 @@ class ComprobantesAbonosResource extends Resource
                         'class' => 'hover:bg-danger-50 rounded-full',
                     ]),
             ]);
-    }
-
-    /**
-     * Filtro de fecha del listado (Desde/Hasta).
-     *
-     * Arranca con el dia de hoy (igual que el aplicativo movil): al abrir el
-     * listado solo se ven los comprobantes de hoy y, cambiando el rango, se ve
-     * el resto. Se agrega al listado solo si el rol tiene "Actualizar
-     * Comprobante Abono" (ver `table()`), por lo que se respeta la casilla.
-     */
-    private static function filtroFecha(): Filter
-    {
-        $hoy = now()->toDateString();
-
-        return Filter::make('fecha')
-            ->label('Fecha')
-            ->form([
-                Forms\Components\DatePicker::make('desde')
-                    ->label('Desde')
-                    ->displayFormat('d/m/Y')
-                    ->default($hoy),
-
-                Forms\Components\DatePicker::make('hasta')
-                    ->label('Hasta')
-                    ->displayFormat('d/m/Y')
-                    ->default($hoy),
-            ])
-            ->indicateUsing(function (array $state): array {
-                $desde = $state['desde'] ?? null;
-                $hasta = $state['hasta'] ?? null;
-
-                if (blank($desde) && blank($hasta)) {
-                    return [];
-                }
-
-                $fecha = fn ($valor) => $valor
-                    ? \Illuminate\Support\Carbon::parse($valor)->format('d/m/Y')
-                    : '...';
-
-                return ['Fecha: ' . $fecha($desde) . ' - ' . $fecha($hasta)];
-            })
-            ->query(function (Builder $query, array $data): Builder {
-                return $query
-                    ->when(
-                        filled($data['desde'] ?? null),
-                        fn (Builder $q) => $q->whereDate('fecha_abono', '>=', $data['desde']),
-                    )
-                    ->when(
-                        filled($data['hasta'] ?? null),
-                        fn (Builder $q) => $q->whereDate('fecha_abono', '<=', $data['hasta']),
-                    );
-            });
     }
 
     /**
