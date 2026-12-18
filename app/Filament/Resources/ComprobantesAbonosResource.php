@@ -178,7 +178,8 @@ class ComprobantesAbonosResource extends Resource
                     ->label('')
                     ->icon('heroicon-o-eye')
                     ->color('secondary')
-                    ->visible(fn (ComprobanteAbono $record) => (bool) $record->archivo)
+                    ->visible(fn (ComprobanteAbono $record) => (bool) $record->archivo
+                        && static::tienePermiso('Ver Comprobante Abono'))
                     ->url(fn (ComprobanteAbono $record) => asset('storage/' . ltrim($record->archivo, '/')))
                     ->openUrlInNewTab()
                     ->extraAttributes([
@@ -190,17 +191,7 @@ class ComprobantesAbonosResource extends Resource
                     ->label('Enviar')
                     ->icon('heroicon-o-paper-airplane')
                     ->color('success')
-                    // Se comprueba el permiso real de Spatie (no el Gate) para que
-                    // el boton respete la casilla del rol. El Gate no sirve aqui:
-                    // "Gate::before" da todos los permisos al rol "Super Admin",
-                    // y el usuario podria tener ese rol aunque el permiso este
-                    // desmarcado en el resto de sus roles.
-                    ->visible(function (): bool {
-                        $user = auth()->user();
-
-                        return $user instanceof \App\Models\User
-                            && $user->hasPermissionTo('Enviar Comprobante Abono');
-                    })
+                    ->visible(fn (): bool => static::tienePermiso('Enviar Comprobante Abono'))
                     ->requiresConfirmation()
                     ->modalHeading('Enviar comprobante')
                     ->modalSubheading('¿Confirmas que el comprobante se envió al cliente por WhatsApp? Se marcará como enviado.')
@@ -222,6 +213,7 @@ class ComprobantesAbonosResource extends Resource
                     ->icon('heroicon-o-pencil-alt')
                     ->color('primary')
                     ->size('lg')
+                    ->visible(fn (): bool => static::tienePermiso('Actualizar Comprobante Abono'))
                     ->extraAttributes([
                         'title' => 'Editar',
                         'class' => 'hover:bg-primary-50 rounded-full',
@@ -231,11 +223,28 @@ class ComprobantesAbonosResource extends Resource
                     ->label('')
                     ->icon('heroicon-o-trash')
                     ->color('danger')
+                    ->visible(fn (): bool => static::tienePermiso('Eliminar Comprobante Abono'))
                     ->extraAttributes([
                         'title' => 'Eliminar',
                         'class' => 'hover:bg-danger-50 rounded-full',
                     ]),
             ]);
+    }
+
+    /**
+     * Comprueba el permiso real del usuario autenticado (Spatie).
+     *
+     * No se usa Gate: "Gate::before" concede todos los permisos al rol
+     * "Super Admin", por lo que las acciones se verian aunque la casilla del rol
+     * estuviera desmarcada. Aqui se respeta exactamente lo asignado al rol,
+     * igual que hace el aplicativo movil.
+     */
+    private static function tienePermiso(string $permiso): bool
+    {
+        $user = auth()->user();
+
+        return $user instanceof \App\Models\User
+            && $user->hasPermissionTo($permiso);
     }
 
     public static function getPages(): array
