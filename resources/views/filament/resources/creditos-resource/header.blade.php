@@ -22,21 +22,32 @@ $vistaActual = ($vista ?? 'actual') === 'cancelados_hoy' ? 'cancelados_hoy' : 'a
             search: '',
             selectedClienteId: @entangle('clienteId'),
             clientesActivos: @js($clientesActivos),
+            clientes: @js($clientes),
+            normalize(str) {
+                return (str || '').toString().toLowerCase()
+                    .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            },
             get filteredClientes() {
-                if (!this.search) return @js($clientes);
-                const clientes = @js($clientes);
+                const q = this.normalize(this.search).trim();
+                if (!q) return this.clientes;
+                const terms = q.split(/\s+/);
                 const filtered = {};
-                Object.keys(clientes).forEach(id => {
-                    if (clientes[id].toLowerCase().includes(this.search.toLowerCase())) {
-                        filtered[id] = clientes[id];
+                Object.keys(this.clientes).forEach(id => {
+                    const nombre = this.normalize(this.clientes[id]);
+                    if (terms.every(t => nombre.includes(t))) {
+                        filtered[id] = this.clientes[id];
                     }
                 });
                 return filtered;
             },
+            focusSearch() {
+                this.$nextTick(() => {
+                    if (this.$refs.searchInput) this.$refs.searchInput.focus();
+                });
+            },
             get selectedClienteName() {
                 if (!this.selectedClienteId) return '-- Seleccionar --';
-                const clientes = @js($clientes);
-                return clientes[this.selectedClienteId] || 'Cliente no encontrado';
+                return this.clientes[this.selectedClienteId] || 'Cliente no encontrado';
             },
             selectCliente(id, nombre) {
                 this.selectedClienteId = id === '' ? null : parseInt(id);
@@ -63,7 +74,7 @@ $vistaActual = ($vista ?? 'actual') === 'cancelados_hoy' ? 'cancelados_hoy' : 'a
             </label>
 
             <!-- Input/Button principal -->
-            <button @click="open = !open" type="button"
+            <button @click="open = !open; if (open) focusSearch()" type="button"
                 class="w-full flex items-center justify-between px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm bg-white dark:bg-gray-700 text-left text-sm text-gray-900 dark:text-gray-100 focus:ring-primary-500 focus:border-primary-500">
                 <span x-text="selectedClienteName" class="block truncate"
                     :class="selectedClienteId && !clientesActivos[selectedClienteId] ? 'text-red-600 dark:text-red-400' : ''"></span>
@@ -78,7 +89,7 @@ $vistaActual = ($vista ?? 'actual') === 'cancelados_hoy' ? 'cancelados_hoy' : 'a
                 class="absolute z-50 mt-1 w-full bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md shadow-lg max-h-60 overflow-hidden">
                 <!-- Input de búsqueda -->
                 <div class="p-2 border-b border-gray-200 dark:border-gray-600">
-                    <input x-model="search" type="text" placeholder="Buscar cliente..."
+                    <input x-ref="searchInput" x-model="search" type="text" placeholder="Buscar cliente..."
                         class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:border-primary-500 focus:ring focus:ring-primary-200 focus:ring-opacity-50">
                 </div>
 
