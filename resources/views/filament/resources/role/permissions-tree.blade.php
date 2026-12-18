@@ -66,7 +66,7 @@
     foreach ($permissions as $perm) {
         $name = $perm->name;
         // Detectar el "módulo" quitando el verbo inicial
-        $subject = preg_replace('/^(Crear|Listar|Ver|Eliminar|Actualizar|Editar|Gestionar|Cerrar|Abrir|Enviar|Manage|Import|Exportar|View|List)\s+/iu', '', $name);
+        $subject = preg_replace('/^(Crear|Listar|Ver|Eliminar|Actualizar|Editar|Gestionar|Cerrar|Abrir|Enviar|Filtrar|Manage|Import|Exportar|View|List)\s+/iu', '', $name);
         $subject = trim($subject);
         $subject = preg_replace('/\s+(PDF|Excel)$/iu', '', $subject);
 

@@ -299,11 +299,18 @@ window.planillaDateFilter = function (config) {
 // Variante del mismo filtro para el listado de "Comprobantes de Abonos".
 // Reutiliza el componente anterior cambiando solo las propiedades Livewire y la
 // etiqueta, para que el diseno sea identico al de "Vencidos por fecha".
-window.comprobantesDateFilter = function (config) {
-    return window.planillaDateFilter(Object.assign({
-        propDesde: 'fechaComprobanteDesde',
-        propHasta: 'fechaComprobanteHasta',
-        propPeriodo: 'fechaComprobantePeriodo',
-        label: 'Fecha',
-    }, config || {}));
-};
+//
+// Se guarda una referencia local en el momento en que se carga este script
+// (en el <head>, antes del resto), de modo que si otro script vuelve a definir
+// `window.planillaDateFilter` este filtro siga usando esta implementacion.
+(function () {
+    var base = window.planillaDateFilter;
+    window.comprobantesDateFilter = function (config) {
+        return base(Object.assign({
+            propDesde: 'fechaComprobanteDesde',
+            propHasta: 'fechaComprobanteHasta',
+            propPeriodo: 'fechaComprobantePeriodo',
+            label: 'Fecha',
+        }, config || {}));
+    };
+})();

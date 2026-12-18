@@ -33,7 +33,7 @@ class ListComprobantesAbonos extends ListRecords
         parent::mount();
         $this->validateAndCorrectSelectedRoute();
 
-        // El filtro de fecha se muestra solo a quien puede "Actualizar
+        // El filtro de fecha se muestra solo a quien puede "Filtrar
         // Comprobante Abono" (igual que el aplicativo movil). Arranca en "hoy".
         // Sin ese permiso el control no aparece y el listado va sin filtro.
         if ($this->puedeFiltrarPorFecha()) {
@@ -125,13 +125,16 @@ class ListComprobantesAbonos extends ListRecords
      * "Super Admin", por lo que el filtro se veria aunque la casilla del rol
      * estuviera desmarcada. Aqui se respeta exactamente lo asignado al rol,
      * igual que en el aplicativo movil.
+     *
+     * El filtro de fecha se rige por el permiso propio "Filtrar Comprobante
+     * Abono" (ya no depende de "Actualizar Comprobante Abono").
      */
     protected function puedeFiltrarPorFecha(): bool
     {
         $user = auth()->user();
 
         return $user instanceof \App\Models\User
-            && $user->getAllPermissions()->contains('name', 'Actualizar Comprobante Abono');
+            && $user->getAllPermissions()->contains('name', 'Filtrar Comprobante Abono');
     }
 
     protected function getActions(): array

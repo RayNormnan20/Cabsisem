@@ -8,7 +8,7 @@
     (`comprobantesDateFilter`) escribe directamente las propiedades Livewire
     `fechaComprobanteDesde/Hasta/Periodo` del listado.
 
-    Solo se muestra si el rol tiene el permiso "Actualizar Comprobante Abono"
+    Solo se muestra si el rol tiene el permiso "Filtrar Comprobante Abono"
     (el listado lo decide en `ListComprobantesAbonos::getHeader()`).
 --}}
 <div class="flex flex-col space-y-4 mb-4">

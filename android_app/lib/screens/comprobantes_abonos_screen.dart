@@ -56,10 +56,10 @@ class _ComprobantesAbonosScreenState extends State<ComprobantesAbonosScreen> {
       _idRuta = idActual;
       if (_primero) {
         _primero = false;
-        // El filtro de fecha se muestra solo a quien puede "Actualizar
-        // Comprobante Abono" y arranca en "hoy" (igual que la app y el web).
-        // Sin ese permiso el control no aparece, asi que se lista todo.
-        _aplicarPeriodo(_puede('Actualizar Comprobante Abono') ? 'hoy' : 'todos');
+        // El filtro de fecha se muestra solo a quien puede "Filtrar Comprobante
+        // Abono" y arranca en "hoy" (igual que el web). Sin ese permiso el
+        // control no aparece, asi que se lista todo.
+        _aplicarPeriodo(_puede('Filtrar Comprobante Abono') ? 'hoy' : 'todos');
       }
       _datos = const [];
       _cargar();
@@ -405,36 +405,40 @@ class _ComprobantesAbonosScreenState extends State<ComprobantesAbonosScreen> {
       ['enviados', 'Enviados'],
       ['no_enviados', 'No enviados'],
     ];
-    // Los filtros (fecha y estado) solo se muestran a quien puede "Actualizar
-    // Comprobante Abono" (igual que el web). Sin ese permiso el listado va sin
-    // filtros y siempre se ve completo.
-    final puedeFiltrar = _puede('Actualizar Comprobante Abono');
-    if (!puedeFiltrar) return const SizedBox.shrink();
+    // El filtro de fecha se rige por el permiso propio "Filtrar Comprobante
+    // Abono". Los botones de estado (Todos/Enviados/No enviados) siguen
+    // dependiendo de "Actualizar Comprobante Abono". Si no tiene ninguno, la
+    // barra de filtros no se muestra y el listado va completo.
+    final puedeFecha = _puede('Filtrar Comprobante Abono');
+    final puedeEstado = _puede('Actualizar Comprobante Abono');
+    if (!puedeFecha && !puedeEstado) return const SizedBox.shrink();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-          child: _botonFiltroFecha(c),
-        ),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-          child: Row(
-            children: [
-              for (final opcion in estados)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: FilterChip(
-                    label: Text(opcion[1]),
-                    selected: _estado == opcion[0],
-                    onSelected: (_) => setState(() => _estado = opcion[0]),
-                  ),
-                ),
-            ],
+        if (puedeFecha)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            child: _botonFiltroFecha(c),
           ),
-        ),
+        if (puedeEstado)
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+            child: Row(
+              children: [
+                for (final opcion in estados)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: FilterChip(
+                      label: Text(opcion[1]),
+                      selected: _estado == opcion[0],
+                      onSelected: (_) => setState(() => _estado = opcion[0]),
+                    ),
+                  ),
+              ],
+            ),
+          ),
       ],
     );
   }

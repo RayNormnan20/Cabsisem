@@ -62,7 +62,7 @@ class AppServiceProvider extends ServiceProvider
 
             // Cargar en el <head> para que se ejecute ANTES que app.js (Alpine)
             Filament::registerScripts([
-                'planilla-date-filter' => asset('js/planilla-date-filter.js') . '?v=5',
+                'planilla-date-filter' => asset('js/planilla-date-filter.js') . '?v=6',
             ], true);
         } catch (\Exception $e) {
             // Manifest not built yet!
