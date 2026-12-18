@@ -539,26 +539,7 @@ class CreateAbonos extends CreateRecord
         $clientes = $query
             ->orderBy('nombre')
             ->orderBy('apellido')
-            ->limit(20)
             ->get();
-
-        if ($selectedClienteId && ! $clientes->contains('id_cliente', $selectedClienteId)) {
-            $selectedCliente = Clientes::query()
-                ->where('activo', true)
-                ->when($this->currentRutaId, function ($query) {
-                    $query->where('id_ruta', $this->currentRutaId);
-                })
-                ->where('id_cliente', $selectedClienteId)
-                ->first();
-
-            if ($selectedCliente) {
-                if ($clientes->count() >= 20) {
-                    $clientes->pop();
-                }
-
-                $clientes->push($selectedCliente);
-            }
-        }
 
         $this->clientes = $clientes->pluck('nombre_completo', 'id_cliente')->toArray();
         $this->clientesActivos = Clientes::query()

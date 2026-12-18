@@ -1245,13 +1245,28 @@
                     selectedClienteId: @entangle('cliente_id'),
                     clientesActivos: @entangle('clientesActivos'),
                     clientes: @entangle('clientes'),
+                    normalize(str) {
+                        return (str || '').toString().toLowerCase()
+                            .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+                    },
+                    focusSearch() {
+                        this.$nextTick(() => {
+                            if (this.$refs.searchInput) this.$refs.searchInput.focus();
+                        });
+                    },
                     get filteredClientes() {
                         const clientes = this.clientes || {};
-                        const term = String(this.search || '').toLowerCase();
-                        return Object.entries(clientes)
-                            .filter(([, nombre]) => String(nombre ?? '').toLowerCase().includes(term))
-                            .sort((a, b) => String(a[1]).localeCompare(String(b[1]), 'es', { sensitivity: 'base' }))
-                            .slice(0, 20);
+                        const q = this.normalize(this.search).trim();
+                        const terms = q ? q.split(/\s+/) : [];
+                        const lista = Object.entries(clientes)
+                            .filter(([, nombre]) => {
+                                if (terms.length === 0) return true;
+                                const n = this.normalize(nombre);
+                                return terms.every(t => n.includes(t));
+                            })
+                            .sort((a, b) => String(a[1]).localeCompare(String(b[1]), 'es', { sensitivity: 'base' }));
+                        // Sin búsqueda: solo los primeros 20. Con búsqueda: todas las coincidencias de la ruta.
+                        return terms.length === 0 ? lista.slice(0, 20) : lista;
                     },
                     get selectedClienteName() {
                         const clientes = this.clientes || {};
@@ -1270,7 +1285,7 @@
                         $wire.cargarDatosCliente(this.selectedClienteId);
                     }
                 }">
-                        <button @click="if (!canSelect) return; open = !open" type="button" :disabled="!canSelect"
+                        <button @click="if (!canSelect) return; open = !open; if (open) focusSearch()" type="button" :disabled="!canSelect"
                             class="w-full flex items-center justify-between px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg shadow-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm text-left focus:ring-1 focus:ring-primary-500 transition-all active:bg-gray-50 dark:active:bg-gray-700"
                             :style="!canSelect ? 'opacity:.65; cursor:not-allowed;' : ''">
                             <span x-text="selectedClienteName" class="block truncate"
@@ -1284,8 +1299,7 @@
                         <div x-show="open" @click.away="open = false" x-cloak
                             class="absolute z-[60] mt-1 w-full left-0 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg shadow-xl max-h-80 overflow-hidden">
                             <div class="p-2 border-b border-gray-200 dark:border-gray-700">
-                                <input x-model="search"
-                                    @input.debounce.500ms="$wire.buscarClientesMobile($event.target.value)"
+                                <input x-ref="searchInput" x-model="search"
                                     type="text" placeholder="Buscar cliente..."
                                     class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-1 focus:ring-primary-500">
                                 <p class="mt-1 px-1 text-[10px] text-gray-500 dark:text-gray-400">
