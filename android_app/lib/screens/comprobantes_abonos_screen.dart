@@ -11,6 +11,7 @@ import '../widgets/boton_modo_oscuro.dart';
 import '../widgets/boton_sync.dart';
 import '../widgets/chip_ruta.dart';
 import '../widgets/comprobante_flujo.dart';
+import '../widgets/filtro_fecha_sheet.dart';
 import '../widgets/menu_lateral.dart';
 
 /// "Comprobantes de Abonos": comprobantes (imagen o PDF) generados al registrar
@@ -31,8 +32,13 @@ class _ComprobantesAbonosScreenState extends State<ComprobantesAbonosScreen> {
   List<ComprobanteAbono> _datos = const [];
   int? _idRuta;
 
-  /// Periodo del filtro de fecha (igual que el web, "hoy" por defecto).
-  String _periodo = 'todos';
+  /// Rango del filtro de fecha (por defecto "hoy", igual que la vista Abonos).
+  DateTime _desde = DateTime.now();
+  DateTime _hasta = DateTime.now();
+  String _periodo = 'hoy';
+
+  /// Para inicializar el filtro por defecto una sola vez.
+  bool _primero = true;
 
   /// Filtro por estado: todos | enviados | no enviados.
   String _estado = 'todos';
@@ -48,6 +54,13 @@ class _ComprobantesAbonosScreenState extends State<ComprobantesAbonosScreen> {
 
     if (_idRuta != idActual) {
       _idRuta = idActual;
+      if (_primero) {
+        _primero = false;
+        // El filtro de fecha se muestra solo a quien puede "Actualizar
+        // Comprobante Abono" y arranca en "hoy" (igual que la app y el web).
+        // Sin ese permiso el control no aparece, asi que se lista todo.
+        _aplicarPeriodo(_puede('Actualizar Comprobante Abono') ? 'hoy' : 'todos');
+      }
       _datos = const [];
       _cargar();
     } else if ((_descargandoPrev && !estado.descargando) ||
@@ -88,26 +101,73 @@ class _ComprobantesAbonosScreenState extends State<ComprobantesAbonosScreen> {
   // Filtros
   // ---------------------------------------------------------------------------
 
-  (DateTime, DateTime) get _rango {
+  /// Fija el rango Desde/Hasta segun el periodo elegido (igual que "Abonos").
+  void _aplicarPeriodo(String periodo) {
     final hoy = DateTime.now();
     final d0 = DateTime(hoy.year, hoy.month, hoy.day);
-    switch (_periodo) {
-      case 'hoy':
-        return (d0, d0);
+    switch (periodo) {
       case 'ayer':
-        final ayer = d0.subtract(const Duration(days: 1));
-        return (ayer, ayer);
+        _desde = d0.subtract(const Duration(days: 1));
+        _hasta = _desde;
+        break;
       case 'semana':
-        return (d0.subtract(Duration(days: d0.weekday - 1)), d0);
+        _desde = d0.subtract(Duration(days: d0.weekday - 1));
+        _hasta = d0;
+        break;
       case 'mes':
-        return (DateTime(hoy.year, hoy.month, 1), d0);
-      default: // todos
-        return (DateTime(2000), DateTime(2100));
+        _desde = DateTime(hoy.year, hoy.month, 1);
+        _hasta = d0;
+        break;
+      case 'todos':
+        _desde = DateTime(2000);
+        _hasta = DateTime(2100);
+        break;
+      case 'personalizado':
+        break;
+      default: // hoy
+        _desde = d0;
+        _hasta = d0;
     }
+    _periodo = periodo;
+  }
+
+  static const List<String> _mesesCortos = [
+    'ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN',
+    'JUL', 'AGO', 'SET', 'OCT', 'NOV', 'DIC',
+  ];
+
+  /// "11 DIC 2026" (abreviaturas en espanol, sin depender del locale).
+  static String _etiquetaDia(DateTime fecha) =>
+      '${fecha.day} ${_mesesCortos[fecha.month - 1]} ${fecha.year}';
+
+  String get _etiquetaFiltro => '${_etiquetaDia(_desde)} - ${_etiquetaDia(_hasta)}';
+
+  /// Abre la hoja "Filtrar por fecha" (la misma de la vista Abonos).
+  Future<void> _abrirFiltroFecha() async {
+    final c = AppColors.of(context);
+    final resultado = await showModalBottomSheet<FiltroFechaResult>(
+      context: context,
+      backgroundColor: c.tarjeta,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (_) => FiltroFechaSheet(
+        periodo: _periodo,
+        desde: _desde,
+        hasta: _hasta,
+      ),
+    );
+    if (resultado == null || !mounted) return;
+    setState(() {
+      _periodo = resultado.periodo;
+      _desde = resultado.desde;
+      _hasta = resultado.hasta;
+    });
   }
 
   List<ComprobanteAbono> get _filtrados {
-    final (desde, hasta) = _rango;
+    final desde = DateTime(_desde.year, _desde.month, _desde.day);
+    final hasta = DateTime(_hasta.year, _hasta.month, _hasta.day);
     return _datos.where((c) {
       if (_estado == 'enviados' && !c.enviado) return false;
       if (_estado == 'no_enviados' && c.enviado) return false;
@@ -340,41 +400,26 @@ class _ComprobantesAbonosScreenState extends State<ComprobantesAbonosScreen> {
   }
 
   Widget _filtros(AppColors c) {
-    const periodos = [
-      ['hoy', 'Hoy'],
-      ['ayer', 'Ayer'],
-      ['semana', 'Semana'],
-      ['mes', 'Mes'],
-      ['todos', 'Todos'],
-    ];
     const estados = [
       ['todos', 'Todos'],
       ['enviados', 'Enviados'],
       ['no_enviados', 'No enviados'],
     ];
+    // El filtro de fecha solo se muestra a quien puede "Actualizar Comprobante
+    // Abono" (igual que el web).
+    final puedeFiltrar = _puede('Actualizar Comprobante Abono');
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-          child: Row(
-            children: [
-              for (final opcion in periodos)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text(opcion[1]),
-                    selected: _periodo == opcion[0],
-                    onSelected: (_) => setState(() => _periodo = opcion[0]),
-                  ),
-                ),
-            ],
+        if (puedeFiltrar)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            child: _botonFiltroFecha(c),
           ),
-        ),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
           child: Row(
             children: [
               for (final opcion in estados)
@@ -390,6 +435,44 @@ class _ComprobantesAbonosScreenState extends State<ComprobantesAbonosScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  /// Boton unico del filtro de fecha (igual que la vista "Abonos"): muestra el
+  /// rango elegido y abre la hoja "Filtrar por fecha".
+  Widget _botonFiltroFecha(AppColors c) {
+    return Material(
+      color: c.tarjeta,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: _abrirFiltroFecha,
+        child: Container(
+          height: 46,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            border: Border.all(color: c.borde),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.calendar_today_outlined, size: 16, color: c.azulTexto),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  _etiquetaFiltro,
+                  style: TextStyle(
+                    color: c.texto,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Icon(Icons.keyboard_arrow_down, size: 18, color: c.label),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -443,35 +526,73 @@ class _ComprobantesAbonosScreenState extends State<ComprobantesAbonosScreen> {
     final enviado = comprobante.enviado;
     final colorEstado = enviado ? const Color(0xFF16A34A) : c.rojo;
 
+    // Botones de accion: cada uno respeta el permiso del rol.
+    final acciones = <Widget>[
+      if (puedeVerArchivo && tieneArchivo)
+        _botonAccion(
+          icono: Icons.visibility_outlined,
+          texto: 'Ver comprobante',
+          alPulsar: () => _ver(comprobante),
+        ),
+      if (puedeEnviar)
+        _botonAccion(
+          icono: Icons.send_outlined,
+          texto: 'Enviar',
+          alPulsar: () => _enviar(comprobante),
+        ),
+      if (puedeActualizar)
+        _botonAccion(
+          icono: Icons.edit_outlined,
+          texto: 'Editar',
+          alPulsar: () => _editar(comprobante),
+        ),
+      if (puedeEliminar)
+        _botonAccion(
+          icono: Icons.delete_outline,
+          texto: 'Eliminar',
+          alPulsar: () => _eliminar(comprobante),
+          fondo: c.rojo,
+          colorTexto: Colors.white,
+        ),
+    ];
+
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: c.tarjeta,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: c.borde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Cliente y monto.
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: Text(
                   comprobante.clienteNombre ?? '—',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                       color: c.texto, fontSize: 15, fontWeight: FontWeight.w800),
                 ),
               ),
+              const SizedBox(width: 8),
               Text(
                 Moneda.formatear(comprobante.monto),
                 style: TextStyle(
-                    color: c.texto, fontSize: 15, fontWeight: FontWeight.w900),
+                    color: c.texto, fontSize: 16, fontWeight: FontWeight.w900),
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          Row(
+          const SizedBox(height: 8),
+          // Estado de envio y formato.
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -480,9 +601,12 @@ class _ComprobantesAbonosScreenState extends State<ComprobantesAbonosScreen> {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      enviado ? Icons.check_circle_outline : Icons.cancel_outlined,
+                      enviado
+                          ? Icons.check_circle_outline
+                          : Icons.cancel_outlined,
                       size: 14,
                       color: colorEstado,
                     ),
@@ -497,7 +621,6 @@ class _ComprobantesAbonosScreenState extends State<ComprobantesAbonosScreen> {
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
@@ -514,65 +637,62 @@ class _ComprobantesAbonosScreenState extends State<ComprobantesAbonosScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          Text(
-            'Fecha: ${Fechas.fechaHora(comprobante.fechaAbono)}',
-            style: TextStyle(color: c.label, fontSize: 12),
-          ),
-          if (enviado && (comprobante.fechaEnvio?.isNotEmpty ?? false))
-            Text(
-              'Enviado: ${Fechas.fechaHora(comprobante.fechaEnvio)}',
-              style: TextStyle(color: c.label, fontSize: 12),
-            ),
-          if (comprobante.usuarioNombre?.trim().isNotEmpty ?? false)
-            Text('Usuario: ${comprobante.usuarioNombre!.trim()}',
-                style: TextStyle(color: c.label, fontSize: 12)),
-          if (comprobante.observaciones?.trim().isNotEmpty ?? false)
-            Text('Nota: ${comprobante.observaciones!.trim()}',
-                style: TextStyle(color: c.label, fontSize: 12)),
-
           const SizedBox(height: 10),
-          // Botones de accion: se ajustan al ancho del telefono y bajan de
-          // linea solos (Wrap). Cada uno respeta el permiso del rol.
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              if (puedeVerArchivo && tieneArchivo)
-                _botonAccion(
-                  icono: Icons.visibility_outlined,
-                  texto: 'Ver',
-                  alPulsar: () => _ver(comprobante),
-                ),
-              if (puedeEnviar)
-                _botonAccion(
-                  icono: Icons.send_outlined,
-                  texto: 'Enviar',
-                  alPulsar: () => _enviar(comprobante),
-                ),
-              if (puedeActualizar)
-                _botonAccion(
-                  icono: Icons.edit_outlined,
-                  texto: 'Editar',
-                  alPulsar: () => _editar(comprobante),
-                ),
-              if (puedeEliminar)
-                _botonAccion(
-                  icono: Icons.delete_outline,
-                  texto: 'Eliminar',
-                  alPulsar: () => _eliminar(comprobante),
-                  fondo: c.rojo,
-                  colorTexto: Colors.white,
-                ),
-            ],
+          // Datos del comprobante (etiqueta + valor en columnas alineadas).
+          _dato(c, 'Fecha', Fechas.fechaHora(comprobante.fechaAbono)),
+          if (enviado && (comprobante.fechaEnvio?.isNotEmpty ?? false))
+            _dato(c, 'Enviado', Fechas.fechaHora(comprobante.fechaEnvio)),
+          if (comprobante.usuarioNombre?.trim().isNotEmpty ?? false)
+            _dato(c, 'Usuario', comprobante.usuarioNombre!.trim()),
+          if (comprobante.observaciones?.trim().isNotEmpty ?? false)
+            _dato(c, 'Nota', comprobante.observaciones!.trim()),
+
+          if (acciones.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Divider(height: 1, color: c.borde),
+            const SizedBox(height: 10),
+            // Un boton por fila, a todo el ancho: se ve igual en cualquier
+            // telefono (no se amontonan ni se desbordan).
+            Column(
+              children: [
+                for (var i = 0; i < acciones.length; i++)
+                  Padding(
+                    padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
+                    child: SizedBox(width: double.infinity, child: acciones[i]),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// Fila de dato: etiqueta alineada a la izquierda y valor al lado.
+  Widget _dato(AppColors c, String etiqueta, String valor) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 3),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 62,
+            child: Text(etiqueta, style: TextStyle(color: c.label, fontSize: 12)),
+          ),
+          Expanded(
+            child: Text(
+              valor,
+              style: TextStyle(
+                  color: c.texto, fontSize: 12, fontWeight: FontWeight.w600),
+            ),
           ),
         ],
       ),
     );
   }
 
-  /// Boton pequeño de accion: no ocupa todo el ancho (el tema los hace de ancho
-  /// completo por defecto) para que fluyan en varias lineas segun el telefono.
+  /// Boton de accion de la tarjeta. Se coloca a todo el ancho (uno por fila),
+  /// asi se ve igual en cualquier telefono.
   Widget _botonAccion({
     required IconData icono,
     required String texto,
