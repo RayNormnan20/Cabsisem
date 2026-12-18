@@ -156,7 +156,7 @@ class SyncController extends Controller
         $pagina = max((int) $request->query('page', 1), 1);
 
         $abonosQuery = Abonos::query()
-            ->when($since, fn ($query) => $query->where('updated_at', '>', $since))
+            ->when($since, fn ($query) => $query->where('updated_at', '>=', $since))
             ->when($idRuta, fn ($query) => $query->where('id_ruta', $idRuta));
 
         $totalAbonos = (clone $abonosQuery)->count();
@@ -170,7 +170,7 @@ class SyncController extends Controller
         $creditos = [];
         if ($pagina === 1) {
             $creditos = Creditos::query()
-                ->when($since, fn ($query) => $query->where('updated_at', '>', $since))
+                ->when($since, fn ($query) => $query->where('updated_at', '>=', $since))
                 ->when($idRuta, fn ($query) => $query->where('id_ruta', $idRuta))
                 ->with(['cliente', 'usuarioCreador', 'conceptosCredito', 'tipoPago'])
                 ->get();
@@ -210,7 +210,7 @@ class SyncController extends Controller
         $comprobantesVigentes = null;
         if ($pagina === 1) {
             $comprobantes = ComprobanteAbono::query()
-                ->when($since, fn ($query) => $query->where('updated_at', '>', $since))
+                ->when($since, fn ($query) => $query->where('updated_at', '>=', $since))
                 ->when($idRuta, fn ($query) => $query->where('id_ruta', $idRuta))
                 ->with('usuario')
                 ->orderBy('id_comprobante_abono')
