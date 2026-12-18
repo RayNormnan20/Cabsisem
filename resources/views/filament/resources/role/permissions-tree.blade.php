@@ -57,12 +57,16 @@
         'general settings' => 'general settings',
         'gestionar accesos ruta' => 'general settings',
         'accesos ruta' => 'general settings',
+        // Comprobante de abono (unifica plural/singular con el resto de permisos)
+        'comprobantes abonos' => 'Comprobante Abono',
+        'comprobante abonos' => 'Comprobante Abono',
+        'comprobantes abono' => 'Comprobante Abono',
     ];
 
     foreach ($permissions as $perm) {
         $name = $perm->name;
         // Detectar el "módulo" quitando el verbo inicial
-        $subject = preg_replace('/^(Crear|Listar|Ver|Eliminar|Actualizar|Editar|Gestionar|Cerrar|Abrir|Manage|Import|Exportar|View|List)\s+/iu', '', $name);
+        $subject = preg_replace('/^(Crear|Listar|Ver|Eliminar|Actualizar|Editar|Gestionar|Cerrar|Abrir|Enviar|Manage|Import|Exportar|View|List)\s+/iu', '', $name);
         $subject = trim($subject);
         $subject = preg_replace('/\s+(PDF|Excel)$/iu', '', $subject);
 
