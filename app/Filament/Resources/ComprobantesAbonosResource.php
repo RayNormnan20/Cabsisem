@@ -43,6 +43,31 @@ class ComprobantesAbonosResource extends Resource
         return __('Movimientos');
     }
 
+    /**
+     * Acceso a la seccion "Comprobantes de Abonos" (menu del web y listado).
+     *
+     * Se comprueba el permiso real de Spatie (no la Policy/Gate) para que la
+     * opcion y el listado respeten las casillas del rol: "Gate::before" daria
+     * acceso siempre al rol "Super Admin". Basta con tener cualquiera de los
+     * permisos de comprobantes, igual que el aplicativo movil.
+     */
+    public static function canViewAny(): bool
+    {
+        foreach ([
+            'Listar Comprobantes Abonos',
+            'Ver Comprobante Abono',
+            'Enviar Comprobante Abono',
+            'Actualizar Comprobante Abono',
+            'Eliminar Comprobante Abono',
+        ] as $permiso) {
+            if (static::tienePermiso($permiso)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public static function form(Form $form): Form
     {
         return $form->schema([
@@ -244,7 +269,7 @@ class ComprobantesAbonosResource extends Resource
         $user = auth()->user();
 
         return $user instanceof \App\Models\User
-            && $user->hasPermissionTo($permiso);
+            && $user->getAllPermissions()->contains('name', $permiso);
     }
 
     public static function getPages(): array
