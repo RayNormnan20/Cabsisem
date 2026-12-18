@@ -666,13 +666,13 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
       }
       if (!mounted) return;
 
-      // Abono en EFECTIVO: se ofrece enviar el comprobante al cliente (imagen
-      // o PDF con cliente, fecha, hora y monto) por WhatsApp. Solo si la opcion
-      // esta activa. Se hace ANTES del aviso de guardado porque ese aviso puede
-      // cerrar la pantalla (y con ella el contexto de los dialogos).
-      if (original == null &&
-          _tipoConcepto == 'Efectivo' &&
-          estado.preguntarComprobanteEfectivo) {
+      // Abono en EFECTIVO: SIEMPRE se genera el comprobante (imagen o PDF con
+      // cliente, fecha, hora y monto). La opcion "preguntar_comprobante_efectivo"
+      // solo decide si se pregunta al cobrador si desea enviarlo por WhatsApp;
+      // si esta desactivada, el comprobante igual se genera y queda registrado.
+      // Se hace ANTES del aviso de guardado porque ese aviso puede cerrar la
+      // pantalla (y con ella el contexto de los dialogos).
+      if (original == null && _tipoConcepto == 'Efectivo') {
         final cliente = await estado.clientePorId(widget.credito.idCliente);
         if (!mounted) return;
         await ofrecerEnviarComprobante(
@@ -688,6 +688,7 @@ class _PanelPagoAbonoState extends State<PanelPagoAbono> {
           idCliente: widget.credito.idCliente,
           fecha: datos.fechaPago,
           referencia: datos.referencia,
+          preguntarEnvio: estado.preguntarComprobanteEfectivo,
         );
         if (!mounted) return;
       }

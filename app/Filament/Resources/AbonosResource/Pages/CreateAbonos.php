@@ -10,6 +10,7 @@ use App\Models\ConceptoAbono;
 use App\Models\Creditos;
 use App\Models\Ruta;
 use App\Models\LogActividad;
+use App\Services\ComprobanteAbonoService;
 use App\Settings\GeneralSettings;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
@@ -1781,6 +1782,11 @@ class CreateAbonos extends CreateRecord
     {
         $this->persistResponsiveComprobante();
 
+        // Abono en EFECTIVO: el web tambien genera el comprobante. No se
+        // pregunta si enviar o no; queda como "no enviado" y luego se puede
+        // marcar como enviado desde el listado de "Comprobantes de Abonos".
+        $this->generarComprobanteEfectivo();
+
         // Confirmar que el crédito se actualizó correctamente
         $credito = Creditos::find($this->record->id_credito);
         if ($credito) {
@@ -1838,7 +1844,24 @@ class CreateAbonos extends CreateRecord
         session()->flash('mobile_success', $this->getCreatedNotificationTitle());
     }
 
+    /**
+     * Genera el comprobante del abono cuando su concepto es "Efectivo".
+     *
+     * Nunca interrumpe el registro del abono: si la generacion falla, solo se
+     * reporta y el abono queda creado igual.
+     */
+    protected function generarComprobanteEfectivo(): void
+    {
+        if (! $this->record) {
+            return;
+        }
 
+        try {
+            app(ComprobanteAbonoService::class)->generarParaAbono($this->record);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
 
     protected function getFormActions(): array
     {

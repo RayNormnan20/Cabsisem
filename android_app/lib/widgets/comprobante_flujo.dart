@@ -8,13 +8,19 @@ import '../models/comprobante_abono.dart';
 import '../repositories/comprobante_abono_repository.dart';
 import '../state/app_state.dart';
 
-/// Flujo "enviar comprobante de un abono en Efectivo".
+/// Flujo "comprobante de un abono en Efectivo".
 ///
-/// 1. Pregunta si se desea enviar (si la opcion esta activa).
-/// 2. Pide el formato (imagen o PDF), genera el archivo con cliente, fecha,
-///    hora y monto, y abre la hoja nativa de "compartir" (WhatsApp, etc.).
-/// 3. Al volver, pregunta si se llego a enviar: eso queda como estado
-///    enviado/no enviado, corregible despues.
+/// El comprobante se genera y se registra SIEMPRE (queda en el historial y se
+/// sube al servidor al sincronizar). Lo unico opcional es el envio: solo
+/// cuando [preguntarEnvio] es `true` (opcion "preguntar_comprobante_efectivo"
+/// del web) se pregunta si enviarlo y se abre WhatsApp.
+///
+/// 1. Si [preguntarEnvio], pregunta si se desea enviar y el formato
+///    (imagen o PDF); si no, se genera en imagen por defecto sin preguntar.
+/// 2. Genera el archivo con cliente, fecha, hora y monto.
+/// 3. Si se pidio enviar, abre la hoja nativa de "compartir" (WhatsApp, etc.)
+///    y al volver pregunta si se llego a enviar (estado enviado/no enviado).
+/// 4. Registra el comprobante y lo deja en cola para el servidor.
 Future<void> ofrecerEnviarComprobante(
   BuildContext context, {
   required AppState estado,
@@ -27,23 +33,36 @@ Future<void> ofrecerEnviarComprobante(
   int? idCliente,
   DateTime? fecha,
   String? referencia,
+  bool preguntarEnvio = true,
 }) async {
-  final quiere = await _confirmar(
-    context,
-    titulo: 'Enviar comprobante',
-    mensaje: '¿Deseas enviar el comprobante de ${Moneda.formatear(monto)} '
-        'a $clienteNombre?',
-    textoSi: 'Enviar',
-    textoNo: 'Ahora no',
-  );
-  if (quiere != true || !context.mounted) return;
-
-  final formato = await _elegirFormato(context);
-  if (formato == null || !context.mounted) return;
-
   final fechaAbono = fecha ?? DateTime.now();
   final origen = CompartirService.origenDe(context);
 
+  var formato = ComprobanteService.formatoImagen;
+  var compartir = false;
+
+  if (preguntarEnvio) {
+    final quiere = await _confirmar(
+      context,
+      titulo: 'Enviar comprobante',
+      mensaje: '¿Deseas enviar el comprobante de ${Moneda.formatear(monto)} '
+          'a $clienteNombre?',
+      textoSi: 'Enviar',
+      textoNo: 'Ahora no',
+    );
+    if (!context.mounted) return;
+
+    if (quiere == true) {
+      final elegido = await _elegirFormato(context);
+      if (!context.mounted) return;
+      if (elegido != null) {
+        formato = elegido;
+        compartir = true;
+      }
+    }
+  }
+
+  // 1) Generar el archivo SIEMPRE, para que el comprobante quede registrado.
   final String archivo;
   try {
     archivo = await ComprobanteService.generar(
@@ -59,18 +78,23 @@ Future<void> ofrecerEnviarComprobante(
     return;
   }
 
-  if (!context.mounted) return;
-  await _compartir(
-    context,
-    archivo: archivo,
-    clienteNombre: clienteNombre,
-    monto: monto,
-    origen: origen,
-  );
+  // 2) Compartir por WhatsApp solo si el cobrador lo pidio.
+  var enviado = false;
+  if (compartir && context.mounted) {
+    await _compartir(
+      context,
+      archivo: archivo,
+      clienteNombre: clienteNombre,
+      monto: monto,
+      origen: origen,
+    );
 
-  final enviado = await _confirmarEnvio(context);
-  if (!context.mounted) return;
+    if (!context.mounted) return;
+    enviado = await _confirmarEnvio(context);
+    if (!context.mounted) return;
+  }
 
+  // 3) Registrar el comprobante (siempre) y dejarlo en cola para el servidor.
   try {
     await estado.registrarComprobante(DatosComprobante(
       idRuta: idRuta,
@@ -85,14 +109,12 @@ Future<void> ofrecerEnviarComprobante(
       archivoLocal: archivo,
       enviado: enviado,
       fechaEnvio: enviado ? DateTime.now() : null,
-      canal: 'whatsapp',
+      canal: compartir ? 'whatsapp' : null,
     ));
     if (context.mounted) {
       _aviso(
         context,
-        enviado
-            ? 'Comprobante registrado como enviado.'
-            : 'Comprobante registrado como no enviado.',
+        enviado ? 'Comprobante registrado como enviado.' : 'Comprobante generado.',
       );
     }
   } catch (_) {
