@@ -291,6 +291,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _trasRecuperarSenal() async {
     // Al volver la conexion se reengancha el canal en vivo.
     _iniciarRealtime();
+    // Si se cerro sesion sin conexion y se volvio a entrar sin conexion, el
+    // equipo tiene la sesion local pero NO el token; se recupera antes de
+    // sincronizar (si no, la primera pasada daria "sesion expirada").
+    await _asegurarToken();
     final actual = ruta;
     if (actual == null) {
       unawaited(sincronizar(silencioso: true));
@@ -298,6 +302,36 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
     unawaited(_cargarDashboard(actual.idRuta));
     unawaited(_sincronizarInicial(actual.idRuta));
+  }
+
+  /// Garantiza que haya un token de sesion antes de sincronizar.
+  ///
+  /// Al cerrar sesion se borra el token local; si eso ocurre SIN conexion, el
+  /// servidor no llega a invalidarlo y luego se puede volver a entrar sin
+  /// conexion (sesion local + credenciales guardadas) pero SIN token. Esa
+  /// sesion debe poder subir sus registros en cuanto vuelva la senal, asi que
+  /// aqui se recupera un token nuevo con las credenciales guardadas.
+  Future<void> _asegurarToken() async {
+    final token = await TokenStore.leer();
+    if (token != null && token.isNotEmpty) return;
+
+    final credenciales = await TokenStore.leerCredenciales();
+    if (credenciales == null) return;
+
+    try {
+      final sesion = await _auth.login(
+        login: credenciales.login,
+        password: credenciales.password,
+      );
+      usuario = sesion.usuario;
+      rutas = sesion.rutas;
+      await _rutas.guardarRutas(sesion.rutas);
+      await prefs.setUsuarioJson(jsonEncode(sesion.usuario.toJson()));
+      _notificar();
+    } catch (_) {
+      // Si no se puede renovar (credenciales cambiadas o sin red real), la
+      // sincronizacion lo resolvera pidiendo volver a iniciar sesion.
+    }
   }
 
   /// Sincroniza la ruta activa reutilizando lo que ya hay en el telefono.
@@ -874,6 +908,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _notificar();
 
     try {
+      // Si la sesion se reabrio sin conexion (sin token), se recupera uno nuevo
+      // con las credenciales guardadas antes de tocar la red: si no, la pasada
+      // daria "sesion expirada" y sacaria al usuario teniendo registros en cola.
+      await _asegurarToken();
       // Refresca la configuracion general del web (flags) aprovechando que hay
       // conexion, para que un cambio hecho en el web no requiera reiniciar
       // sesion en el aplicativo.

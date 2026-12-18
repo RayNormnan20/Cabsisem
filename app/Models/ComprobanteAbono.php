@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Comprobante de abono enviado al cliente (imagen o PDF).
@@ -70,6 +71,33 @@ class ComprobanteAbono extends Model
         static::creating(function ($comprobante) {
             if (! $comprobante->id_usuario) {
                 $comprobante->id_usuario = auth()->id();
+            }
+        });
+
+        // Al eliminar el comprobante se borra tambien su archivo del almacen:
+        // son datos que ya no se van a usar y quedarian sin referencias.
+        static::deleting(function ($comprobante) {
+            if (! empty($comprobante->archivo)) {
+                Storage::disk('public')->delete($comprobante->archivo);
+            }
+        });
+
+        // Si se reemplaza el archivo por uno nuevo (p. ej. el aplicativo vuelve
+        // a mandar la imagen al marcar enviado), se borra el anterior para no
+        // dejar archivos sin referencias.
+        static::updating(function ($comprobante) {
+            if (! $comprobante->isDirty('archivo')) {
+                return;
+            }
+
+            $nuevo = $comprobante->archivo;
+            if (empty($nuevo)) {
+                return;
+            }
+
+            $anterior = $comprobante->getOriginal('archivo');
+            if (! empty($anterior) && $anterior !== $nuevo) {
+                Storage::disk('public')->delete($anterior);
             }
         });
     }

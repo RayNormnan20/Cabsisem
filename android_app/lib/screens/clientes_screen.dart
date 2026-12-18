@@ -308,7 +308,8 @@ class _ClientesScreenState extends State<ClientesScreen> {
       );
     }
 
-    final saldo = Moneda.formatear(credito.saldo).replaceFirst('S/', r'$');
+    // El saldo se muestra en soles (S/), igual que en el web.
+    final saldo = Moneda.formatear(credito.saldo);
     return Text.rich(
       TextSpan(
         children: [

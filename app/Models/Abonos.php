@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use App\Events\AbonoCreated;
 use App\Events\AbonoUpdated;
 use App\Events\MovimientoCreated;
@@ -94,6 +95,22 @@ class Abonos extends Model
                 if ($abono->activar_segundo_recorrido) {
                     $abono->activar_segundo_recorrido = false;
                     $abono->saveQuietly(); // Usar saveQuietly para evitar disparar eventos infinitos
+                }
+            }
+        });
+
+        // Al eliminar un abono, la base borra por CASCADA sus comprobantes
+        // (`comprobantes_abono`.`id_abono`), pero eso ocurre sin pasar por
+        // Eloquent: por eso aqui, ANTES del delete, se borran tambien sus
+        // archivos del almacen para que no queden sin referencias.
+        static::deleting(function ($abono) {
+            $archivos = ComprobanteAbono::withTrashed()
+                ->where('id_abono', $abono->id_abono)
+                ->pluck('archivo');
+
+            foreach ($archivos as $archivo) {
+                if (! empty($archivo)) {
+                    Storage::disk('public')->delete($archivo);
                 }
             }
         });
