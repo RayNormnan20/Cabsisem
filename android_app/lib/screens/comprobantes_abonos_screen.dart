@@ -292,8 +292,9 @@ class _ComprobantesAbonosScreenState extends State<ComprobantesAbonosScreen> {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    // Basta con tener cualquier permiso de comprobantes (ver, editar, eliminar,
-    // reenviar o listar) para entrar a la vista.
+    // El acceso a la vista depende de "Listar Comprobantes Abonos" (igual que
+    // la opcion del menu en el web). Ya dentro, cada accion se muestra segun su
+    // permiso propio (Ver/Enviar/Actualizar/Eliminar).
     final puedeVer = AppScope.of(context).puedeVerComprobantes;
 
     if (!puedeVer) {
