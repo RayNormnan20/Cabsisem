@@ -346,7 +346,9 @@ class _ClientesScreenState extends State<ClientesScreen> {
             const SizedBox(height: 12),
             OutlinedButton.icon(
               onPressed: () async {
-                await AppScope.of(context).descargar();
+                // Boton explicito de "descargar": siempre baja el historial
+                // completo (no el pull incremental).
+                await AppScope.of(context).descargar(forzarCompleto: true);
                 if (mounted) _recargar();
               },
               icon: const Icon(Icons.download_outlined),

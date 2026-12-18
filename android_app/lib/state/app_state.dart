@@ -349,7 +349,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     // quedan vacios en los datos ya guardados. Si falla por red, se reintenta
     // en el proximo intento de sincronizar.
     if (prefs.datosVersion != _datosVersionActual) {
-      await descargar();
+      await descargar(forzarCompleto: true);
       if (prefs.datosVersion != _datosVersionActual) return;
     }
 
@@ -736,7 +736,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   ///     selector de clientes y los listados ya funcionan.
   ///  2. El historial de abonos (pesado, miles de filas paginadas) en segundo
   ///     plano, sin dejar la app "colgada" mientras tanto.
-  Future<void> descargar() async {
+  ///
+  /// Con [forzarCompleto] se baja SIEMPRE todo el historial de abonos (primera
+  /// vez de la ruta, migracion de datos o el boton "Descargar datos de la
+  /// ruta"). Sin el, si la ruta ya tiene su marca de pull solo se piden los
+  /// abonos que cambiaron: bajar 28.000 abonos en cada "desliza para
+  /// actualizar" era lo que dejaba la sincronizacion pesada una y otra vez.
+  Future<void> descargar({bool forzarCompleto = false}) async {
     final actual = ruta;
     if (actual == null || _descargaEnCurso) return;
 
@@ -818,7 +824,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       sincronizando = true;
       _notificar();
       try {
-        final serverTime = await _abonos.descargarDeRuta(actual.idRuta);
+        // Sin marca de pull (o con [forzarCompleto]) se baja el historial
+        // completo; si ya hay marca, solo los abonos que cambiaron desde
+        // entonces (el pull incremental ligero).
+        final since =
+            forzarCompleto ? null : prefs.ultimoPullDeRuta(actual.idRuta);
+        final serverTime =
+            await _abonos.descargarDeRuta(actual.idRuta, since: since);
         await prefs.setUltimaDescarga(DateTime.now().toIso8601String());
         // La marca del pull incremental se toma de la hora del SERVIDOR (no del
         // telefono): con el reloj del equipo desfasado se saltarian abonos.

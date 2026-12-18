@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+
 import '../../models/abono.dart';
 import '../../models/comprobante_abono.dart';
 import '../../models/outbox_item.dart';
@@ -289,15 +291,14 @@ class SyncService {
     return datos;
   }
 
-  Future<String?> _leerBase64(String ruta, {String mime = 'image/jpeg'}) async {
-    try {
-      final archivo = File(ruta);
-      if (!await archivo.exists()) return null;
-      final bytes = await archivo.readAsBytes();
-      return 'data:$mime;base64,${base64Encode(bytes)}';
-    } catch (_) {
-      return null;
-    }
+  /// Lee el archivo y devuelve `data:<mime>;base64,...`.
+  ///
+  /// La lectura y la codificacion base64 se hacen en un isolate aparte
+  /// (`compute`): un archivo grande (PNG/PDF del comprobante o foto del abono)
+  /// no debe bloquear el hilo de la interfaz durante la sincronizacion, que es
+  /// lo que hacia saltar el aviso "System UI isn't responding" del celular.
+  Future<String?> _leerBase64(String ruta, {String mime = 'image/jpeg'}) {
+    return compute(_archivoBase64, <String>[ruta, mime]);
   }
 
   // ---------------------------------------------------------------------------
@@ -447,5 +448,21 @@ class SyncService {
     }
 
     return nuevos + creditosBorrados;
+  }
+}
+
+/// Lee un archivo del telefono y lo devuelve como `data:<mime>;base64,...`.
+///
+/// Es una funcion de NIVEL SUPERIOR (no un metodo) para poder ejecutarse en un
+/// isolate aparte con `compute`. Devuelve `null` si el archivo no existe o
+/// falla la lectura.
+String? _archivoBase64(List<String> peticion) {
+  try {
+    final archivo = File(peticion[0]);
+    if (!archivo.existsSync()) return null;
+    final bytes = archivo.readAsBytesSync();
+    return 'data:${peticion[1]};base64,${base64Encode(bytes)}';
+  } catch (_) {
+    return null;
   }
 }

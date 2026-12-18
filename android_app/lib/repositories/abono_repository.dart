@@ -93,6 +93,13 @@ class AbonoRepository {
   /// Tamano de pagina que se le pide a la API de abonos (tope del backend).
   static const int _abonosPorPagina = 1000;
 
+  /// Cada cuantas filas se cede el hilo durante el guardado del historial.
+  ///
+  /// El guardado de miles de abonos corre en el hilo de la interfaz; si se
+  /// hace de un tiron, Android lo da por "no responde" (ANR). Ceder el hilo
+  /// cada cierto numero de filas reparte ese trabajo sin cambiar el resultado.
+  static const int _filasPorRespiro = 500;
+
   // ---------------------------------------------------------------------------
   // Descarga desde el servidor
   // ---------------------------------------------------------------------------
@@ -224,18 +231,26 @@ class AbonoRepository {
       );
       await txn.delete('tmp_abonos_vigentes');
       final temporal = txn.batch();
+      var filasTemp = 0;
       for (final id in idsVigentes) {
         temporal.insert(
           'tmp_abonos_vigentes',
           {'id': id},
           conflictAlgorithm: ConflictAlgorithm.replace,
         );
+        // Cede el hilo cada cierto numero de filas: sin esto, una ruta con
+        // miles de abonos mantiene ocupado el hilo de la interfaz varios
+        // segundos y Android muestra "System UI isn't responding".
+        if (++filasTemp % _filasPorRespiro == 0) {
+          await Future<void>.delayed(Duration.zero);
+        }
       }
       await temporal.commit(noResult: true);
     }
 
     final lote = txn.batch();
     var nuevos = 0;
+    var procesadas = 0;
     for (final abono in abonos) {
       final claveExistente = estadoPorClave.containsKey(abono.clave)
           ? abono.clave
@@ -248,18 +263,22 @@ class AbonoRepository {
           conflictAlgorithm: ConflictAlgorithm.replace,
         );
         nuevos++;
-        continue;
+      } else if (estadoPorClave[claveExistente] == EstadoSync.eliminando) {
+        // Nunca resucitar un abono que el usuario elimino en el telefono.
+      } else {
+        lote.update(
+          'abonos',
+          abono.aDb(),
+          where: 'clave = ?',
+          whereArgs: [claveExistente],
+        );
       }
 
-      // Nunca resucitar un abono que el usuario elimino en el telefono.
-      if (estadoPorClave[claveExistente] == EstadoSync.eliminando) continue;
-
-      lote.update(
-        'abonos',
-        abono.aDb(),
-        where: 'clave = ?',
-        whereArgs: [claveExistente],
-      );
+      // Igual que con la tabla temporal: se reparte el trabajo para que la
+      // interfaz siga respondiendo mientras se guarda el historial completo.
+      if (++procesadas % _filasPorRespiro == 0) {
+        await Future<void>.delayed(Duration.zero);
+      }
     }
 
     if (idsVigentes != null) {

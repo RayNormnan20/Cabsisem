@@ -1073,7 +1073,8 @@ class _CreditosScreenState extends State<CreditosScreen> {
           const SizedBox(height: 12),
           OutlinedButton.icon(
             onPressed: () async {
-              await AppScope.of(context).descargar();
+              // Boton explicito de "descargar": baja el historial completo.
+              await AppScope.of(context).descargar(forzarCompleto: true);
               if (mounted) await _recargar();
             },
             icon: const Icon(Icons.download_outlined),
