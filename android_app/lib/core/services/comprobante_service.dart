@@ -19,9 +19,6 @@ import '../utils/formatters.dart';
 class ComprobanteService {
   ComprobanteService._();
 
-  /// Nombre que aparece en la cabecera del comprobante.
-  static const String empresa = 'CABSISEM';
-
   static const String formatoImagen = 'imagen';
   static const String formatoPdf = 'pdf';
 
@@ -110,10 +107,10 @@ class ComprobanteService {
       painter.paint(canvas, Offset(0, y));
     }
 
-    dibujar(empresa, 46, size: 52, color: const Color(0xFFFFFFFF),
-        peso: FontWeight.w800, align: TextAlign.center);
-    dibujar('COMPROBANTE DE PAGO', 120, size: 26,
-        color: const Color(0xFF93C5FD), align: TextAlign.center);
+    dibujar('COMPROBANTE DE PAGO', 72, size: 36,
+        color: const Color(0xFFFFFFFF),
+        peso: FontWeight.w800,
+        align: TextAlign.center);
 
     // Filas de datos.
     final x = 56.0;
@@ -210,17 +207,11 @@ class ComprobanteService {
                 ),
                 child: pw.Column(
                   children: [
-                    pw.Text(empresa,
-                        style: pw.TextStyle(
-                          fontSize: 26,
-                          fontWeight: pw.FontWeight.bold,
-                          color: const PdfColor.fromInt(0xFFFFFFFF),
-                        )),
-                    pw.SizedBox(height: 4),
                     pw.Text('COMPROBANTE DE PAGO',
                         style: pw.TextStyle(
-                          fontSize: 14,
-                          color: const PdfColor.fromInt(0xFF93C5FD),
+                          fontSize: 20,
+                          fontWeight: pw.FontWeight.bold,
+                          color: const PdfColor.fromInt(0xFFFFFFFF),
                         )),
                   ],
                 ),

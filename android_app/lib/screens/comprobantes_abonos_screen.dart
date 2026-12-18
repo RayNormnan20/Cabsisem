@@ -433,7 +433,11 @@ class _ComprobantesAbonosScreenState extends State<ComprobantesAbonosScreen> {
     final puedeVerArchivo = _puede('Ver Comprobante Abono');
     final puedeActualizar = _puede('Actualizar Comprobante Abono');
     final puedeEliminar = _puede('Eliminar Comprobante Abono');
-    final puedeEnviar = _puede('Enviar Comprobante Abono');
+    // Enviar: lo permite el permiso propio de envio o, si no lo tiene, el de
+    // actualizar (marcar el estado de envio es una actualizacion del registro),
+    // igual que el boton "Enviar" del panel web.
+    final puedeEnviar =
+        _puede('Enviar Comprobante Abono') || puedeActualizar;
     final tieneArchivo = (comprobante.archivoLocal?.isNotEmpty ?? false) ||
         (comprobante.archivoUrl?.isNotEmpty ?? false);
 
