@@ -315,8 +315,10 @@ class SyncService {
     if (idRuta == null) return 0;
 
     // Sin marca previa (primera vez) tambien se baja completo: no se puede
-    // reconciliar a medias ni dejar la ruta incompleta.
-    final since = reconciliar ? null : _prefs.ultimoPullDeRuta(idRuta);
+    // reconciliar a medias ni dejar la ruta incompleta. Con marca se usa un
+    // margen de seguridad (ver `sincePullDeRuta`) para no saltar un abono que
+    // se confirmo justo despues de la pasada anterior.
+    final since = reconciliar ? null : _prefs.sincePullDeRuta(idRuta);
 
     var pagina = 1;
     var ultimaPagina = 1;

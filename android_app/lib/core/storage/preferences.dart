@@ -116,6 +116,30 @@ class Preferences {
   Future<void> setUltimoPullDeRuta(int idRuta, String iso) =>
       _prefs.setString(_de('$_kUltimoPull:$idRuta'), iso);
 
+  /// Igual que [ultimoPullDeRuta] pero restando un margen de seguridad.
+  ///
+  /// Es el valor que se manda como `since` al pedir el pull incremental (y la
+  /// descarga de abonos). La marca guardada es la hora del SERVIDOR de la
+  /// pasada anterior; si un abono se confirmo justo despues de esa pasada, su
+  /// `updated_at` puede quedar por detras de la marca y el filtro
+  /// `updated_at >= since` ya no lo devolveria nunca (ni reingresando). Con el
+  /// margen se vuelven a pedir los ultimos segundos: como el guardado es
+  /// idempotente, no cuesta nada y evita que un abono quede saltado.
+  String? sincePullDeRuta(
+    int idRuta, {
+    Duration margen = const Duration(seconds: 10),
+  }) {
+    final crudo = ultimoPullDeRuta(idRuta);
+    if (crudo == null || crudo.isEmpty) return null;
+
+    final fecha = DateTime.tryParse(crudo);
+    if (fecha == null) return crudo;
+
+    // En UTC: el ISO del servidor puede traer desplazamiento y asi la resta no
+    // depende de la zona horaria del telefono.
+    return fecha.toUtc().subtract(margen).toIso8601String();
+  }
+
   /// Fecha del ultimo pull incremental de los catalogos de una ruta
   /// (clientes, creditos, yapes, conceptos y comprobantes).
   ///

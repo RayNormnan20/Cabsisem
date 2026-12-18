@@ -876,9 +876,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       try {
         // Sin marca de pull (o con [forzarCompleto]) se baja el historial
         // completo; si ya hay marca, solo los abonos que cambiaron desde
-        // entonces (el pull incremental ligero).
+        // entonces (el pull incremental ligero), con el margen de seguridad de
+        // `sincePullDeRuta` para no saltar un abono confirmado justo despues de
+        // la pasada anterior.
         final since =
-            forzarCompleto ? null : prefs.ultimoPullDeRuta(actual.idRuta);
+            forzarCompleto ? null : prefs.sincePullDeRuta(actual.idRuta);
         final serverTime =
             await _abonos.descargarDeRuta(actual.idRuta, since: since);
         await prefs.setUltimaDescarga(DateTime.now().toIso8601String());

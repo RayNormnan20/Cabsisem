@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use App\Events\AbonoCreated;
+use App\Events\AbonoDeleted;
 use App\Events\AbonoUpdated;
 use App\Events\MovimientoCreated;
 use App\Events\MovimientoUpdated;
@@ -59,8 +60,17 @@ class Abonos extends Model
 
         // Cuando se crea un abono
         static::created(function ($abono) {
-            // Disparar evento de broadcasting
-            event(new AbonoCreated($abono));
+            // Aviso de broadcasting DESPUES del commit (`DB::afterCommit`).
+            //
+            // Si el aviso salia dentro de la transaccion, el dispositivo recibia
+            // el evento antes de que el abono existiera de verdad: pedia su
+            // sincronizacion incremental, todavia no lo encontraba y adelantaba
+            // su marca de fecha; desde entonces el filtro `updated_at >= since`
+            // ya no lo devolvia y el abono quedaba saltado (ni reingresando).
+            // Emitiendolo despues del commit, el pull inmediato siempre lo ve.
+            DB::afterCommit(function () use ($abono) {
+                event(new AbonoCreated($abono));
+            });
             
             // Disparar evento de movimiento para WebSocket de Ingresos y Gastos
             // Como vista_movimientos ya incluye automáticamente los abonos,
@@ -115,10 +125,24 @@ class Abonos extends Model
             }
         });
 
+        // Al eliminar un abono se avisa al canal de la ruta (DESPUES del commit)
+        // para que el web y el aplicativo lo oculten al instante. El dispositivo
+        // hace su pull incremental y, como ese id ya no viene en la lista de
+        // vigentes, borra el abono de su base local.
+        static::deleted(function ($abono) {
+            DB::afterCommit(function () use ($abono) {
+                event(new AbonoDeleted($abono));
+            });
+        });
+
         // Cuando se actualiza un abono
         static::updated(function ($abono) {
-            // Disparar evento de broadcasting
-            event(new AbonoUpdated($abono));
+            // Aviso de broadcasting DESPUES del commit (mismo motivo que el
+            // hook `created`: que el pull inmediato del dispositivo ya vea el
+            // cambio y no quede saltado por adelantar su marca de fecha).
+            DB::afterCommit(function () use ($abono) {
+                event(new AbonoUpdated($abono));
+            });
             
             // Disparar evento de movimiento para WebSocket de Ingresos y Gastos
             $movimiento = new \App\Models\Movimiento();
