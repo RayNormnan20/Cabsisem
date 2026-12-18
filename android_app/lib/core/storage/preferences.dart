@@ -132,12 +132,17 @@ class Preferences {
     final crudo = ultimoPullDeRuta(idRuta);
     if (crudo == null || crudo.isEmpty) return null;
 
-    final fecha = DateTime.tryParse(crudo);
+    // El `since` se envia SIN desplazamiento horario y con la MISMA hora que
+    // mando el servidor (su hora local) menos el margen. Es imprescindible:
+    // el servidor compara `since` contra `updated_at`, que guarda en su hora
+    // LOCAL (America/Lima), no en UTC. Si aqui se convierte a UTC, el servidor
+    // interpreta la marca cinco horas adelantada y el pull incremental deja de
+    // devolver los abonos recien creados (era el fallo reportado).
+    final sinZona = crudo.replaceFirst(RegExp(r'(Z|[+-]\d{2}:?\d{2})$'), '');
+    final fecha = DateTime.tryParse(sinZona);
     if (fecha == null) return crudo;
 
-    // En UTC: el ISO del servidor puede traer desplazamiento y asi la resta no
-    // depende de la zona horaria del telefono.
-    return fecha.toUtc().subtract(margen).toIso8601String();
+    return fecha.subtract(margen).toIso8601String().split('.').first;
   }
 
   /// Fecha del ultimo pull incremental de los catalogos de una ruta

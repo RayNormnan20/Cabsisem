@@ -29,12 +29,14 @@ class BotonSync extends StatelessWidget {
       children: [
         IconButton(
           tooltip: 'Sincronizar',
-          // Pull incremental (rapido). Ya no se pide el historial completo: el
-          // servidor manda en cada pull la lista de abonos vigentes
-          // (`abonos_vigentes`), asi que los eliminados desde el web tambien
-          // se detectan sin volver a bajar todo el historico (que era lo que
-          // dejaba el spinner girando varios minutos).
-          onPressed: estado.autenticado ? () => estado.sincronizar() : null,
+          // Al tocar a mano se pide el historial completo (reconciliacion): es
+          // lo unico que recupera los abonos que un pull incremental se haya
+          // podido saltar por una marca de tiempo y tambien refleja al instante
+          // los eliminados/editados desde el web. El pull incremental rapido se
+          // sigue usando en las sincronizaciones automaticas.
+          onPressed: estado.autenticado
+              ? () => estado.sincronizar(reconciliar: true)
+              : null,
           icon: Icon(estado.enLinea ? Icons.sync : Icons.cloud_off_outlined),
         ),
         if (estado.pendientes > 0)
