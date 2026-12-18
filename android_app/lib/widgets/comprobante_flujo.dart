@@ -95,6 +95,8 @@ Future<void> ofrecerEnviarComprobante(
   }
 
   // 3) Registrar el comprobante (siempre) y dejarlo en cola para el servidor.
+  // No se avisa nada aqui: el panel del abono ya muestra "Abono registrado.",
+  // de modo que al cobrador solo le sale ese mensaje.
   try {
     await estado.registrarComprobante(DatosComprobante(
       idRuta: idRuta,
@@ -111,12 +113,6 @@ Future<void> ofrecerEnviarComprobante(
       fechaEnvio: enviado ? DateTime.now() : null,
       canal: compartir ? 'whatsapp' : null,
     ));
-    if (context.mounted) {
-      _aviso(
-        context,
-        enviado ? 'Comprobante registrado como enviado.' : 'Comprobante generado.',
-      );
-    }
   } catch (_) {
     if (context.mounted) _aviso(context, 'No se pudo guardar el comprobante.');
   }

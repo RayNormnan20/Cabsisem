@@ -8,7 +8,7 @@ class AppConfig {
   static const String appName = 'Cabsisem';
 
   /// Version visible de la app (se muestra en el menu lateral).
-  static const String appVersion = '1.0.30';
+  static const String appVersion = '1.0.33';
 
   /// URL base de la API v1. La app trabaja solo contra produccion.
   static const String defaultBaseUrl = 'https://kassisem.tech/api/v1';

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Events\ConfiguracionGeneralActualizada;
 use App\Models\Role;
 use App\Models\LogActividad;
 use App\Settings\GeneralSettings;
@@ -148,6 +149,23 @@ class ManageGeneralSettings extends SettingsPage
     protected function getSaveFormAction(): Action
     {
         return parent::getSaveFormAction()->label(__('Guadar'));
+    }
+
+    /**
+     * Tras guardar los ajustes, avisa al aplicativo movil (Pusher) para que los
+     * aplique al instante, igual que un abono nuevo aparece solo. Asi, al
+     * desactivar "Ofrecer enviar comprobante al abonar en Efectivo", el telefono
+     * deja de mostrar la pregunta sin esperar a su refresco periodico.
+     */
+    protected function afterSave(): void
+    {
+        try {
+            event(new ConfiguracionGeneralActualizada(
+                (bool) app(static::getSettings())->preguntar_comprobante_efectivo
+            ));
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     private function getLanguages(): array

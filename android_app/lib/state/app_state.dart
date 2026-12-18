@@ -109,6 +109,14 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   /// en el web llega al instante y este sondeo no corre.
   static const Duration _intervaloAutoSync = Duration(seconds: 60);
 
+  /// Cada cuanto se vuelven a pedir los catalogos (con ellos, la configuracion
+  /// general del web: "abono_flags") durante una misma sesion. Asi un cambio
+  /// que el admin haga en el web (por ejemplo desactivar la pregunta del
+  /// comprobante en efectivo) llega solo al telefono, sin reiniciar sesion.
+  /// Se alinea con la sincronizacion automatica; el intervalo evita repetir la
+  /// consulta en cada sincronizacion.
+  static const Duration _intervaloRefrescoCatalogos = Duration(seconds: 45);
+
   /// `true` cuando la sesion esta bloqueada y se debe pedir la contraseña para
   /// continuar. La navegacion (donde estaba el usuario) NO se pierde: se cubre
   /// con la pantalla de desbloqueo y al ingresar se vuelve tal cual estaba.
@@ -129,6 +137,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   RealtimeService? _realtime;
   String? _canalRuta;
   Timer? _syncVivo;
+
+  /// Canal publico global donde el web avisa que guardo la configuracion
+  /// general (ajustes). El telefono lo escucha para aplicar los cambios al
+  /// instante, sin esperar al refresco periodico.
+  static const String _canalConfiguracion = 'configuracion';
 
   bool _activo = true;
   Timer? _timerAviso;
@@ -156,11 +169,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   // ruta (imagen/PDF enviado al cliente).
   final Set<int> _comprobantesAlDia = <int>{};
 
-  // Los catalogos (y con ellos los "abono_flags" de configuracion general, que
-  // el admin cambia en el web) se refrescan UNA vez por sesion: asi una opcion
-  // que se active/desactive en "Administrar la configuracion general" llega a
-  // TODOS los usuarios sin esperar a una descarga completa.
-  bool _catalogosAlDia = false;
+  // Momento en que se pidieron por ultima vez los catalogos (y con ellos los
+  // "abono_flags" de configuracion general, que el admin cambia en el web).
+  // Mientras haya conexion se vuelven a pedir cada `_intervaloRefrescoCatalogos`
+  // para que un cambio de "Administrar la configuracion general" llegue a TODOS
+  // los usuarios sin reiniciar sesion.
+  DateTime? _catalogosRefrescadosEn;
 
   bool get autenticado => usuario != null;
   bool get enLinea => ConnectivityService.instancia.enLinea;
@@ -310,19 +324,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       return;
     }
 
-    // Catalogos (incluidos los "abono_flags"): se refrescan una vez por sesion
-    // para que los cambios de configuracion general hechos en el web lleguen a
-    // todos los usuarios sin necesidad de una descarga completa.
-    if (!_catalogosAlDia) {
-      try {
-        await _catalogos.descargar();
-        catalogo = _catalogos.local();
-        _catalogosAlDia = true;
-        _notificar();
-      } catch (_) {
-        // Si falla, se reintentara en el proximo intento de sincronizar.
-      }
-    }
+    // Catalogos (incluidos los "abono_flags"): se refrescan con el intervalo
+    // de refresco para que los cambios de configuracion general hechos en el
+    // web lleguen sin reiniciar sesion (no solo una vez por sesion).
+    await _refrescarCatalogosSiToca();
 
     // La ruta ya esta en el telefono. La lista completa de clientes (seccion
     // Clientes) se baja una sola vez por ruta en la sesion: es pequena y asi
@@ -376,6 +381,31 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     await sincronizar(silencioso: true);
   }
 
+  /// Vuelve a pedir los catalogos (y con ellos los "abono_flags" de
+  /// configuracion general del web) si ya paso `_intervaloRefrescoCatalogos`.
+  ///
+  /// Con [forzar] se salta el intervalo: se usa cuando el web avisa en vivo
+  /// (`configuracion.actualizada`) que los ajustes cambiaron, para aplicarlos al
+  /// instante. El intervalo evita repetir la consulta en cada sincronizacion.
+  Future<void> _refrescarCatalogosSiToca({bool forzar = false}) async {
+    if (!enLinea) return;
+    final ahora = DateTime.now();
+    final ultimo = _catalogosRefrescadosEn;
+    if (!forzar &&
+        ultimo != null &&
+        ahora.difference(ultimo) < _intervaloRefrescoCatalogos) {
+      return;
+    }
+    try {
+      await _catalogos.descargar();
+      catalogo = _catalogos.local();
+      _catalogosRefrescadosEn = ahora;
+      _notificar();
+    } catch (_) {
+      // Sin red o error: se reintentara en la proxima sincronizacion.
+    }
+  }
+
   /// Verifica si un celular o correo existe (paso 1 del login calculadora).
   Future<bool> existeLogin(String login) => _auth.existeLogin(login);
 
@@ -391,7 +421,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _clientesAlDia.clear();
     _conceptosAlDia.clear();
     _comprobantesAlDia.clear();
-    _catalogosAlDia = false;
+    _catalogosRefrescadosEn = null;
 
     usuario = sesion.usuario;
     rutas = sesion.rutas;
@@ -705,7 +735,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       intentar(critico: true, () async {
         await _catalogos.descargar();
         catalogo = _catalogos.local();
-        _catalogosAlDia = true;
+        _catalogosRefrescadosEn = DateTime.now();
       }),
       intentar(critico: true, () async {
         rutas = await _rutas.descargarRutas();
@@ -844,6 +874,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _notificar();
 
     try {
+      // Refresca la configuracion general del web (flags) aprovechando que hay
+      // conexion, para que un cambio hecho en el web no requiera reiniciar
+      // sesion en el aplicativo.
+      await _refrescarCatalogosSiToca();
       final resultado = await _sync.sincronizar(
         idRuta: ruta?.idRuta,
         reconciliar: reconciliar,
@@ -1416,6 +1450,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         return;
       }
       unawaited(prefs.setUltimaActividad(DateTime.now()));
+      // Aprovecha el latido para refrescar la configuracion general del web
+      // (con su propio intervalo, `_refrescarCatalogosSiToca`): asi un cambio
+      // hecho en el web tambien llega cuando el canal en vivo esta conectado,
+      // que es justo cuando la sincronizacion automatica se salta la pasada.
+      unawaited(_refrescarCatalogosSiToca());
     });
     _iniciarAutoSync();
     _iniciarRealtime();
@@ -1459,8 +1498,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       _realtime = RealtimeService(
         key: AppConfig.pusherKey,
         cluster: AppConfig.pusherCluster,
-        onEvento: (_, _) => _alRecibirEvento(),
+        onEvento: _alRecibirEvento,
       );
+      // Canal global de configuracion: el web publica aqui al guardar los
+      // ajustes generales, para aplicarlos al instante (por ejemplo, desactivar
+      // la pregunta del comprobante en efectivo).
+      _realtime!.suscribir(_canalConfiguracion);
     }
     _actualizarCanalRuta();
     if (_enPrimerPlano && autenticado && !bloqueado && enLinea) {
@@ -1490,12 +1533,23 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (nuevo != null) rt.suscribir(nuevo);
   }
 
-  /// Un evento de la ruta activa (abono/credito/cliente/yape) implica cambios:
-  /// se hace UNA pasada de sincronizacion inmediata. Los eventos seguidos se
-  /// agrupan (debounce) y, si ya hay una pasada en curso, `sincronizar` la
-  /// encola para repetirla al terminar, asi no se pierde ningun cambio.
-  void _alRecibirEvento() {
+  /// Evento recibido por el canal en vivo.
+  ///
+  /// Los de la ruta activa (abono/credito/cliente/yape) implican cambios: se
+  /// hace UNA sincronizacion inmediata. Los eventos seguidos se agrupan
+  /// (debounce) y, si ya hay una pasada en curso, `sincronizar` la encola para
+  /// repetirla al terminar, asi no se pierde ningun cambio.
+  ///
+  /// El evento de configuracion general refresca los catalogos al instante para
+  /// aplicar de inmediato los ajustes guardados en el web.
+  void _alRecibirEvento(String evento, Map<String, dynamic> data) {
     if (!autenticado || bloqueado) return;
+
+    if (evento == 'configuracion.actualizada') {
+      unawaited(_refrescarCatalogosSiToca(forzar: true));
+      return;
+    }
+
     _syncVivo?.cancel();
     _syncVivo = Timer(const Duration(milliseconds: 350), () {
       if (!autenticado || bloqueado) return;
