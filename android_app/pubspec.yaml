@@ -2,7 +2,7 @@ name: cabsisem_mobile
 description: "App movil de cobranzas Cabsisem (creditos y abonos) con trabajo offline."
 publish_to: 'none'
 
-version: 1.0.38+39
+version: 1.0.40+41
 
 environment:
   sdk: ^3.14.3

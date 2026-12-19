@@ -22,13 +22,20 @@ class ResultadoSync {
     this.enviados = 0,
     this.conError = 0,
     this.recibidos = 0,
+    this.avisos = const [],
   });
 
   final int enviados;
   final int conError;
   final int recibidos;
 
-  bool get huboMovimiento => enviados > 0 || conError > 0 || recibidos > 0;
+  /// Motivos que el usuario debe conocer aunque la operacion se haya dado por
+  /// resuelta (por ejemplo, un abono que el servidor no dejo eliminar porque
+  /// el cliente ya tiene otro credito activo).
+  final List<String> avisos;
+
+  bool get huboMovimiento =>
+      enviados > 0 || conError > 0 || recibidos > 0 || avisos.isNotEmpty;
 }
 
 /// Sincroniza la cola local con el servidor.
@@ -75,6 +82,7 @@ class SyncService {
       enviados: envio.$1,
       conError: envio.$2,
       recibidos: recibidos,
+      avisos: envio.$3,
     );
   }
 
@@ -82,10 +90,10 @@ class SyncService {
   // Envio de la cola (outbox)
   // ---------------------------------------------------------------------------
 
-  /// Devuelve (enviados, conError).
-  Future<(int, int)> _empujar() async {
+  /// Devuelve (enviados, conError, avisos).
+  Future<(int, int, List<String>)> _empujar() async {
     final pendientes = await _abonos.outboxPendientes();
-    if (pendientes.isEmpty) return (0, 0);
+    if (pendientes.isEmpty) return (0, 0, const <String>[]);
 
     final operaciones = <Map<String, dynamic>>[];
     for (final item in pendientes) {
@@ -103,6 +111,7 @@ class SyncService {
     final resultados = (respuesta as Map)['resultados'] as List? ?? const [];
     var enviados = 0;
     var conError = 0;
+    final avisos = <String>[];
 
     for (final fila in resultados.whereType<Map>()) {
       final indice = (fila['indice'] as num?)?.toInt();
@@ -113,14 +122,51 @@ class SyncService {
       if (fila['status'] == 'ok') {
         await _confirmar(item, fila['data']);
         enviados++;
-      } else {
-        final mensaje = (fila['message'] ?? 'El servidor rechazo la operación.').toString();
-        await _marcarError(item, mensaje);
-        conError++;
+        continue;
       }
+
+      final mensaje = (fila['message'] ?? 'El servidor rechazo la operación.').toString();
+
+      // Borrado idempotente: si el abono ya no existe en el servidor (lo
+      // eliminaron desde el web, por ejemplo) no hay nada que borrar. Se da
+      // por hecho y se quita de local; antes quedaba marcado en error y se
+      // reintentaba en CADA sincronizacion, dejando el aviso pegado.
+      if (item.tipo == OutboxItem.eliminar && _yaNoExisteEnServidor(mensaje)) {
+        await _confirmar(item, null);
+        enviados++;
+        continue;
+      }
+
+      // Borrado que el servidor no permite (regla de negocio: el cliente ya
+      // tiene otro credito activo). Reintentar no cambia nada, asi que se
+      // deshace el borrado en local (el servidor conserva el abono) y se le
+      // avisa al usuario con el mismo mensaje del web.
+      if (item.tipo == OutboxItem.eliminar && _eliminacionBloqueada(mensaje)) {
+        await _abonos.restaurarTrasRechazoEliminacion(item.clave);
+        avisos.add(mensaje);
+        continue;
+      }
+
+      await _marcarError(item, mensaje);
+      conError++;
     }
 
-    return (enviados, conError);
+    return (enviados, conError, avisos);
+  }
+
+  /// `findOrFail` del servidor contesta con este texto cuando el registro ya no
+  /// existe (por ejemplo, un abono eliminado antes desde el web).
+  bool _yaNoExisteEnServidor(String mensaje) {
+    final texto = mensaje.toLowerCase();
+    return texto.contains('no query results for model') ||
+        texto.contains('no se encontr');
+  }
+
+  /// El servidor tampoco deja borrar el abono porque el cliente del credito ya
+  /// tiene OTRO credito activo: devolver el importe descuadraria ese saldo. Es
+  /// un rechazo definitivo (no depende del tiempo), asi que no se reintenta.
+  bool _eliminacionBloqueada(String mensaje) {
+    return mensaje.toLowerCase().contains('otro credito activo');
   }
 
   /// Confirma en local una operacion aceptada por el servidor. Cada tipo de

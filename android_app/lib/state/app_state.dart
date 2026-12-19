@@ -1030,6 +1030,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (resultado.enviados > 0) partes.add('${resultado.enviados} subido(s) al servidor');
     if (resultado.conError > 0) partes.add('${resultado.conError} con error');
     if (resultado.recibidos > 0) partes.add('${resultado.recibidos} nuevo(s) desde el servidor');
+    // Motivos que el servidor rechazo de forma definitiva (por ejemplo, un
+    // abono que no se pudo borrar). Se muestran tal cual los da el web.
+    partes.addAll(resultado.avisos);
     if (partes.isEmpty) return 'Todo sincronizado.';
     return partes.join(' · ');
   }

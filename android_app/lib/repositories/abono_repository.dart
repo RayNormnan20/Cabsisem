@@ -702,6 +702,38 @@ class AbonoRepository {
     });
   }
 
+  /// Deshace un borrado que el servidor rechazo.
+  ///
+  /// Cuando el servidor no deja eliminar el abono (por ejemplo, el cliente ya
+  /// tiene otro credito activo) el abono SIGUE existiendo en el servidor. En
+  /// local se deja otra vez como sincronizado, se le devuelve su efecto al
+  /// saldo del credito y se descarta la operacion de la cola. Asi el telefono
+  /// vuelve a coincidir con el servidor en lugar de reintentar el borrado en
+  /// cada sincronizacion.
+  Future<void> restaurarTrasRechazoEliminacion(String clave) async {
+    final db = await AppDatabase.instancia;
+    await db.transaction((txn) async {
+      final filas = await txn.query('abonos', where: 'clave = ?', whereArgs: [clave], limit: 1);
+      if (filas.isEmpty) {
+        await txn.delete('outbox', where: 'clave = ?', whereArgs: [clave]);
+        return;
+      }
+
+      final abono = Abono.desdeDb(filas.first);
+      await txn.update(
+        'abonos',
+        {'estado_sync': EstadoSync.sincronizado, 'error_sync': null},
+        where: 'clave = ?',
+        whereArgs: [clave],
+      );
+      if (!abono.esDevolucion) {
+        final saldo = await _saldoCredito(txn, abono.idCredito);
+        await _actualizarSaldo(txn, abono.idCredito, saldo - abono.montoAbono);
+      }
+      await txn.delete('outbox', where: 'clave = ?', whereArgs: [clave]);
+    });
+  }
+
   /// Reaplica el efecto de los abonos pendientes sobre el saldo descargado.
   Future<void> reaplicarPendientesEnSaldo(int idCredito) async {
     final pendiente = await sumaPendientesDeCredito(idCredito);
