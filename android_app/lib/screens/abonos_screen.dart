@@ -77,6 +77,28 @@ class _AbonosScreenState extends State<AbonosScreen> {
   }
 
   Future<void> _eliminar(Abono abono) async {
+    // Igual que el web: antes de borrar se valida que el cliente del credito
+    // no tenga YA otro credito activo. Si lo tiene, el abono no se puede
+    // eliminar y se muestra el mismo mensaje que da el panel web.
+    final bloqueo = await AppScope.of(context).motivoNoEliminarAbono(abono);
+    if (!mounted) return;
+    if (bloqueo != null) {
+      await showDialog<void>(
+        context: context,
+        builder: (_) => AlertDialog(
+          title: const Text('No se puede eliminar este abono'),
+          content: Text(bloqueo),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Entendido'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
     final confirmar = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(

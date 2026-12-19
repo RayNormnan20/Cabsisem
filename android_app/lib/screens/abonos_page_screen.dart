@@ -324,6 +324,16 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
   }
 
   Future<void> _confirmarEliminar(Abono abono) async {
+    // Igual que el web: antes de borrar se valida que el cliente del credito
+    // no tenga YA otro credito activo. Si lo tiene, el abono no se puede
+    // eliminar y se muestra el mismo mensaje que da el panel web.
+    final bloqueo = await AppScope.of(context).motivoNoEliminarAbono(abono);
+    if (!mounted) return;
+    if (bloqueo != null) {
+      await _avisoNoEliminar(bloqueo);
+      return;
+    }
+
     final confirmar = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
@@ -341,6 +351,23 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
     if (confirmar != true || !mounted) return;
     await AppScope.of(context).eliminarAbono(abono);
     if (mounted) await _trasGuardar();
+  }
+
+  /// Aviso de que el abono no se puede eliminar (mismo texto que el web).
+  Future<void> _avisoNoEliminar(String mensaje) {
+    return showDialog<void>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('No se puede eliminar este abono'),
+        content: Text(mensaje),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Entendido'),
+          ),
+        ],
+      ),
+    );
   }
 
   String _nombreDeCliente(int idCliente) {
@@ -827,6 +854,15 @@ class _AbonosPageScreenState extends State<AbonosPageScreen> {
               ),
             ],
           ),
+          // Motivo que dio el servidor cuando rechazo el abono (por ejemplo,
+          // al intentar eliminar uno cuyo cliente ya tiene otro credito).
+          if (abono.conError && abono.errorSync != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              abono.errorSync!,
+              style: const TextStyle(color: Color(0xFFC62828), fontSize: 12),
+            ),
+          ],
           const SizedBox(height: 10),
           _accionesAbono(context, abono),
         ],

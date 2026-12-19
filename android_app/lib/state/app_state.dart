@@ -1080,6 +1080,43 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     return abono;
   }
 
+  /// Motivo por el que el web tampoco deja eliminar un abono, o `null` si si
+  /// se puede. Replica `AbonoService::asegurarSinOtroCreditoActivo` y la
+  /// accion "Eliminar" de `AbonosResource`: un abono NO se puede borrar cuando
+  /// el cliente del credito asociado ya tiene OTRO credito activo (con saldo
+  /// pendiente), porque devolver el importe descuadraria ese saldo.
+  ///
+  /// El servidor sigue siendo la autoridad; esto solo evita que el usuario
+  /// dispare un borrado que va a ser rechazado, mostrandole el mismo mensaje.
+  Future<String?> motivoNoEliminarAbono(Abono abono) async {
+    final creditos = await creditosDeRuta();
+
+    Credito? encontrado;
+    for (final c in creditos) {
+      if (c.idCredito == abono.idCredito) {
+        encontrado = c;
+        break;
+      }
+    }
+    if (encontrado == null) {
+      return 'No se puede modificar este abono porque el credito asociado ya no esta activo.';
+    }
+
+    final credito = encontrado;
+    final otros = creditos
+        .where((c) =>
+            c.idCliente == credito.idCliente &&
+            c.idCredito != credito.idCredito &&
+            c.saldoActual > 0)
+        .toList()
+      ..sort((a, b) => b.idCredito.compareTo(a.idCredito));
+
+    if (otros.isEmpty) return null;
+
+    return 'No se puede eliminar este abono porque el cliente ya tiene otro '
+        'credito activo. Credito activo actual: #${otros.first.idCredito}.';
+  }
+
   Future<void> eliminarAbono(Abono abono) async {
     await _abonos.eliminarOffline(abono);
     pendientes = await _abonos.contarPendientes();

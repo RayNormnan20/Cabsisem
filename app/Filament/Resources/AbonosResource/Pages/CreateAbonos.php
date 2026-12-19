@@ -426,6 +426,19 @@ class CreateAbonos extends CreateRecord
                 return;
             }
 
+            // Segunda comprobacion (por si el estado cambio despues de abrir el
+            // modal): el cliente no debe tener ya otro credito activo.
+            if (! $this->puedeModificarAbono($abono)) {
+                DB::rollBack();
+                Notification::make()
+                    ->title('No se puede eliminar este abono')
+                    ->body($this->getMensajeBloqueo($abono))
+                    ->warning()
+                    ->duration(8000)
+                    ->send();
+                return;
+            }
+
             // Revertir el saldo del crédito
             $credito = $abono->credito()->lockForUpdate()->first();
             if ($credito && ! (bool) $abono->es_devolucion) {
@@ -462,6 +475,29 @@ class CreateAbonos extends CreateRecord
 
     public function openDeleteModal(int $id): void
     {
+        $abono = \App\Models\Abonos::with('credito')->find((int) $id);
+
+        if (!$abono) {
+            Notification::make()
+                ->title('Abono no encontrado')
+                ->danger()
+                ->send();
+            return;
+        }
+
+        // Misma validacion que el listado de Abonos: no se puede eliminar un
+        // abono cuyo cliente ya tiene otro credito activo (descuadraria el
+        // saldo del credito). Antes esta vista movil no lo comprobaba.
+        if (!$this->puedeModificarAbono($abono)) {
+            Notification::make()
+                ->title('No se puede eliminar este abono')
+                ->body($this->getMensajeBloqueo($abono))
+                ->warning()
+                ->duration(8000)
+                ->send();
+            return;
+        }
+
         $this->confirmDeleteId = $id;
         $this->confirmDeleteOpen = true;
     }
@@ -1865,5 +1901,32 @@ class CreateAbonos extends CreateRecord
         }
 
         return $this->getResource()::getUrl('index');
+    }
+
+    /**
+     * Misma regla que el listado de Abonos: el abono se puede eliminar solo si
+     * su credito no convive con otro credito activo del mismo cliente.
+     */
+    private function puedeModificarAbono(\App\Models\Abonos $abono): bool
+    {
+        $credito = $abono->credito;
+
+        if (!$credito) {
+            return false;
+        }
+
+        return !$credito->tieneOtroCreditoActivo();
+    }
+
+    private function getMensajeBloqueo(\App\Models\Abonos $abono): string
+    {
+        $credito = $abono->credito;
+        $otroCreditoActivo = $credito?->obtenerOtroCreditoActivo();
+
+        if ($otroCreditoActivo) {
+            return 'No se puede modificar este abono porque el cliente ya tiene otro credito activo (#' . $otroCreditoActivo->id_credito . ').';
+        }
+
+        return 'No se puede modificar este abono porque el credito asociado ya no esta activo.';
     }
 }
